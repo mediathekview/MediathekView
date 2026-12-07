@@ -1,93 +1,102 @@
 package mediathek.gui.bookmark
 
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.tool.JsonStringUtils
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import mediathek.swing.table.TableColumnStateCodec
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
-import java.lang.reflect.Method
-import java.util.regex.Pattern
+import org.junit.jupiter.api.io.TempDir
+import org.mockito.Mockito.mock
+import java.nio.file.Path
+import java.util.concurrent.ScheduledFuture
+import javax.swing.JCheckBoxMenuItem
 import javax.swing.JTable
+import javax.swing.SwingUtilities
+import javax.swing.table.DefaultTableModel
 
 internal class BookmarkTableColumnSettingsManagerTest {
-    private val legacyIdPattern = Pattern.compile("\"id\"\\s*:\\s*\"((?:\\\\.|[^\"])*)\"")
-    private val manager = BookmarkTableColumnSettingsManager<Any>(JTable(0, 1), "test", null)
-    private val extractMethod: Method = manager.javaClass.getDeclaredMethod(
-        "extractId",
-        String::class.java,
-    ).apply { isAccessible = true }
+    @TempDir
+    lateinit var directory: Path
 
     @Test
-    fun iterativeIdExtractionMatchesLegacyRegex() {
-        val validIds = listOf(
-            "",
-            "simple",
-            "mit leerzeichen",
-            "quote \" inside",
-            """backslash \ path""",
-            "slash / value",
-            "line\nbreak",
-            "tab\tvalue",
-            "umlaut äöü",
-            "\u0001control"
-        )
+    fun `legacy bookmark layouts retain column order widths and hidden settings after saving`() = SwingUtilities.invokeAndWait {
+        val configuration = configuration()
+        configuration.setTableColumnSettings(PREFIX, """
+            [
+              {"id":"A","position":2,"width":124,"visible":true},
+              {"id":"B","position":0,"width":138,"visible":true},
+              {"id":"C","position":1,"width":153,"visible":false},
+              {"id":"obsolete","position":0,"width":999,"visible":true}
+            ]
+        """.trimIndent())
+        configuration.writeConfiguration()
 
-        validIds.forEach { id ->
-            assertMatchesLegacyRegex(
-                """
-                    {
-                      "width": 120,
-                      "id": "${JsonStringUtils.escapeJsonString(id)}",
-                      "position": 3,
-                      "visible": true
-                    }
-                """.trimIndent()
-            )
-        }
+        val reloaded = configuration()
+        val table = createTable()
+        val manager = BookmarkTableColumnSettingsManager<Any>(table, PREFIX, null, reloaded)
+        manager.installContextMenu()
 
-        listOf(
-            """{"width":120,"position":3,"visible":true}""",
-            """{"id":123,"position":3,"visible":true}""",
-            """{"id":"unterminated,\"position":3,"visible":true}"""
-        ).forEach(::assertMatchesLegacyRegex)
+        assertEquals(listOf("B", "A"), table.columnIds())
+        assertEquals(138, table.columnModel.getColumn(0).preferredWidth)
+        assertEquals(124, table.columnModel.getColumn(1).preferredWidth)
+
+        table.columnModel.moveColumn(1, 0)
+        table.columnModel.getColumn(0).width = 210
+        manager.save()
+        reloaded.writeConfiguration()
+
+        val restored = configuration()
+        val reopened = createTable()
+        BookmarkTableColumnSettingsManager<Any>(reopened, PREFIX, null, restored).load()
+        assertEquals(listOf("A", "B"), reopened.columnIds())
+        assertEquals(210, reopened.columnModel.getColumn(0).preferredWidth)
+        val saved = TableColumnStateCodec.decode(restored.getTableColumnSettings(PREFIX)).associateBy { it.id }
+        assertEquals(setOf("A", "B", "C"), saved.keys)
+        assertEquals(false, saved.getValue("C").visible)
+        assertEquals(153, saved.getValue("C").width)
     }
 
     @Test
-    fun allHiddenPersistedColumnsAreRecovered() {
-        val config = ApplicationConfiguration.getInstance()
-        val prefix = "test-bookmark-all-hidden"
-        val originalSettings = config.getTableColumnSettings(prefix)
-        val table = JTable(0, 2)
-        val settings = table.columnModel.columns.asIterator().asSequence()
-            .mapIndexed { index, column ->
-                """{"id":"${column.identifier}","position":$index,"width":75,"visible":false}"""
-            }
-            .joinToString(prefix = "[", postfix = "]")
+    fun `bookmark menu remembers the current position when hiding a moved column`() = SwingUtilities.invokeAndWait {
+        val table = createTable()
+        BookmarkTableColumnSettingsManager<Any>(table, PREFIX, null, configuration()).installContextMenu()
+        val firstColumnItem = table.tableHeader.componentPopupMenu.getComponent(0) as JCheckBoxMenuItem
+        table.columnModel.moveColumn(0, 1)
 
-        try {
-            config.setTableColumnSettings(prefix, settings)
-
-            BookmarkTableColumnSettingsManager<Any>(table, prefix, null).load()
-
-            assertEquals(2, table.columnCount)
-            assertTrue(config.getTableColumnSettings(prefix).contains("\"visible\":true"))
-        } finally {
-            config.setTableColumnSettings(prefix, originalSettings)
-        }
+        firstColumnItem.doClick()
+        assertEquals(listOf("B", "C"), table.columnIds())
+        firstColumnItem.doClick()
+        assertEquals(listOf("B", "A", "C"), table.columnIds())
     }
 
-    private fun assertMatchesLegacyRegex(objectJson: String) {
-        assertEquals(extractWithLegacyRegex(objectJson), extractWithIterativeParser(objectJson))
+    @Test
+    fun allHiddenPersistedColumnsAreRecovered() = SwingUtilities.invokeAndWait {
+        val configuration = configuration()
+        configuration.setTableColumnSettings(PREFIX, """
+            [
+              {"id":"A","position":2,"width":75,"visible":false},
+              {"id":"B","position":0,"width":75,"visible":false},
+              {"id":"C","position":1,"width":75,"visible":false}
+            ]
+        """.trimIndent())
+        val table = createTable()
+
+        BookmarkTableColumnSettingsManager<Any>(table, PREFIX, null, configuration).load()
+
+        assertEquals(listOf("B", "C", "A"), table.columnIds())
+        val saved = TableColumnStateCodec.decode(configuration.getTableColumnSettings(PREFIX))
+        assertEquals(3, saved.count { it.visible })
     }
 
-    private fun extractWithIterativeParser(objectJson: String): String? =
-        extractMethod.invoke(manager, objectJson) as String?
+    private fun configuration() = ApplicationConfiguration(
+        directory.resolve("settings.xml"),
+        scheduleAutosave = { mock(ScheduledFuture::class.java) },
+    )
 
-    private fun extractWithLegacyRegex(objectJson: String): String? {
-        val matcher = legacyIdPattern.matcher(objectJson)
-        if (!matcher.find()) {
-            return null
-        }
-        return JsonStringUtils.unescapeJsonString(matcher.group(1))
+    private fun createTable() = JTable(DefaultTableModel(arrayOf<Any>("A", "B", "C"), 0))
+
+    private fun JTable.columnIds() = (0 until columnCount).map { columnModel.getColumn(it).identifier.toString() }
+
+    private companion object {
+        const val PREFIX = "ui.bookmark-dialog"
     }
 }
