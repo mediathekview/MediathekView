@@ -18,17 +18,15 @@
 
 package mediathek.gui.tabs.tab_downloads
 
-import mediathek.controller.DownloadColumn
 import mediathek.daten.DatenDownload
 import mediathek.daten.DatenFilm
 import mediathek.tool.NoSelectionErrorDialog
-import mediathek.tool.table.MVDownloadsTable
 import org.apache.logging.log4j.LogManager
 import java.awt.Component
 import java.util.*
 
-class DownloadsTableSelection(
-    private val table: MVDownloadsTable,
+internal class DownloadsTableSelection(
+    private val table: DownloadsTable,
     private val parent: Component
 ) {
     private val logger = LogManager.getLogger(DownloadsTableSelection::class.java)
@@ -36,19 +34,13 @@ class DownloadsTableSelection(
     fun selectedDownloadsForLookup(): List<DatenDownload> {
         val selectedDownloads = mutableListOf<DatenDownload>()
         val viewRowCount = table.rowCount
-        val tableModel = table.model
-        val modelRowCount = tableModel.rowCount
 
         for (row in table.selectedRows) {
             if (row !in 0..<viewRowCount) {
                 continue
             }
             try {
-                val modelRow = table.convertRowIndexToModel(row)
-                if (modelRow !in 0..<modelRowCount) {
-                    continue
-                }
-                downloadAtModelRow(modelRow)?.let(selectedDownloads::add)
+                selectedDownloads.add(table.downloadAtViewRow(row))
             } catch (ex: RuntimeException) {
                 logger.debug("Could not resolve selected download for row {}", row, ex)
             }
@@ -65,7 +57,7 @@ class DownloadsTableSelection(
         }
 
         return rows.mapTo(ArrayList()) { row ->
-            downloadAtViewRow(row)
+            table.downloadAtViewRow(row)
         }
     }
 
@@ -75,7 +67,7 @@ class DownloadsTableSelection(
             NoSelectionErrorDialog.show(parent)
             return null
         }
-        return downloadAtViewRow(row)
+        return table.downloadAtViewRow(row)
     }
 
     fun currentlySelectedFilm(): Optional<DatenFilm> =
@@ -84,7 +76,7 @@ class DownloadsTableSelection(
             if (row == -1) {
                 Optional.empty()
             } else {
-                Optional.ofNullable(downloadAtViewRow(row).film)
+                Optional.ofNullable(table.downloadAtViewRow(row).film)
             }
         } catch (_: Exception) {
             Optional.empty()
@@ -99,14 +91,8 @@ class DownloadsTableSelection(
 
         val films = ArrayList<DatenFilm>()
         for (row in rows) {
-            downloadAtViewRow(row).film?.let(films::add)
+            table.downloadAtViewRow(row).film?.let(films::add)
         }
         return films
     }
-
-    private fun downloadAtViewRow(row: Int): DatenDownload =
-        downloadAtModelRow(table.convertRowIndexToModel(row)) as DatenDownload
-
-    private fun downloadAtModelRow(row: Int): DatenDownload? =
-        table.model.getValueAt(row, DownloadColumn.REF.index) as? DatenDownload
 }

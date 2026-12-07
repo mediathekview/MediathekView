@@ -7,9 +7,9 @@ import mediathek.controller.starter.DownloadProgressText
 import mediathek.controller.starter.DownloadRunState
 import mediathek.controller.starter.StartStatus
 import mediathek.daten.DatenDownload
+import mediathek.gui.tabs.tab_downloads.DownloadsTable
 import mediathek.swing.IconUtils
 import mediathek.tool.SVGIconUtilities
-import mediathek.tool.table.MVTable
 import org.apache.logging.log4j.LogManager
 import org.kordamp.ikonli.fontawesome6.FontAwesomeRegular
 import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
@@ -94,9 +94,9 @@ class CellRendererDownloads : CellRendererBaseWithStart() {
             val rowModelIndex = table.convertRowIndexToModel(row)
             val downloadColumn = DownloadColumn.fromIndex(table.convertColumnIndexToModel(column))
             val datenDownload = table.model.getValueAt(rowModelIndex, DownloadColumn.REF.index) as DatenDownload
-            val mvTable = table as MVTable
+            val downloadsTable = table as DownloadsTable
 
-            if (mvTable.isLineBreak()) {
+            if (downloadsTable.lineBreak) {
                 horizontalAlignment = LEFT
                 verticalAlignment = TOP
 
@@ -121,7 +121,7 @@ class CellRendererDownloads : CellRendererBaseWithStart() {
             }
 
             when (downloadColumn) {
-                DownloadColumn.PROGRESS -> renderProgressColumn(datenDownload, mvTable, isSelected)?.let { return it }
+                DownloadColumn.PROGRESS -> renderProgressColumn(datenDownload, downloadsTable, isSelected)?.let { return it }
                 DownloadColumn.FILM_NUMBER -> hideZeroFilmNumber(table, rowModelIndex)
                 DownloadColumn.TYPE -> renderDownloadType(datenDownload)
                 DownloadColumn.SOURCE -> renderDownloadSource(datenDownload)
@@ -129,7 +129,7 @@ class CellRendererDownloads : CellRendererBaseWithStart() {
                 DownloadColumn.BUTTON_DELETE -> handleButtonDeleteColumn(datenDownload, isSelected)
                 DownloadColumn.ABO -> handleAboColumn(datenDownload)
                 DownloadColumn.SENDER -> {
-                    if (mvTable.showSenderIcons()) {
+                    if (downloadsTable.showSenderIcons) {
                         val targetDim = getSenderCellDimension(table, row, column)
                         setSenderIcon(valueText(value), targetDim, isSelected)
                     }
@@ -152,8 +152,8 @@ class CellRendererDownloads : CellRendererBaseWithStart() {
         return this
     }
 
-    private fun renderProgressColumn(datenDownload: DatenDownload, mvTable: MVTable, isSelected: Boolean): Component? {
-        progressBar.border = if (mvTable.showSenderIcons() && !mvTable.getUseSmallSenderIcons()) {
+    private fun renderProgressColumn(datenDownload: DatenDownload, downloadsTable: DownloadsTable, isSelected: Boolean): Component? {
+        progressBar.border = if (downloadsTable.showSenderIcons && !downloadsTable.useSmallSenderIcons) {
             largeBorder
         } else {
             emptyBorder

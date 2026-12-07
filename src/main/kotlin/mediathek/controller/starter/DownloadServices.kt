@@ -201,15 +201,23 @@ class DownloadServices(
         }
     }
 
-    fun moveDownloadsTo(insertionIndex: Int, downloads: List<DatenDownload>) {
+    /** Replaces the visible slots atomically, leaving filtered-out downloads in their queue positions. */
+    internal fun reorderVisibleDownloads(downloadsInOrder: List<DatenDownload>): Boolean {
+        val visible = downloadsInOrder.toHashSet()
         synchronized(queue) {
-            for (download in downloads) {
-                queue.remove(download)
+            if (visible.size != downloadsInOrder.size || queue.count { it in visible } != visible.size) {
+                return false
             }
-            queue.addAll(insertionIndex.coerceIn(0, queue.size), downloads)
+            val reordered = downloadsInOrder.iterator()
+            val queued = queue.listIterator()
+            while (queued.hasNext()) {
+                if (queued.next() in visible) {
+                    queued.set(reordered.next())
+                }
+            }
         }
-
         MessageBus.messageBus.publishAsync(DownloadQueueRankChangedEvent())
+        return true
     }
 
     fun cancelRunningButtonDownloadByFilmUrl(filmUrl: String): Boolean {

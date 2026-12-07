@@ -22,7 +22,6 @@ import com.github.benmanes.caffeine.cache.Caffeine
 import mediathek.config.DatenConfigurationPersistence
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.controller.DownloadColumn
 import mediathek.controller.history.AboHistoryEntry
 import mediathek.controller.starter.*
 import mediathek.daten.DatenDownload
@@ -42,15 +41,13 @@ import mediathek.gui.messages.*
 import mediathek.gui.tabs.DescriptionTabController
 import mediathek.gui.tabs.actions.MarkFilmAsSeenAction
 import mediathek.gui.tabs.actions.MarkFilmAsUnseenAction
+import mediathek.swing.SwingDispatch
 import mediathek.tool.DirOpenAction
 import mediathek.tool.DownloadSizeState
 import mediathek.tool.MessageBus
 import mediathek.tool.ReplacementRules
 import mediathek.tool.cellrenderer.CellRendererDownloads
 import mediathek.tool.datum.Datum
-import mediathek.tool.listener.BeobTableHeader
-import mediathek.tool.models.TModelDownload
-import mediathek.tool.table.MVDownloadsTable
 import net.engio.mbassy.listener.Handler
 import org.apache.logging.log4j.LogManager
 import org.pushingpixels.radiance.swing.ktx.addDelayedComponentListener
@@ -143,8 +140,7 @@ class GuiDownloads(
         }
 
     private var loadFilmlist = false
-    private lateinit var model: TModelDownload
-    private lateinit var tabelle: MVDownloadsTable
+    private lateinit var tabelle: DownloadsTable
     private lateinit var tableSelection: DownloadsTableSelection
     private lateinit var downloadListScrollPane: JScrollPane
 
@@ -169,13 +165,11 @@ class GuiDownloads(
         if (Taskbar.isTaskbarSupported()) {
             setupTaskbarMenu()
         }
-
-        tabelle.tableHeader.reorderingAllowed = false
     }
 
     fun tabelleSpeichern() {
         if (::tabelle.isInitialized) {
-            tabelle.writeTableConfigurationData()
+            tabelle.saveSettings()
         }
         DownloadSizeCacheStorage.save(
             DownloadSizeCacheSnapshot(
@@ -214,14 +208,12 @@ class GuiDownloads(
     }
 
     private fun setupDownloadListTable() {
-        tabelle = MVDownloadsTable(downloads)
+        tabelle = DownloadsTable(downloads::reorderVisibleDownloads)
         tableSelection = DownloadsTableSelection(tabelle, this)
         downloadListScrollPane.viewport.view = tabelle
     }
 
     private fun initTable() {
-        tabelle.readColumnConfigurationData()
-        tabelle.setSpalten()
         if (tabelle.rowCount > 0) {
             tabelle.setRowSelectionInterval(0, 0)
         }
@@ -325,8 +317,6 @@ class GuiDownloads(
         tabelle.setDefaultRenderer(DownloadSizeState::class.java, cellRenderer)
         tabelle.setDefaultRenderer(Int::class.javaObjectType, cellRenderer)
 
-        model = TModelDownload()
-        tabelle.model = model
         tabelle.addMouseListener(
             DownloadsTableMouseHandler(
                 this,
@@ -345,19 +335,6 @@ class GuiDownloads(
                 updateFilmData()
             }
         }
-
-        tabelle.setLineBreak(ApplicationConfiguration.getInstance().downloadTableLineBreak)
-        tabelle.tableHeader.addMouseListener(
-            BeobTableHeader(
-                tabelle,
-                DownloadColumn.visibilityStore(),
-                COLUMNS_DISABLED,
-                intArrayOf(DownloadColumn.BUTTON_START.index, DownloadColumn.BUTTON_DELETE.index),
-                true
-            ) {
-                ApplicationConfiguration.getInstance().downloadTableLineBreak = it
-            }
-        )
     }
 
     @Suppress("UNUSED_PARAMETER")
@@ -431,7 +408,7 @@ class GuiDownloads(
         if (now - lastUpdate.get() >= 500) {
             lastUpdate.set(now)
             SwingUtilities.invokeLater {
-                DownloadTableModelUpdater.updateProgress(model)
+                tabelle.updateProgress()
             }
         }
     }
@@ -443,9 +420,15 @@ class GuiDownloads(
 
     @Suppress("UNUSED_PARAMETER")
     @Handler
+    private fun handleFontSizeChanged(event: FontSizeChangedEvent) {
+        SwingUtilities.invokeLater(tabelle::calculateRowHeight)
+    }
+
+    @Suppress("UNUSED_PARAMETER")
+    @Handler
     private fun handleGeoStateChangedEvent(event: GeoStateChangedEvent) {
         SwingUtilities.invokeLater {
-            tabelle.fireTableDataChanged(true)
+            tabelle.refreshRows()
             updateStartInfoProperty()
         }
     }
@@ -461,8 +444,6 @@ class GuiDownloads(
 
     @Synchronized
     private fun reloadTable() {
-        tabelle.getSpalten()
-
         val displayFilter = filterController.displayFilter
         val viewFilter = filterController.viewFilter
         val filter = DownloadListFilter(
@@ -474,8 +455,7 @@ class GuiDownloads(
             onlyRun = viewFilter.onlyRun(),
             onlyFinished = viewFilter.onlyFinished(),
         )
-        DownloadTableModelUpdater.reload(model, downloads.queuedDownloads(), filter)
-        tabelle.setSpalten()
+        tabelle.reload(downloads.queuedDownloads(), filter)
         updateFilmData()
         updateStartInfoProperty()
     }
@@ -715,21 +695,6 @@ class GuiDownloads(
         tabelle.setRowSelectionInterval(validRow, validRow)
     }
 
-    private fun addAllDownloadsToList(): List<DatenDownload> {
-        val rowCount = tabelle.rowCount
-        val tableModel = tabelle.model
-        val downloads = ArrayList<DatenDownload>()
-
-        for (i in 0 until rowCount) {
-            val datenDownload = tableModel.getValueAt(
-                tabelle.convertRowIndexToModel(i),
-                DownloadColumn.REF.index,
-            ) as DatenDownload
-            downloads.add(datenDownload)
-        }
-        return downloads
-    }
-
     fun startAllDownloadsAtSpecificTime() {
         if (tabelle.rowCount == 0) {
             JOptionPane.showMessageDialog(
@@ -741,8 +706,8 @@ class GuiDownloads(
             return
         }
 
-        tabelle.sortDownloadListByTableRows()
-        val allDownloads = addAllDownloadsToList()
+        val allDownloads = tabelle.downloadsInView()
+        downloads.reorderQueueToMatch(allDownloads)
         val downloadsToCancel = ArrayList<DatenDownload>()
         val downloadsToStart = ArrayList<DatenDownload>()
 
@@ -798,11 +763,10 @@ class GuiDownloads(
             return
         }
 
+        val selectedDownloads = if (processAllDownloads) tabelle.downloadsInView() else getSelDownloads()
         if (starten && processAllDownloads) {
-            tabelle.sortDownloadListByTableRows()
+            downloads.reorderQueueToMatch(selectedDownloads)
         }
-
-        val selectedDownloads = if (processAllDownloads) addAllDownloadsToList() else getSelDownloads()
 
         if (!starten) {
             downloads.delayNewStarts()
@@ -869,11 +833,7 @@ class GuiDownloads(
 
     fun stopAllWaitingDownloads() {
         val downloadsToStop = ArrayList<DatenDownload>()
-        for (i in 0 until tabelle.rowCount) {
-            val datenDownload = tabelle.model.getValueAt(
-                tabelle.convertRowIndexToModel(i),
-                DownloadColumn.REF.index,
-            ) as DatenDownload
+        for (datenDownload in tabelle.downloadsInView()) {
             val start = datenDownload.runtime.runState
             if (start != null && start.status < StartStatus.RUNNING) {
                 downloadsToStop.add(datenDownload)
@@ -940,10 +900,12 @@ class GuiDownloads(
                     refreshDownloadListAction.isEnabled = true
                 }
                 downloads.reconnectFilms()
-                if (ApplicationConfiguration.getInstance().searchAbosImmediately) {
-                    updateDownloads()
-                } else {
-                    reloadTable()
+                SwingDispatch.dispatch {
+                    if (ApplicationConfiguration.getInstance().searchAbosImmediately) {
+                        updateDownloads()
+                    } else {
+                        reloadTable()
+                    }
                 }
             }
         })
@@ -961,12 +923,6 @@ class GuiDownloads(
         private const val ACTION_MAP_KEY_MARK_AS_SEEN = "seen"
         private const val ACTION_MAP_KEY_MARK_AS_UNSEEN = "unseen"
         private const val ACTION_MAP_KEY_START_DOWNLOAD = "dl_start"
-        private val COLUMNS_DISABLED = intArrayOf(
-            DownloadColumn.BUTTON_START.index,
-            DownloadColumn.BUTTON_DELETE.index,
-            DownloadColumn.REF.index,
-            DownloadColumn.RTMP_URL.index,
-        )
         private val logger = LogManager.getLogger(GuiDownloads::class.java)
     }
 }

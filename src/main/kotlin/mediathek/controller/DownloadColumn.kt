@@ -21,7 +21,6 @@ package mediathek.controller
 import mediathek.daten.DatenDownload
 import mediathek.tool.DownloadSizeState
 import mediathek.tool.datum.Datum
-import mediathek.tool.table.ColumnVisibilityStore
 
 enum class DownloadColumn(
     val index: Int,
@@ -92,15 +91,8 @@ enum class DownloadColumn(
         val COUNT: Int = entries.size
 
         private val byIndex = entries.associateBy(DownloadColumn::index)
-        private val columnVisibilityStore = ColumnVisibilityStore.create(COUNT)
 
         fun fromIndex(index: Int): DownloadColumn =
             byIndex[index] ?: throw IndexOutOfBoundsException("UNKNOWN DOWNLOAD COLUMN: $index")
-
-        fun isVisible(index: Int): Boolean =
-            columnVisibilityStore.isVisible(index)
-
-        fun visibilityStore(): ColumnVisibilityStore =
-            columnVisibilityStore
     }
 }

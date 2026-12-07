@@ -211,17 +211,25 @@ internal class DownloadServicesTest {
     }
 
     @Test
-    fun movesDownloadsToQueueIndex() {
+    fun reordersVisibleDownloadsWithoutMovingHiddenQueueEntries() {
         val firstDownload = namedDownload("first")
-        val secondDownload = namedDownload("second")
-        val thirdDownload = namedDownload("third")
+        val hiddenDownload = namedDownload("hidden")
+        val lastDownload = namedDownload("last")
         addQueuedDownload(firstDownload)
-        addQueuedDownload(secondDownload)
-        addQueuedDownload(thirdDownload)
+        addQueuedDownload(hiddenDownload)
+        addQueuedDownload(lastDownload)
 
-        daten.downloads.moveDownloadsTo(0, listOf(thirdDownload))
+        assertTrue(daten.downloads.reorderVisibleDownloads(listOf(lastDownload, firstDownload)))
+        assertEquals(listOf(lastDownload, hiddenDownload, firstDownload), daten.downloads.queuedDownloads())
+    }
 
-        assertEquals(listOf(thirdDownload, firstDownload, secondDownload), daten.downloads.queuedDownloads())
+    @Test
+    fun rejectsReorderingIfADownloadHasLeftTheQueue() {
+        val queued = namedDownload("queued")
+        addQueuedDownload(queued)
+
+        assertFalse(daten.downloads.reorderVisibleDownloads(listOf(namedDownload("missing"), queued)))
+        assertEquals(listOf(queued), daten.downloads.queuedDownloads())
     }
 
     @Test

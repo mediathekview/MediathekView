@@ -34,7 +34,6 @@ import mediathek.swing.IconUtils
 import mediathek.tool.GuiFunktionen
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.SVGIconUtilities
-import mediathek.tool.table.MVDownloadsTable
 import org.apache.commons.lang3.SystemUtils
 import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
 import java.awt.Point
@@ -43,9 +42,9 @@ import java.awt.event.MouseEvent
 import java.util.function.BiConsumer
 import javax.swing.*
 
-class DownloadsTableMouseHandler(
+internal class DownloadsTableMouseHandler(
     private val downloadsTab: GuiDownloads,
-    private val tabelle: MVDownloadsTable,
+    private val tabelle: DownloadsTable,
     private val programSets: ProgramSetRepository,
     private val filmCatalog: FilmCatalog,
     private val abos: AboServices,
@@ -97,7 +96,7 @@ class DownloadsTableMouseHandler(
     }
 
     private fun downloadAtViewRow(row: Int): DatenDownload =
-        tabelle.model.getValueAt(tabelle.convertRowIndexToModel(row), DownloadColumn.REF.index) as DatenDownload
+        tabelle.downloadAtViewRow(row)
 
     private fun buttonTable(row: Int, column: Int) {
         if (row < 0 || column < 0) {

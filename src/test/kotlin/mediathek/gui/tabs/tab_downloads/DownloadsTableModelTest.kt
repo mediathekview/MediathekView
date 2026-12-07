@@ -4,7 +4,6 @@ import mediathek.controller.DownloadColumn
 import mediathek.controller.starter.DownloadRunState
 import mediathek.controller.starter.StartStatus
 import mediathek.daten.DatenDownload
-import mediathek.tool.models.TModelDownload
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
@@ -12,10 +11,10 @@ import javax.swing.JTable
 import javax.swing.SwingUtilities
 import javax.swing.event.TableModelEvent
 
-class DownloadTableModelUpdaterTest {
+class DownloadsTableModelTest {
     @Test
     fun `reload replaces rows and applies filters in queue order`() = SwingUtilities.invokeAndWait {
-        val model = TModelDownload()
+        val model = DownloadsTableModel()
         val finished = download(StartStatus.FINISHED, abo = true)
         val running = download(StartStatus.RUNNING, abo = true)
         val deferred = download(StartStatus.RUNNING, abo = true).apply { isDeferred = true }
@@ -23,10 +22,10 @@ class DownloadTableModelUpdaterTest {
         val next = download(StartStatus.RUNNING, abo = true)
         val queue = listOf(finished, running, deferred, manual, next)
 
-        DownloadTableModelUpdater.reload(model, queue, allDownloads)
+        model.reload(queue, allDownloads)
         assertEquals(listOf(finished, running, manual, next), model.downloads())
 
-        DownloadTableModelUpdater.reload(model, queue, allDownloads.copy(onlyAbos = true, onlyRun = true))
+        model.reload(queue, allDownloads.copy(onlyAbos = true, onlyRun = true))
         assertEquals(listOf(running, next), model.downloads())
     }
 
@@ -34,8 +33,8 @@ class DownloadTableModelUpdaterTest {
     fun `progress refresh only updates running rows and leaves selection in place`() = SwingUtilities.invokeAndWait {
         val running = download(StartStatus.RUNNING)
         val waiting = download(StartStatus.INITIALIZED)
-        val model = TModelDownload()
-        DownloadTableModelUpdater.reload(model, listOf(running, waiting), allDownloads)
+        val model = DownloadsTableModel()
+        model.reload(listOf(running, waiting), allDownloads)
         val table = JTable(model)
         table.setRowSelectionInterval(1, 1)
         val waitingProgress = model.getValueAt(1, DownloadColumn.PROGRESS.index)
@@ -48,7 +47,7 @@ class DownloadTableModelUpdaterTest {
             bandbreite = 2048
         }
         waiting.runtime.runState!!.percent = 600
-        DownloadTableModelUpdater.updateProgress(model)
+        model.updateProgress()
 
         assertEquals("42.5%", model.getValueAt(0, DownloadColumn.PROGRESS.index))
         assertEquals(running.textRestzeit, model.getValueAt(0, DownloadColumn.REMAINING_TIME.index))
@@ -64,12 +63,28 @@ class DownloadTableModelUpdaterTest {
         )
     }
 
+    @Test
+    fun `model exposes live values and column types even when the column is hidden`() = SwingUtilities.invokeAndWait {
+        val download = download(StartStatus.INITIALIZED, abo = true)
+        val model = DownloadsTableModel()
+        model.reload(listOf(download), allDownloads)
+        download.sender = "ZDF"
+        download.aboName = "Daily Abo"
+
+        assertEquals(DownloadColumn.COUNT, model.columnCount)
+        assertEquals("Größe [MB]", model.getColumnName(DownloadColumn.SIZE.index))
+        assertEquals(Boolean::class.javaObjectType, model.getColumnClass(DownloadColumn.DEFERRED.index))
+        assertEquals("Daily Abo", model.getValueAt(0, DownloadColumn.ABO.index))
+        assertEquals("ZDF", model.getValueAt(0, DownloadColumn.SENDER.index))
+        assertSame(download, model.downloadAt(0))
+    }
+
     private fun download(status: StartStatus, abo: Boolean = false) = DatenDownload().apply {
         if (abo) aboName = "Abo"
         runtime.runState = DownloadRunState().apply { this.status = status }
     }
 
-    private fun TModelDownload.downloads() = (0 until rowCount).map { getValueAt(it, DownloadColumn.REF.index) }
+    private fun DownloadsTableModel.downloads() = (0 until rowCount).map { getValueAt(it, DownloadColumn.REF.index) }
 
     private companion object {
         val allDownloads = DownloadListFilter(
