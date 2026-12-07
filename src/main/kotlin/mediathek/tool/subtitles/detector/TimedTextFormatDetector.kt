@@ -60,12 +60,13 @@ object TimedTextFormatDetector {
     @Throws(Exception::class)
     fun detect(path: Path, requireAtLeastOneVttCue: Boolean): Result {
         // 1) WebVTT: header-based detection + strict validation result
-        val vtt = WebVttStrictValidator.validate(path, requireAtLeastOneVttCue)
-        if (vtt.headerPresent) {
-            return if (vtt.valid) {
-                Result.ok(Format.WEBVTT, "Valid WebVTT, cues=${vtt.cueCount}")
+        (val headerPresent, val valid, val cueCount, val errors) =
+            WebVttStrictValidator.validate(path, requireAtLeastOneVttCue)
+        if (headerPresent) {
+            return if (valid) {
+                Result.ok(Format.WEBVTT, "Valid WebVTT, cues=${cueCount}")
             } else {
-                Result.fail(Format.WEBVTT, "Invalid WebVTT: ${vtt.errors.joinToString(" | ")}")
+                Result.fail(Format.WEBVTT, "Invalid WebVTT: ${errors.joinToString(" | ")}")
             }
         }
 

@@ -56,9 +56,8 @@ open class ObservableElementList<E>(
         val installedListeners = ArrayList<ElementCleanup<E>>()
         var connectorAttachmentAttempted = false
         var sourceListenerRegistrationAttempted = false
-        var initializationFailure: Throwable? = null
         source.readWriteLock.writeLock().lock()
-        try {
+        val initializationFailure = try {
             this.elementConnector = elementConnector
             observedElements = ArrayList(source)
             singleEventListenerRegistry = Barcode().also { it.addWhite(0, source.size) }
@@ -66,26 +65,24 @@ open class ObservableElementList<E>(
             connectorAttachmentAttempted = true
             this.elementConnector!!.setObservableElementList(this)
 
-            var index = 0
-            val elementCount = size
-            while (index < elementCount) {
+            for (index in indices) {
                 val element = get(index)
                 val listener = connectElement(element)
                 if (element != null && listener != null) {
                     installedListeners.add(ElementCleanup(element, listener))
                 }
                 registerListener(index, listener, false)
-                index++
             }
 
             sourceListenerRegistrationAttempted = true
             source.addListEventListener(this)
+            null
         } catch (failure: RuntimeException) {
             disposed = true
-            initializationFailure = failure
+            failure
         } catch (failure: Error) {
             disposed = true
-            initializationFailure = failure
+            failure
         } finally {
             source.readWriteLock.writeLock().unlock()
         }
@@ -113,10 +110,10 @@ open class ObservableElementList<E>(
                 cleanupInProgress = true
                 cleanupThread = Thread.currentThread()
             }
-            initializationFailure = cleanupConnector(initializationFailure)
+            val failure = cleanupConnector(initializationFailure)
             finishCleanupAttempt()
 
-            when (val failure = initializationFailure) {
+            when (failure) {
                 is RuntimeException -> throw failure
                 is Error -> throw failure
                 else -> throw AssertionError(failure)

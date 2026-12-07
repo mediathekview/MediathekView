@@ -73,7 +73,7 @@ object SenderExpirationService {
 
     private fun evictExpiredEntries(now: Instant) {
         try {
-            expiryCache.entries.removeIf { (_, entry) ->
+            expiryCache.entries.removeIf { [_, entry] ->
                 val ttl = if (entry.expiryDate != null) positiveTtl else negativeTtl
                 entry.fetchedAt.plus(ttl).isBefore(now)
             }

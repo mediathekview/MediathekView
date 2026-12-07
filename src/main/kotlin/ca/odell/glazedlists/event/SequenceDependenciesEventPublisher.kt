@@ -277,7 +277,7 @@ internal class SequenceDependenciesEventPublisher : ListEventPublisher {
                 }
             }
 
-            for ((cleanupSubject, cleanupEventFormat) in subjectsToCleanUp.entries) {
+            for ([cleanupSubject, cleanupEventFormat] in subjectsToCleanUp.entries) {
                 try {
                     postEvent(cleanupEventFormat, cleanupSubject)
                 } catch (e: RuntimeException) {

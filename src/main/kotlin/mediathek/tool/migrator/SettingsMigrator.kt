@@ -281,9 +281,9 @@ class SettingsMigrator(
     }
 
     private fun migrateSettingsDialogSize(element: Element) {
-        val size = element.textValue()?.let(::parseSettingsDialogSize) ?: return
+        (val x, val y, val width, val height) = element.textValue()?.let(::parseSettingsDialogSize) ?: return
         ApplicationConfiguration.getInstance().windowStateConfiguration
-            .setSettingsDialogBounds(size.x, size.y, size.width, size.height)
+            .setSettingsDialogBounds(x, y, width, height)
         logger.debug("migrateSettingsDialogSize")
     }
 

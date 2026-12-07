@@ -133,9 +133,10 @@ internal object DownloadCompletionHandler {
         }
 
         makeBeep()
-        val completionMessage = DownloadLogMessages.logCompletion(datenDownload, start, state == HttpDownloadState.CANCEL)
-        if (completionMessage.shouldNotify) {
-            addNotification(datenDownload, completionMessage.successful, notificationPublisher)
+        (val shouldNotify, val successful) =
+            DownloadLogMessages.logCompletion(datenDownload, start, state == HttpDownloadState.CANCEL)
+        if (shouldNotify) {
+            addNotification(datenDownload, successful, notificationPublisher)
         }
 
         if (state == HttpDownloadState.CANCEL || start.stoppen) {

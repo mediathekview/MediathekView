@@ -112,21 +112,21 @@ internal object MacApplicationMenuLocalizer {
             fun translate() {
                 val application = sendPointer(objcClass("NSApplication"), "sharedApplication")
                 val menuBar = sendPointer(application, "mainMenu")
-                if (menuBar == MemorySegment.NULL || sendInteger(menuBar, "numberOfItems") == 0L) {
+                if (menuBar == MemorySegment.NULL || numberOfItems(menuBar) == 0L) {
                     return
                 }
 
-                val appMenu = sendPointer(sendIndexedPointer(menuBar, "itemAtIndex:", 0), "submenu")
+                val appMenu = sendPointer(itemAtIndex(menuBar, 0), "submenu")
                 if (appMenu == MemorySegment.NULL) {
                     return
                 }
 
-                for (index in 0 until sendInteger(appMenu, "numberOfItems")) {
-                    val item = sendIndexedPointer(appMenu, "itemAtIndex:", index)
+                for (index in 0 until numberOfItems(appMenu)) {
+                    val item = itemAtIndex(appMenu, index)
                     val englishTitle = readString(sendPointer(item, "title")) ?: continue
                     // Unknown or already localized items keep their title and native action.
                     val germanTitle = germanTitle(englishTitle) ?: continue
-                    val title = sendString(objcClass("NSString"), "stringWithUTF8String:", germanTitle)
+                    val title = newNSString(germanTitle)
                     setTitleMessage.invokeExact(item, selector("setTitle:"), title)
                 }
             }
@@ -151,14 +151,18 @@ internal object MacApplicationMenuLocalizer {
             private fun sendPointer(receiver: MemorySegment, name: String): MemorySegment =
                 pointerMessage.invokeExact(receiver, selector(name)) as MemorySegment
 
-            private fun sendIndexedPointer(receiver: MemorySegment, name: String, index: Long): MemorySegment =
-                indexedPointerMessage.invokeExact(receiver, selector(name), index) as MemorySegment
+            private fun itemAtIndex(receiver: MemorySegment, index: Long): MemorySegment =
+                indexedPointerMessage.invokeExact(receiver, selector("itemAtIndex:"), index) as MemorySegment
 
-            private fun sendInteger(receiver: MemorySegment, name: String): Long =
-                integerMessage.invokeExact(receiver, selector(name)) as Long
+            private fun numberOfItems(receiver: MemorySegment): Long =
+                integerMessage.invokeExact(receiver, selector("numberOfItems")) as Long
 
-            private fun sendString(receiver: MemorySegment, name: String, value: String): MemorySegment =
-                stringMessage.invokeExact(receiver, selector(name), arena.allocateFrom(value, StandardCharsets.UTF_8)) as MemorySegment
+            private fun newNSString(value: String): MemorySegment =
+                stringMessage.invokeExact(
+                    objcClass("NSString"),
+                    selector("stringWithUTF8String:"),
+                    arena.allocateFrom(value, StandardCharsets.UTF_8),
+                ) as MemorySegment
 
             private fun readString(nsString: MemorySegment): String? {
                 if (nsString == MemorySegment.NULL) {

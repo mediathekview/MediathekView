@@ -47,11 +47,11 @@ internal object RegionIndex {
             }
 
             val id = XmlUtil.attr(region, XMLConstants.XML_NS_URI, "id") ?: continue
-            val cueStyle = styles.resolveCueStyle(region)
+            (val displayAlign, val textAlign) = styles.resolveCueStyle(region)
             val origin = parseLength2(XmlUtil.attr(region, NS_TTS, "origin"))
             val extent = parseLength2(XmlUtil.attr(region, NS_TTS, "extent"))
 
-            regions[id] = Region(id, origin, extent, cueStyle.displayAlign, cueStyle.textAlign)
+            regions[id] = Region(id, origin, extent, displayAlign, textAlign)
         }
         return regions
     }

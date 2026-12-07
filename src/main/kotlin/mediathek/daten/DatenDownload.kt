@@ -492,23 +492,24 @@ class DatenDownload() : Comparable<DatenDownload> {
     }
 
     private fun applyInvocation(programm: DatenProg) {
-        val invocation = DownloadProgramInvocationBuilder.build(
-            downloadType = art,
-            program = programm,
-            request = DownloadInvocationRequest(
-                downloadUrl = downloadUrl,
-                rtmpUrl = rtmpUrl,
-                targetPath = targetPath,
-                targetFileName = targetFileName,
-                targetPathFileName = targetPathFileName,
-                websiteUrl = websiteUrl,
-                subtitleUrl = subtitleUrl,
-                selectedResolution = selectedResolution,
-            ),
-        )
-        programInvocation = invocation.command
-        programInvocationArray = invocation.commandArray
-        automaticArteHlsProgramMap = invocation.automaticArteHlsProgramMap
+        (val command, val commandArray, val automaticProgramMap = automaticArteHlsProgramMap) =
+            DownloadProgramInvocationBuilder.build(
+                downloadType = art,
+                program = programm,
+                request = DownloadInvocationRequest(
+                    downloadUrl = downloadUrl,
+                    rtmpUrl = rtmpUrl,
+                    targetPath = targetPath,
+                    targetFileName = targetFileName,
+                    targetPathFileName = targetPathFileName,
+                    websiteUrl = websiteUrl,
+                    subtitleUrl = subtitleUrl,
+                    selectedResolution = selectedResolution,
+                ),
+            )
+        programInvocation = command
+        programInvocationArray = commandArray
+        automaticArteHlsProgramMap = automaticProgramMap
     }
 
     fun getDatumForObject(): Datum {

@@ -822,10 +822,10 @@ class ApplicationConfiguration internal constructor(
 
     private fun writeVersionMetadata() {
         config.withLock(LockMode.WRITE) {
-            val version = Konstanten.MVVERSION
-            setProperty(CONFIG_MAJOR, version.major)
-            setProperty(CONFIG_MINOR, version.minor)
-            setProperty(CONFIG_PATCH, version.patch)
+            (val major, val minor, val patch) = Konstanten.MVVERSION
+            setProperty(CONFIG_MAJOR, major)
+            setProperty(CONFIG_MINOR, minor)
+            setProperty(CONFIG_PATCH, patch)
         }
     }
 

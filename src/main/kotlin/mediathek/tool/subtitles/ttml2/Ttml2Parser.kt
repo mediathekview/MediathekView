@@ -21,6 +21,7 @@ package mediathek.tool.subtitles.ttml2
 import mediathek.tool.subtitles.SubtitleDocument
 import mediathek.tool.subtitles.SubtitleDocument.*
 import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import org.w3c.dom.Document
 import org.w3c.dom.Element
 import org.w3c.dom.Node
@@ -65,12 +66,12 @@ class Ttml2Parser {
 
     fun parseAndCorrect(path: Path, mediaDuration: Duration): SubtitleDocument {
         val xml = Files.newInputStream(path).use(::parseXml)
-        val parsed = parse(xml, mediaDuration)
-        if (!parsed.appliedOffset.isZero) {
-            applyOffset(xml, parsed.timeContext, parsed.appliedOffset)
+        (val appliedOffset, val timeContext, val document) = parse(xml, mediaDuration)
+        if (!appliedOffset.isZero) {
+            applyOffset(xml, timeContext, appliedOffset)
             Files.write(path, serialize(xml))
         }
-        return parsed.document
+        return document
     }
 
     fun parse(content: String): SubtitleDocument =
@@ -468,6 +469,6 @@ class Ttml2Parser {
         val EARLY_FIRST_CUE_LIMIT: Duration = Duration.ofMinutes(10)
         val TIMING_ATTRIBUTES = listOf("begin", "end")
         val BR_TEXT: Pattern = Pattern.compile("(?i)<br\\s*/?>")
-        val logger = LogManager.getLogger(Ttml2Parser::class.java)
+        val logger: Logger = LogManager.getLogger(Ttml2Parser::class.java)
     }
 }

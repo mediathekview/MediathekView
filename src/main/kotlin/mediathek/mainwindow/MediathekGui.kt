@@ -740,8 +740,9 @@ open class MediathekGui private constructor(
 
     private fun restoreSizeFromConfig() {
         try {
-            val bounds = ApplicationConfiguration.getInstance().windowStateConfiguration.getMainWindowBounds(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
-            setBounds(bounds.x, bounds.y, bounds.width, bounds.height)
+            (val x, val y, val width, val height) = ApplicationConfiguration.getInstance().windowStateConfiguration
+                .getMainWindowBounds(MIN_WINDOW_WIDTH, MIN_WINDOW_HEIGHT)
+            setBounds(x, y, width, height)
         } catch (_: NoSuchElementException) {
             extendedState = MAXIMIZED_BOTH
         }

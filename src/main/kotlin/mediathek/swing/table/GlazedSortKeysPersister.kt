@@ -37,11 +37,11 @@ class GlazedSortKeysPersister<E : Any>(
     private val applicationConfiguration = ApplicationConfiguration.getInstance()
 
     fun saveSortState() {
-        val infos = chooser.sortKeys.map { key ->
+        val infos = chooser.sortKeys.map { (val column, val comparatorIndex, val reverse) ->
             SortKeyInfo(
-                column = key.column,
-                comparatorIndex = key.comparatorIndex,
-                descending = key.reverse,
+                column = column,
+                comparatorIndex = comparatorIndex,
+                descending = reverse,
             )
         }
         try {
@@ -58,7 +58,9 @@ class GlazedSortKeysPersister<E : Any>(
             if (json.isBlank()) return
 
             val infos = serializer.decodeFromString(ListSerializer(SortKeyInfo.serializer()), json)
-            chooser.setSortKeys(infos.map { info -> SortKey(info.column, info.comparatorIndex, info.descending) })
+            chooser.setSortKeys(infos.map { (val column, val comparatorIndex, val descending) ->
+                SortKey(column, comparatorIndex, descending)
+            })
         } catch (_: NoSuchElementException) {
         } catch (ex: Exception) {
             LOG.error("Failed to restore sort keys", ex)

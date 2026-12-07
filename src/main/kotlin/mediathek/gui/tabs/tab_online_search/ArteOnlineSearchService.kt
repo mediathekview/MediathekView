@@ -41,14 +41,14 @@ class ArteOnlineSearchService internal constructor(
     override suspend fun search(request: OnlineSearchRequest): OnlineSearchPage {
         require(request.provider == OnlineSearchProvider.ARTE)
         val cursor = request.nextToken?.parseJsonObject(json)
-        val pages = cursor?.get("pages")?.jsonObjectOrNull()?.mapValues { (_, page) -> page.jsonPrimitive.int }
+        val pages = cursor?.get("pages")?.jsonObjectOrNull()?.mapValues { [_, page] -> page.jsonPrimitive.int }
             ?: CATALOGUE_LANGUAGES.associateWith { 1 }
         val seen = cursor?.get("seen")?.jsonArrayOrNull().orEmpty()
             .map { it.jsonPrimitive.content }.toMutableSet()
         val nextPages = linkedMapOf<String, Int>()
         val configCache = mutableMapOf<String, List<ArteLanguageResult>>()
         val results = ArrayList<OnlineSearchResult>()
-        for ((language, pageNumber) in pages) {
+        for ([language, pageNumber] in pages) {
             val root = get(searchUrl(request.query, pageNumber, language)).parseJsonObject(json)
             val items = root["data"]?.jsonArrayOrNull().orEmpty()
                 .mapNotNull { it.jsonObjectOrNull() }
@@ -68,7 +68,7 @@ class ArteOnlineSearchService internal constructor(
             }
         }
         val nextToken = if (nextPages.isEmpty()) null else buildJsonObject {
-            put("pages", buildJsonObject { nextPages.forEach { (language, page) -> put(language, page) } })
+            put("pages", buildJsonObject { nextPages.forEach { [language, page] -> put(language, page) } })
             put("seen", JsonArray(seen.map(::JsonPrimitive)))
         }.toString()
         // Catalogue counts overlap, and one programme may produce several audio-language results.

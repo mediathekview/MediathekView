@@ -133,7 +133,7 @@ class ListeBlacklist(
     }
 
     private fun hasDuplicateAt(index: Int, rule: BlacklistRule): Boolean =
-        withIndex().any { (ruleIndex, existingRule) ->
+        withIndex().any { [ruleIndex, existingRule] ->
             ruleIndex != index && existingRule.hasSameCriteria(rule)
         }
 

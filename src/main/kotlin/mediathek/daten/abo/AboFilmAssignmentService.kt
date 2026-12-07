@@ -171,7 +171,7 @@ class AboFilmAssignmentService {
         private val senderMatchers = matchers
             .filterNot { matcher -> matcher.matchesAnySender }
             .groupBy { matcher -> matcher.sender }
-        private val candidatesBySender = senderMatchers.mapValues { (_, matchers) ->
+        private val candidatesBySender = senderMatchers.mapValues { [_, matchers] ->
             mergeByOriginalOrder(globalMatchers, matchers)
         }
 

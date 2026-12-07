@@ -49,7 +49,7 @@ object ProgramSetTemplateResolver {
     private fun getPfadVlc(parent: JFrame?): String {
         // liefert den Pfad wenn vorhanden, wenn nicht wird er in einem Dialog abgefragt
         if (ApplicationConfiguration.getInstance().standardVlcPath.isEmpty()) {
-            showProgramPathDialog(parent, PanelProgrammPfade(parent, true, false))
+            showProgramPathDialog(parent, PanelProgrammPfade(parent, showVlcSettings = true, showFFmpegSettings = false))
         }
         return ApplicationConfiguration.getInstance().standardVlcPath
     }
@@ -57,7 +57,7 @@ object ProgramSetTemplateResolver {
     private fun getPfadFFmpeg(parent: JFrame?): String {
         // liefert den Pfad wenn vorhanden, wenn nicht wird er in einem Dialog abgefragt
         if (ApplicationConfiguration.getInstance().standardFFmpegPath.isEmpty()) {
-            showProgramPathDialog(parent, PanelProgrammPfade(parent, false, true))
+            showProgramPathDialog(parent, PanelProgrammPfade(parent, showVlcSettings = false, showFFmpegSettings = true))
         }
         return ApplicationConfiguration.getInstance().standardFFmpegPath
     }

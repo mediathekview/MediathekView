@@ -71,7 +71,7 @@ object DesktopEnvDetector {
             DesktopEnvironment.UNITY to async { isProcessRunning("unity-panel-service") },
         )
 
-        processChecks.firstOrNull { (_, isRunning) -> isRunning.await() }?.first
+        processChecks.firstOrNull { [_, isRunning] -> isRunning.await() }?.first
             ?: DesktopEnvironment.UNKNOWN
     }
 

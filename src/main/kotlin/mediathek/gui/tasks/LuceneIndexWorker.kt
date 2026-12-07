@@ -97,7 +97,7 @@ class LuceneIndexWorker(
 
     private fun addSendeZeit(doc: Document, film: DatenFilm) {
         val startzeit = film.sendeZeit
-        if (!startzeit.isEmpty()) {
+        if (startzeit.isNotEmpty()) {
             doc.add(StringField(LuceneIndexKeys.START_TIME, startzeit, Field.Store.NO))
         }
     }
@@ -208,7 +208,7 @@ class LuceneIndexWorker(
         // Search all films, then map hits through the current blacklist-filtered list at query time.
         val sourceFilms = filmCatalog.allFilms.snapshot()
         val indexingThreads = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(1)
-        val indexingTuning = calculateIndexingTuning(indexingThreads)
+        (val queueCapacity, val writeBatchSize) = calculateIndexingTuning(indexingThreads)
         val newReader = createIndexWriter(indexList).use { writer ->
             val watch = Stopwatch.createStarted()
             val counter = AtomicInteger(0)
@@ -219,12 +219,12 @@ class LuceneIndexWorker(
             LOG.trace(
                 "Lucene indexing uses {} worker(s), queue capacity {}, batch size {}",
                 indexingThreads,
-                indexingTuning.queueCapacity,
-                indexingTuning.writeBatchSize
+                queueCapacity,
+                writeBatchSize
             )
             indexingDispatcher.use { dispatcher ->
                 coroutineScope {
-                    val filmChannel = Channel<DatenFilm>(indexingTuning.queueCapacity)
+                    val filmChannel = Channel<DatenFilm>(queueCapacity)
 
                     val producer = launch(dispatcher) {
                         try {
@@ -238,11 +238,11 @@ class LuceneIndexWorker(
 
                     val consumers = List(indexingThreads) {
                         launch(dispatcher) {
-                            val batch = ArrayList<Document>(indexingTuning.writeBatchSize)
+                            val batch = ArrayList<Document>(writeBatchSize)
                             for (film in filmChannel) {
                                 try {
                                     batch.add(createIndexDocument(film))
-                                    if (batch.size >= indexingTuning.writeBatchSize) {
+                                    if (batch.size >= writeBatchSize) {
                                         flushBatch(writer, batch, counter, totalCount, oldProgress)
                                     }
                                 } catch (ex: IOException) {

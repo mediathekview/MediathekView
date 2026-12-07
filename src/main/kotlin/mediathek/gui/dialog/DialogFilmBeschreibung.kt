@@ -141,7 +141,7 @@ class DialogFilmBeschreibung(
         private val logger = LogManager.getLogger()
         private const val TITLE = "Beschreibung ändern"
         private const val SUFFIX = ".txt"
-        private val HELP_MESSAGE = """
+        private const val HELP_MESSAGE = """
             Diese Funktion richtet sich z.B. an Benutzer,welche eine angepasste Beschreibung der Sendung in Form der Infodatei ("Filmname.txt") anlegen und durch Drittprogramme einlesen lassen wollen.
 
             Achtung: Diese Änderungen gehen nach dem Neuladen einer Filmliste verloren.

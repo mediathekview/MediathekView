@@ -19,18 +19,13 @@ internal open class BeanConnector<E> : ObservableElementList.Connector<E> {
     protected val propertyChangeListener: PropertyChangeListener = createPropertyChangeListener()
 
     constructor(beanClass: Class<E>) {
-        var addMethod: Method? = null
-        var removeMethod: Method? = null
-        for (method in beanClass.methods) {
-            if (method.parameterCount != 1 || method.parameterTypes[0] != PropertyChangeListener::class.java) continue
-            if (method.name.startsWith("add")) addMethod = method
-            if (method.name.startsWith("remove")) removeMethod = method
+        val listenerMethods = beanClass.methods.filter { method ->
+            method.parameterCount == 1 && method.parameterTypes[0] == PropertyChangeListener::class.java
         }
-
-        addListenerMethod = requireNotNull(addMethod) {
+        addListenerMethod = requireNotNull(listenerMethods.lastOrNull { it.name.startsWith("add") }) {
             "Couldn't find listener methods for ${beanClass.name}"
         }
-        removeListenerMethod = requireNotNull(removeMethod) {
+        removeListenerMethod = requireNotNull(listenerMethods.lastOrNull { it.name.startsWith("remove") }) {
             "Couldn't find listener methods for ${beanClass.name}"
         }
     }

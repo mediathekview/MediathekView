@@ -131,7 +131,7 @@ object MVColor {
             DOWNLOAD_DATEINAME_ALT.key to "FARBE_DOWNLOAD_DATEINAME_ALT"
         )
 
-        private val colorKeysByLegacyKey = legacyKeysByColorKey.entries.associate { (colorKey, legacyKey) ->
+        private val colorKeysByLegacyKey = legacyKeysByColorKey.entries.associate { [colorKey, legacyKey] ->
             legacyKey to colorKey
         }
 
@@ -206,7 +206,7 @@ object MVColor {
     private fun loadFromJson(storagePath: java.nio.file.Path): Boolean =
         try {
             val parsed = json.decodeFromString<AppColorsFile>(storagePath.readText())
-            parsed.colors.forEach { (colorKey, override) ->
+            parsed.colors.forEach { [colorKey, override] ->
                 val mvc = colorsByKey[colorKey] ?: return@forEach
                 override.light?.let { mvc.setColor(false, it.toColor()) }
                 override.dark?.let { mvc.setColor(true, it.toColor()) }
@@ -233,7 +233,7 @@ object MVColor {
 
         reset()
         var migrated = false
-        legacyValues.forEach { (legacyKey, legacyValue) ->
+        legacyValues.forEach { [legacyKey, legacyValue] ->
             val colorKey = colorKeysByLegacyKey[legacyKey] ?: return@forEach
             val mvc = colorsByKey[colorKey] ?: return@forEach
             val hadOverride = mvc.hasOverride()

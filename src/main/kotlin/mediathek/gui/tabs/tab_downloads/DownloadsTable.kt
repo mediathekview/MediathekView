@@ -6,6 +6,7 @@ import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.DownloadColumn
 import mediathek.daten.DatenDownload
 import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import java.awt.GraphicsEnvironment
 import java.awt.datatransfer.DataFlavor
 import java.awt.datatransfer.Transferable
@@ -14,6 +15,7 @@ import java.awt.event.MouseEvent
 import javax.swing.DropMode
 import javax.swing.JComponent
 import javax.swing.JTable
+import javax.swing.JTable.DropLocation as TableDropLocation
 import javax.swing.TransferHandler
 import javax.swing.table.TableModel
 
@@ -143,7 +145,7 @@ internal class DownloadsTable(
             if (!canImport(support)) return false
             return try {
                 val transfer = support.transferable.getTransferData(downloadFlavor) as DownloadTransfer
-                val location = support.dropLocation as JTable.DropLocation
+                val location = support.dropLocation as TableDropLocation
                 transfer.source === this@DownloadsTable && moveDraggedDownloads(location.row, transfer.downloads)
             } catch (ex: Exception) {
                 logger.error("Could not reorder downloads", ex)
@@ -168,6 +170,6 @@ internal class DownloadsTable(
             "${DataFlavor.javaJVMLocalObjectMimeType};class=${DownloadTransfer::class.java.name}",
             "Download queue rows",
         )
-        val logger = LogManager.getLogger()
+        val logger: Logger = LogManager.getLogger()
     }
 }

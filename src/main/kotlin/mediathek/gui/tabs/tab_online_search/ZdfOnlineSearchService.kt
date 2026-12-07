@@ -29,12 +29,13 @@ class ZdfOnlineSearchService(
     override suspend fun search(request: OnlineSearchRequest): OnlineSearchPage {
         require(request.provider == OnlineSearchProvider.ZDF)
         return withFreshTokenRetry { bearer ->
-            val searchResult = graphqlLoader.load(request.query, request.nextToken, bearer)
-            val results = searchResult.canonicalPaths
+            (val canonicalPaths, val nextCursor, val totalResults) =
+                graphqlLoader.load(request.query, request.nextToken, bearer)
+            val results = canonicalPaths
                 .mapConcurrently { loadDocumentIfAvailable(it, bearer) }
                 .flatten()
                 .filterRelevantTo(request.query)
-            OnlineSearchPage(results, searchResult.nextCursor, searchResult.totalResults)
+            OnlineSearchPage(results, nextCursor, totalResults)
         }
     }
 
@@ -190,7 +191,7 @@ class ZdfOnlineSearchService(
         string("http://zdf.de/rels/streams/ptmd-template")?.let { template ->
             templates += ZdfPtmdStreamTemplate("default", template)
         }
-        this["streams"]?.jsonObjectOrNull()?.forEach { (kind, stream) ->
+        this["streams"]?.jsonObjectOrNull()?.forEach { [kind, stream] ->
             stream.jsonObjectOrNull()?.string("http://zdf.de/rels/streams/ptmd-template")?.let { template ->
                 templates += ZdfPtmdStreamTemplate(kind, template)
             }

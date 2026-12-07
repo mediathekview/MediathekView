@@ -399,8 +399,8 @@ class HlsPlaylistSizeEstimator(
                     if (segmentIndex >= segments.size) {
                         break
                     }
-                    val segment = segments[segmentIndex]
-                    workerTotal += segment.byteRangeLength ?: contentLengthLoader(segment.url)
+                    (val byteRangeLength, val url) = segments[segmentIndex]
+                    workerTotal += byteRangeLength ?: contentLengthLoader(url)
                 }
                 workerTotals[workerIndex] = workerTotal
             }

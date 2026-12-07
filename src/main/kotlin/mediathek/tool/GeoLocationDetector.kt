@@ -42,10 +42,10 @@ object GeoLocationDetector {
                 }
 
                 val body = response.body.string()
-                val geoResponse = json.decodeFromString(GeoLookupResponse.serializer(), body)
+                (val country, val continent) = json.decodeFromString(GeoLookupResponse.serializer(), body)
                 DetectedLocation(
-                    countryCode = geoResponse.country.trim().uppercase(),
-                    mappedCountry = mapCountryCode(geoResponse.country, geoResponse.continent),
+                    countryCode = country.trim().uppercase(),
+                    mappedCountry = mapCountryCode(country, continent),
                 )
             }
         }.onFailure { ex ->

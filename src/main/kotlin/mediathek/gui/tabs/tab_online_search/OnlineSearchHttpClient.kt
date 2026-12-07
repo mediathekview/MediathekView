@@ -77,7 +77,7 @@ class OkHttpOnlineSearchHttpClient(
     ): T = suspendCancellableCoroutine { continuation ->
         val request = Request.Builder()
             .url(url)
-            .apply { headers.forEach { (name, value) -> header(name, value) } }
+            .apply { headers.forEach { [name, value] -> header(name, value) } }
             .header("User-Agent", Konstanten.JSOUP_USER_AGENT)
             .get()
             .build()

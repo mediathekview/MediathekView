@@ -36,12 +36,6 @@ open class SearchEngineTextMatcherEditor<E>(
         val name: String,
         val textFilterator: TextFilterator<in E>,
     ) {
-        /** JavaBean-compatible accessor retained alongside the record component accessor. */
-        fun getName(): String = name
-
-        /** JavaBean-compatible accessor retained alongside the record component accessor. */
-        fun getTextFilterator(): TextFilterator<in E> = textFilterator
-
         override fun equals(other: Any?): Boolean =
             this === other || other is Field<*> && name == other.name
 

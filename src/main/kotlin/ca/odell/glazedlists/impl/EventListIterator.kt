@@ -28,8 +28,6 @@ internal open class EventListIterator<E> : java.util.ListIterator<E>, ListEventL
     private var nextIndex: Int
     private var lastIndex = -1
 
-    constructor(source: EventList<E>) : this(source, 0, true)
-
     constructor(source: EventList<E>, nextIndex: Int) : this(source, nextIndex, true)
 
     constructor(source: EventList<E>, nextIndex: Int, automaticallyRemove: Boolean) {

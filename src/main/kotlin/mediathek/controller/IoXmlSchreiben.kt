@@ -94,7 +94,7 @@ class IoXmlSchreiben(
 
         val replacementRules = configData.replacementRules
         for (values in replacementRules.valuesForXml()) {
-            xmlSchreibenDaten(writer, ReplacementRules.REPLACELIST, replacementRules.columnNames(), values)
+            xmlSchreibenDaten(writer, replacementRules.columnNames(), values)
         }
     }
 
@@ -117,12 +117,11 @@ class IoXmlSchreiben(
 
     private fun xmlSchreibenDaten(
         writer: XMLStreamWriter,
-        xmlName: String,
         xmlColumns: Array<String>,
         data: Array<String>,
     ) {
         try {
-            writer.writeStartElement(xmlName)
+            writer.writeStartElement(ReplacementRules.REPLACELIST)
             for (i in data.indices) {
                 if (data[i].isNotEmpty()) {
                     writer.writeStartElement(xmlColumns[i])

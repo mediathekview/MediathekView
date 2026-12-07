@@ -1,6 +1,5 @@
 package mediathek.swing.table
 
-import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
@@ -20,7 +19,6 @@ internal data class TableColumnState(
 )
 
 internal object TableColumnStateCodec {
-    @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {
         ignoreUnknownKeys = true
         allowTrailingComma = true

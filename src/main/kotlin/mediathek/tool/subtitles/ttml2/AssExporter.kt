@@ -67,10 +67,10 @@ class AssExporter(
 
         val textAlign = cue.cueStyle.textAlign ?: region?.textAlign
         val displayAlign = cue.cueStyle.displayAlign ?: region?.displayAlign
-        val anchor = anchor(rect, textAlign, displayAlign)
+        (val x, val y, val an) = anchor(rect, textAlign, displayAlign)
 
         val text = buildString {
-            append("{\\pos(${anchor.x},${anchor.y})\\an${anchor.an}}")
+            append("{\\pos($x,$y)\\an$an}")
 
             var previousStyle = TextStyle.EMPTY
             for (run in cue.runs) {
@@ -126,20 +126,20 @@ class AssExporter(
         var y = 0
         var width = options.playResX
         var height = options.playResY
-        region.origin?.let { origin ->
-            x = origin.x.resolve(options.playResX.toDouble()).roundToInt()
-            y = origin.y.resolve(options.playResY.toDouble()).roundToInt()
+        region.origin?.let { (val originX = x, val originY = y) ->
+            x = originX.resolve(options.playResX.toDouble()).roundToInt()
+            y = originY.resolve(options.playResY.toDouble()).roundToInt()
         }
-        region.extent?.let { extent ->
-            width = extent.x.resolve(options.playResX.toDouble()).roundToInt()
-            height = extent.y.resolve(options.playResY.toDouble()).roundToInt()
+        region.extent?.let { (val extentX = x, val extentY = y) ->
+            width = extentX.resolve(options.playResX.toDouble()).roundToInt()
+            height = extentY.resolve(options.playResY.toDouble()).roundToInt()
         }
         return Rect(x, y, width, height)
     }
 
     private fun anchor(rect: Rect, textAlign: String?, displayAlign: String?): Anchor {
         val textAlignment = textAlign?.lowercase(Locale.ROOT) ?: "center"
-        val (x, column) =
+        val [x, column] =
             when {
                 textAlignment.contains("end") || textAlignment.contains("right") -> rect.x + rect.width to 3
                 textAlignment.contains("start") || textAlignment.contains("left") -> rect.x to 1
@@ -147,7 +147,7 @@ class AssExporter(
             }
 
         val displayAlignment = displayAlign?.lowercase(Locale.ROOT) ?: "after"
-        val (y, rowBase) =
+        val [y, rowBase] =
             when {
                 displayAlignment.contains("before") || displayAlignment.contains("top") -> rect.y to 6
                 displayAlignment.contains("center") || displayAlignment.contains("middle") -> rect.y + rect.height / 2 to 3

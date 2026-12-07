@@ -135,12 +135,12 @@ internal class DownloadsToolBarStatePersistence(
     }
 
     private fun readSnapshot(id: String): Snapshot {
-        val state = applicationConfiguration.getDownloadToolbarState(id, JToolBar.HORIZONTAL)
+        (val floating, val x, val y, val orientation) = applicationConfiguration.getDownloadToolbarState(id, JToolBar.HORIZONTAL)
         return Snapshot(
-            floating = state.floating,
-            x = state.x,
-            y = state.y,
-            orientation = state.orientation
+            floating = floating,
+            x = x,
+            y = y,
+            orientation = orientation
                 .takeIf { it == JToolBar.HORIZONTAL || it == JToolBar.VERTICAL }
                 ?: JToolBar.HORIZONTAL
         )

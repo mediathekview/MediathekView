@@ -60,7 +60,7 @@ class AboutDialog(owner: Window?) : AboutDialogBase(owner), CoroutineScope {
             hyperlinkFaq to Konstanten.ADRESSE_ONLINE_FAQ,
             hyperlinkJetBrains to "https://www.jetbrains.com",
             hyperlinkEjTechnologies to "https://www.ej-technologies.com",
-        ).forEach { (hyperlink, url) -> hyperlink.openUrlOnClick(url) }
+        ).forEach { [hyperlink, url] -> hyperlink.openUrlOnClick(url) }
     }
 
     private fun JXHyperlink.openUrlOnClick(url: String) {

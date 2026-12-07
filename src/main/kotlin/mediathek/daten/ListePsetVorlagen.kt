@@ -76,7 +76,7 @@ class ListePsetVorlagen : ArrayList<Array<String>>() {
                                 while (parser.hasNext()) {
                                     if (parser.next() == XMLStreamConstants.START_ELEMENT && parser.localName == PGR) {
                                         val programGroup = Array(PGR_MAX_ELEM) { "" }
-                                        get(parser, PGR, PGR_COLUMN_NAMES, programGroup)
+                                        get(parser, PGR_COLUMN_NAMES, programGroup)
                                         if (programGroup[PGR_URL_NR].isNotEmpty()) {
                                             add(programGroup)
                                         }
@@ -263,7 +263,6 @@ class ListePsetVorlagen : ArrayList<Array<String>>() {
 
         private fun get(
             parser: XMLStreamReader,
-            xmlElem: String,
             xmlNames: Array<String>,
             result: Array<String>,
         ): Boolean {
@@ -271,7 +270,7 @@ class ListePsetVorlagen : ArrayList<Array<String>>() {
             return try {
                 while (parser.hasNext()) {
                     val event = parser.next()
-                    if (event == XMLStreamConstants.END_ELEMENT && parser.localName == xmlElem) {
+                    if (event == XMLStreamConstants.END_ELEMENT && parser.localName == PGR) {
                         break
                     }
                     if (event == XMLStreamConstants.START_ELEMENT) {

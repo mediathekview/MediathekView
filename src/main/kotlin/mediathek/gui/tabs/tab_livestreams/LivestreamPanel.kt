@@ -250,7 +250,7 @@ class LivestreamPanel(
             try {
                 val entries = withContext(Dispatchers.IO) {
                     val streams = streamService.getStreams()
-                    streams.map { (key, info) ->
+                    streams.map { [key, info] ->
                         LivestreamEntry(key, info.name, info.streamUrl)
                     }.sortedWith(compareBy(GermanStringSorter) { it.streamName })
                 }

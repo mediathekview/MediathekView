@@ -31,7 +31,7 @@ class FilenameUtils private constructor() {
     companion object {
         /**
          * Valid characters for Windows in file names:
-         * Based on <a href="http://msdn.microsoft.com/en-us/library/windows/desktop/aa365247(v=vs.85).aspx">MSDN sample</a>
+         * Based on <a href="https://msdn.microsoft.com/en-us/library/windows/desktop/aa365247(v=vs.85).aspx">MSDN sample</a>
          */
         const val REGEXP_ILLEGAL_CHARACTERS_WINDOWS: String = "[:\\\\/*?|<>\"]"
         const val REGEXP_ILLEGAL_CHARACTERS_WINDOWS_PATH: String = "[:/*?|<>\"]"

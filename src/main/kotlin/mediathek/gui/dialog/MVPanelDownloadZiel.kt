@@ -40,7 +40,7 @@ import kotlin.time.Duration.Companion.milliseconds
 class MVPanelDownloadZiel(
     private val parent: JFrame?,
     private val datenDownload: DatenDownload,
-    private val letztenPfadAnzeigen: Boolean,
+    letztenPfadAnzeigen: Boolean,
 ) : MVPanelDownloadZielBase() {
     private val targetPathControl = DownloadTargetPathControl(jComboBoxPath)
     private val panelScope = swingCoroutineScope()

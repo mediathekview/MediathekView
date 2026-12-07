@@ -98,7 +98,7 @@ class LuceneTutorialDialog(
 
     private companion object {
         private val logger = LogManager.getLogger()
-        private val FALLBACK_HTML = """
+        private const val FALLBACK_HTML = """
             <html><body>
             <p>Die Hilfe konnte nicht geladen werden.</p>
             </body></html>

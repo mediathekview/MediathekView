@@ -104,7 +104,7 @@ class ArdOnlineSearchService(
 
         val normalUrl = media.first().url
         val highUrl = media.maxWithOrNull(
-            compareBy<ArdMediaUrl> { it.horizontalResolution ?: Int.MIN_VALUE },
+            compareBy { it.horizontalResolution ?: Int.MIN_VALUE },
         )?.url ?: normalUrl
         return ArdQualityUrls(normalUrl, highUrl)
     }

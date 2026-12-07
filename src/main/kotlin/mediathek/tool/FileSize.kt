@@ -238,17 +238,18 @@ object FileSize {
                 }
 
                 val payload = response.body.string()
-                val cachedResult = lookupJson.decodeFromString<CachedHlsLookupResponse>(payload)
-                if (!cachedResult.found) {
+                (val found, val fileSize, val httpStatus, val resolutionUrl, val cachedQuality = quality) =
+                    lookupJson.decodeFromString<CachedHlsLookupResponse>(payload)
+                if (!found) {
                     return null
                 }
 
                 logger.info("Using cached HLS stream info for {} and quality {}", url, quality)
                 LookupResult(
-                    byteLength = cachedResult.fileSize ?: INVALID_SIZE.toLong(),
-                    httpStatusCode = cachedResult.httpStatus,
-                    resolutionUrl = cachedResult.resolutionUrl?.toHttpUrlOrNull(),
-                    quality = cachedResult.quality ?: quality,
+                    byteLength = fileSize ?: INVALID_SIZE.toLong(),
+                    httpStatusCode = httpStatus,
+                    resolutionUrl = resolutionUrl?.toHttpUrlOrNull(),
+                    quality = cachedQuality ?: quality,
                 )
             }
         }.getOrElse { exception ->
@@ -268,10 +269,10 @@ object FileSize {
     }
 
     private fun loadHlsFileSize(url: HttpUrl, probeSegments: Boolean, quality: String?): HlsLookupResult = runBlocking {
-        val estimate = HlsPlaylistSizeEstimator().estimate(url.toString(), probeSegments, quality)
+        (val totalBytes, val selectedVariant) = HlsPlaylistSizeEstimator().estimate(url.toString(), probeSegments, quality)
         HlsLookupResult(
-            byteLength = estimate.totalBytes,
-            resolutionUrl = estimate.selectedVariant.playlistUrl,
+            byteLength = totalBytes,
+            resolutionUrl = selectedVariant.playlistUrl,
         )
     }
 

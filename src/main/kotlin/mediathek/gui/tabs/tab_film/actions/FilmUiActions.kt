@@ -25,8 +25,6 @@ class FilmUiActions(
     val saveFilm: Action,
     val bookmarkAddFilm: Action,
     val bookmarkRemoveFilm: Action,
-    val deleteBookmarks: Action,
-    val manageBookmarks: Action,
     val copyNormalUrlToClipboard: Action,
     val copyHqUrlToClipboard: Action,
     val markFilmAsSeen: Action,

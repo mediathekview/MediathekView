@@ -89,16 +89,16 @@ class RuntimeExec(
             .start { consumeStream(process, ioType) }
 
     private fun consumeStream(process: Process, ioType: IoType) {
-        val streamContext = createStreamContext(process, ioType)
+        (val title, val stream, val parseProgress) = createStreamContext(process, ioType)
 
         try {
-            BufferedReader(InputStreamReader(streamContext.stream)).use { reader ->
+            BufferedReader(InputStreamReader(stream)).use { reader ->
                 reader.lineSequence().forEach { line ->
-                    if (streamContext.parseProgress) {
+                    if (parseProgress) {
                         progressTracker.acceptErrorLine(line)
                     }
                     if (CommandLineOptions.isEnhancedLoggingEnabled()) {
-                        logger.trace("  >> {}: {}", streamContext.title, line)
+                        logger.trace("  >> {}: {}", title, line)
                     }
                 }
             }

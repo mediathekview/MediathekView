@@ -81,7 +81,7 @@ internal object AudiothekOnlineSearchQuery {
                 return@forEach
             }
 
-            val (field, value) = fieldToken
+            val [field, value] = fieldToken
             val onlineField = ONLINE_FIELD_KEYS[field]
             when {
                 onlineField != null -> {

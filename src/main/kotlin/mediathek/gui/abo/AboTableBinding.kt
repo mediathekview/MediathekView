@@ -101,7 +101,7 @@ class AboTableBinding(
 
     private fun restoreSelection(previouslySelected: List<DatenAbo>) {
         selectionModel.clearSelection()
-        for ((index, abo) in swingAbos.withIndex()) {
+        for ([index, abo] in swingAbos.withIndex()) {
             if (previouslySelected.any { selectedAbo -> selectedAbo === abo }) {
                 selectionModel.addSelectionInterval(index, index)
             }

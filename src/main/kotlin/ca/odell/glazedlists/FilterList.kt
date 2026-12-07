@@ -47,9 +47,8 @@ class FilterList<E> private constructor(
     init {
         var matcherListenerInstalled = false
         var sourceListenerRegistrationAttempted = false
-        var initializationFailure: Throwable? = null
         source.readWriteLock.writeLock().lock()
-        try {
+        val failure = try {
             flagList.addBlack(0, source.size)
             if (matcher != null) {
                 currentMatcher = matcher
@@ -63,17 +62,17 @@ class FilterList<E> private constructor(
             }
             sourceListenerRegistrationAttempted = true
             source.addListEventListener(this)
+            null
         } catch (failure: RuntimeException) {
             disposed = true
-            initializationFailure = failure
+            failure
         } catch (failure: Error) {
             disposed = true
-            initializationFailure = failure
+            failure
         } finally {
             source.readWriteLock.writeLock().unlock()
         }
 
-        val failure = initializationFailure
         if (failure != null) {
             if (sourceListenerRegistrationAttempted) {
                 try {
@@ -95,11 +94,7 @@ class FilterList<E> private constructor(
             }
             currentEditor = null
             currentMatcher = null
-            when (failure) {
-                is RuntimeException -> throw failure
-                is Error -> throw failure
-                else -> throw failure
-            }
+            throw failure
         }
     }
 

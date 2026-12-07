@@ -64,14 +64,14 @@ internal object ArteHlsDownloadPreparer {
             val prepareAudio = !includeSubtitles && mp4Output && standardInput &&
                 (switches == copyOptions || (programId != null && switches.drop(4) == copyOptions))
             if (!automatic && !prepareAudio) return null
-            val playlist = load(download.downloadUrl.toHttpUrl())
-            val lines = playlist.text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
+            (val text, val playlistUrl = url) = load(download.downloadUrl.toHttpUrl())
+            val lines = text.lineSequence().map(String::trim).filter(String::isNotEmpty).toList()
             require(lines.firstOrNull() == "#EXTM3U") { "Not an HLS playlist" }
             val variants = lines.filter { it.startsWith("#EXT-X-STREAM-INF:") }
                 .map { attributes(it.substringAfter(':')) }
             // HLS program IDs are the zero-based variant indexes used by FFmpeg.
             val selectedProgram = if (automatic) {
-                ArteHlsQualitySelector.selectProgram(playlist.text, download.selectedResolution) ?: programId
+                ArteHlsQualitySelector.selectProgram(text, download.selectedResolution) ?: programId
             } else programId ?: if (variants.size == 1) 0 else return null
             if (selectedProgram != programId && programId != null) {
                 val programMap = if (includeSubtitles) "0:p:$selectedProgram" else "p:$selectedProgram"
@@ -81,7 +81,11 @@ internal object ArteHlsDownloadPreparer {
                 val group = variants.getOrNull(selectedProgram)?.get("SUBTITLES") ?: return qualityArguments
                 val metadata = mp4SubtitleLanguageOptions(lines, group, switches)
                 if (metadata.isEmpty()) return qualityArguments
-                return (qualityArguments ?: args).dropLast(1) + metadata + args.last()
+                return buildList {
+                    addAll((qualityArguments ?: args).dropLast(1))
+                    addAll(metadata)
+                    add(args.last())
+                }
             }
             if (!prepareAudio) return qualityArguments
             val group = variants.getOrNull(selectedProgram)?.get("AUDIO") ?: return qualityArguments
@@ -102,7 +106,7 @@ internal object ArteHlsDownloadPreparer {
             if (streamNames.distinct().size != streamNames.size) return qualityArguments
             fun audioUrl(rendition: Map<String, String>): String? {
                 val uri = rendition["URI"]?.takeIf(String::isNotBlank) ?: return null
-                return HlsEgressPolicy.requirePublicHttpUrl(requireNotNull(playlist.url.resolve(uri))).toString()
+                return HlsEgressPolicy.requirePublicHttpUrl(requireNotNull(playlistUrl.resolve(uri))).toString()
             }
             // A shared URI with conflicting rendition names can overwrite the demuxer's comment.
             // Only use metadata selectors when each selected rendition has an unambiguous identity.
@@ -148,7 +152,7 @@ internal object ArteHlsDownloadPreparer {
     }
 
     private fun mp4SubtitleLanguageOptions(lines: List<String>, group: String, switches: List<String>): List<String> {
-        if (switches.withIndex().any { (index, option) ->
+        if (switches.withIndex().any { [index, option] ->
                 option == "-map_metadata" || option.startsWith("-map_metadata:") ||
                     (canSetSubtitleMetadata(option) && switches.getOrNull(index + 1)?.startsWith("language=", ignoreCase = true) == true)
             }
@@ -170,7 +174,7 @@ internal object ArteHlsDownloadPreparer {
         return buildList {
             // FFmpeg copies the rendition language before applying output metadata. Match the tag
             // so a missing rendition never shifts a language onto the wrong subtitle stream.
-            languages.forEach { (source, normalized) ->
+            languages.forEach { [source, normalized] ->
                 addAll(listOf("-metadata:s:s:m:language:$source", "language=$normalized"))
             }
         }

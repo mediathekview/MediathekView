@@ -107,7 +107,7 @@ class BookmarkDataList(
                     addList.map { movie -> movie to history.hasBeenSeen(movie) }
                 }
                 bookmarks.withWriteLock {
-                    seenStates.forEach { (movie, seen) ->
+                    seenStates.forEach { [movie, seen] ->
                         val bookmarkData = BookmarkData(movie)
                         movie.bookmark = bookmarkData // Link backwards
                         bookmarkData.seen = seen

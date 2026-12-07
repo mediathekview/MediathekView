@@ -93,7 +93,7 @@ internal class FilmTableSettingsController(
         val legacyState = parseLegacyState(configuration.filmTableColumnConfiguration)
         if (legacyState != null) {
             applyState(legacyState.tableState)
-            legacyState.sort?.let { sort -> sorting.restoreLegacySort(sort.column, sort.descending) }
+            legacyState.sort?.let { (val column, val descending) -> sorting.restoreLegacySort(column, descending) }
             saveState()
         } else {
             applyDefaults()
@@ -208,7 +208,7 @@ internal class FilmTableSettingsController(
         if (visibleOrder.toSet() != FilmColumn.entries.indices.toSet()) {
             return null
         }
-        val positions = visibleOrder.withIndex().associate { (position, column) -> column to position }
+        val positions = visibleOrder.withIndex().associate { [position, column] -> column to position }
         val columns = FilmColumn.entries.map { column ->
             FilmColumnState(
                 id = column.name,

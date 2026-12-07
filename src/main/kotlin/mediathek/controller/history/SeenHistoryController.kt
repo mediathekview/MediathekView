@@ -78,7 +78,7 @@ class SeenHistoryController : AutoCloseable {
         if (success) {
             candidates
                 .groupBy(SeenHistoryEntry::source, SeenHistoryEntry::url)
-                .forEach { (source, urls) ->
+                .forEach { [source, urls] ->
                     SeenHistoryCache.add(source, urls)
                     invalidatePreparedSeenState(source)
                 }

@@ -256,7 +256,7 @@ internal class FilmListImportService(
             if (dateiUrl.isNotEmpty()) {
                 logger.trace("Filmliste laden von: {}", dateiUrl)
                 filmListReader.readFilmListe(dateiUrl, listeFilme, days)
-                if (!listeFilme.isEmpty()) {
+                if (listeFilme.isNotEmpty()) {
                     ret = true
                 }
             }

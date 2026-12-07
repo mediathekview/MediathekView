@@ -2,7 +2,7 @@ package mediathek.controller.starter
 
 import java.io.IOException
 
-internal class SlowDownloadException(val bytesPerSecond: Long) :
+internal class SlowDownloadException(bytesPerSecond: Long) :
     IOException("Download remained slow at $bytesPerSecond bytes/s")
 
 /** Checks sustained network throughput after each write, before resuming on another route. */

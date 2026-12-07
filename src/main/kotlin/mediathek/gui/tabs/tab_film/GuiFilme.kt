@@ -406,8 +406,6 @@ class GuiFilme(
             saveFilmAction,
             bookmarkAddFilmAction,
             bookmarkRemoveFilmAction,
-            deleteBookmarksAction,
-            manageBookmarkAction,
             copyNormalUrlToClipboardAction,
             copyHqUrlToClipboardAction,
             markFilmAsSeenAction,

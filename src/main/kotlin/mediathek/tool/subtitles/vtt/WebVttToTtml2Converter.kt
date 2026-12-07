@@ -107,7 +107,7 @@ class WebVttToTtml2Converter {
                 timingLine = next
             }
 
-            val timing = parseTimingLine(timingLine)
+            (val begin, val end, val settings) = parseTimingLine(timingLine)
             val payloadLines = ArrayList<String>()
             while (true) {
                 val payloadLine = bufferedReader.readLine() ?: break
@@ -117,7 +117,7 @@ class WebVttToTtml2Converter {
                 payloadLines.add(payloadLine)
             }
 
-            cues.add(Cue(id, timing.begin, timing.end, timing.settings, payloadLines))
+            cues.add(Cue(id, begin, end, settings, payloadLines))
         }
 
         return cues

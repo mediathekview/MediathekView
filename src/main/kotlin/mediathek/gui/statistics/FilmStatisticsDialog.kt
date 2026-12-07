@@ -228,7 +228,7 @@ class FilmStatisticsDialog(
         resizeSenderColumnWidth(tblSenderStats)
 
         intervalDataset.clear()
-        statistics.intervalCounts.forEach { (interval, count) ->
+        statistics.intervalCounts.forEach { [interval, count] ->
             intervalDataset.addValue(count, "Filme", interval.toString())
         }
     }
@@ -475,10 +475,10 @@ class FilmStatisticsDialog(
         }
 
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any? {
-            val row = rows[rowIndex]
+            (val sender, val count) = rows[rowIndex]
             return when (columnIndex) {
-                0 -> row.sender
-                1 -> row.count
+                0 -> sender
+                1 -> count
                 else -> null
             }
         }

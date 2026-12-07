@@ -62,12 +62,11 @@ object SubtitleExportService {
         try {
             downloadedSubtitlePath = FileUtils.downloadToTempFile(subtitleUrl)
 
-            val detection = TimedTextFormatDetector.detect(downloadedSubtitlePath, true)
-            if (!detection.valid) {
+            (val valid, val detectedFormat = format) = TimedTextFormatDetector.detect(downloadedSubtitlePath, true)
+            if (!valid) {
                 return SubtitleExportResult.InvalidFormat
             }
 
-            val detectedFormat = detection.format
             if (detectedFormat == TimedTextFormatDetector.Format.UNKNOWN) {
                 return SubtitleExportResult.UnsupportedFormat
             }

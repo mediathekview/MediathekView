@@ -60,7 +60,7 @@ internal object ProgramSetXml {
         text("Name", DatenPset::name),
         text("Praefix", DatenPset::praefixDirekt),
         text("Suffix", DatenPset::suffixDirekt),
-        Field<DatenPset>("Farbe", { set ->
+        Field("Farbe", { set ->
             set.farbe?.let { "${it.red},${it.green},${it.blue}" }.orEmpty()
         }, { set, value -> set.farbe = parseColor(value) }),
         text("Zielpfad", DatenPset::zielPfad),
@@ -74,7 +74,7 @@ internal object ProgramSetXml {
         flag("Laenge-Feld", DatenPset::isLaengeFieldBeschraenken),
         number("max-Laenge", DatenPset::maxLaenge),
         number("max-Laenge-Feld", DatenPset::maxLaengeField),
-        Field<DatenPset>("Aufloesung", { it.aufloesung?.toString().orEmpty() }, { set, value ->
+        Field("Aufloesung", { it.aufloesung?.toString().orEmpty() }, { set, value ->
             set.aufloesung = FilmResolution.Enum.fromLegacyString(value)
         }),
         text("AddOn", DatenPset::addOn),

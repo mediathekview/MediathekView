@@ -148,14 +148,13 @@ class IoXmlLesen(
 
     private fun get(
         parser: XMLStreamReader,
-        xmlElem: String,
         xmlNames: Array<String>,
         result: Array<String>,
     ): Boolean {
         return try {
             while (parser.hasNext()) {
                 val event = parser.next()
-                if (event == XMLStreamConstants.END_ELEMENT && parser.localName == xmlElem) {
+                if (event == XMLStreamConstants.END_ELEMENT && parser.localName == ReplacementRules.REPLACELIST) {
                     break
                 }
                 if (event == XMLStreamConstants.START_ELEMENT) {
@@ -175,7 +174,7 @@ class IoXmlLesen(
     private fun readReplacementList(parser: XMLStreamReader) {
         val replacementRules = configData.replacementRules
         val values = Array(ReplacementRules.MAX_ELEM) { "" }
-        if (get(parser, ReplacementRules.REPLACELIST, replacementRules.columnNames(), values)) {
+        if (get(parser, replacementRules.columnNames(), values)) {
             replacementRules.add(values)
         }
     }

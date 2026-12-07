@@ -55,11 +55,10 @@ internal open class BeanProperty<T>(
 
         val propertyParts = PROPERTY_SEPARATOR.split(targetPropertyName)
         val commonChain = ArrayList<Method>(propertyParts.size)
-        var currentClass: Class<*> = targetBeanClass
-        for (index in 0 until propertyParts.lastIndex) {
-            val partGetter = findGetterMethod(currentClass, propertyParts[index])
+        val currentClass = (0 until propertyParts.lastIndex).fold<Int, Class<*>>(targetBeanClass) { beanClass, index ->
+            val partGetter = findGetterMethod(beanClass, propertyParts[index])
             commonChain += partGetter
-            currentClass = resolveType(currentClass, partGetter.genericReturnType, partGetter.returnType)
+            resolveType(beanClass, partGetter.genericReturnType, partGetter.returnType)
         }
 
         if (readable) {

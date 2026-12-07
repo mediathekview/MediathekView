@@ -65,21 +65,21 @@ class FilmlistProgressPresenter(
     }
 
     private fun applyPendingProgress() {
-        val progress = synchronized(progressLock) {
+        (val text, val progress, val max) = synchronized(progressLock) {
             progressDispatchScheduled = false
             pendingProgress.also { pendingProgress = null }
         } ?: return
         val current = handle ?: return
         val progressBar = current.progressBar()
-        if (progress.max == 0 || progress.progress == progress.max) {
+        if (max == 0 || progress == max) {
             progressBar.isIndeterminate = true
         } else {
             progressBar.isIndeterminate = false
             progressBar.minimum = 0
-            progressBar.maximum = progress.max
-            progressBar.value = progress.progress
+            progressBar.maximum = max
+            progressBar.value = progress
         }
-        current.label().text = progress.text
+        current.label().text = text
     }
 
     private fun closeCurrent() {

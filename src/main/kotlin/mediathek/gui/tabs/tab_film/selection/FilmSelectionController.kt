@@ -36,8 +36,6 @@ class FilmSelectionController(private val host: Host) {
         fun updateCurrentFilm(film: DatenFilm?)
     }
 
-    fun getTableRowCount(): Int = host.tableBinding().rowCount
-
     @Synchronized
     fun saveFilm(pSet: DatenPset?) {
         host.saveFilms(getSelectedFilms(), pSet)

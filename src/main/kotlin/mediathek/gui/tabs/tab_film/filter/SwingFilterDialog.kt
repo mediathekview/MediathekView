@@ -101,7 +101,7 @@ class SwingFilterDialog internal constructor(
     private var disposed = false
     private val filterView: FilmFilterView by lazy {
         DialogFilterView(
-            checkBoxBindings = checkBoxBindings.map { it.checkBox to it.selectedStateReader },
+            checkBoxBindings = checkBoxBindings.map { (val checkBox, val selectedStateReader) -> checkBox to selectedStateReader },
             senderSelectionRenderer = senderCheckBoxList::restoreFilterConfig,
             sourceThemaList = sourceThemaList,
             themaSelectionRenderer = ::setThemaSelectionSilently,

@@ -38,7 +38,7 @@ internal object FilmListImportApplier {
             .format(LocalDateTime.ofInstant(Instant.now(), ZoneId.systemDefault()))
 
         // wenn nur ein Update
-        if (!diffListe.isEmpty()) {
+        if (diffListe.isNotEmpty()) {
             logger.info("Liste Diff gelesen am: {}", readDate)
             logger.info("  Liste Diff erstellt am: {}", diffListe.metaData.generationDateTimeAsString)
             logFilmCount(diffListe.size)

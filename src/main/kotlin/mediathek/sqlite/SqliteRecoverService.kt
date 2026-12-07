@@ -108,7 +108,7 @@ class SqliteRecoverService {
 
                 val recoverExit = recoverProcess.waitFor()
                 val importExit = importProcess.waitFor()
-                val (recoverError, importError) = awaitAll(recoverErr, importErr)
+                val [recoverError, importError] = awaitAll(recoverErr, importErr)
 
                 if (recoverExit != 0 || importExit != 0) {
                     throw IllegalStateException(buildFailureMessage(recoverError, importError))

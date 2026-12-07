@@ -118,8 +118,8 @@ internal class DownloadsTableColumns(
     }
 
     private fun applyColumns(widths: List<Int>, order: List<Int>) {
-        for ((index, width) in widths.withIndex()) setWidth(index, width)
-        for ((view, model) in order.withIndex()) {
+        for ([index, width] in widths.withIndex()) setWidth(index, width)
+        for ([view, model] in order.withIndex()) {
             table.columnModel.moveColumn(table.convertColumnIndexToView(model), view)
         }
     }

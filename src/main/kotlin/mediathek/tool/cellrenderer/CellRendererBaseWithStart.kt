@@ -100,13 +100,13 @@ open class CellRendererBaseWithStart : CellRendererBase() {
 
     /** Shows GEO, HQ, and subtitle indicators in the title when their dedicated columns are hidden. */
     protected fun setIndicatorIcons(table: JTable, datenFilm: DatenFilm, isSelected: Boolean) {
-        val visibility = getIndicatorColumnVisibility(table)
+        (val geoColumnHidden, val hqColumnHidden, val utColumnHidden) = getIndicatorColumnVisibility(table)
         setIndicatorIcons(
             datenFilm,
             isSelected,
-            visibility.geoColumnHidden,
-            visibility.hqColumnHidden,
-            visibility.utColumnHidden,
+            geoColumnHidden,
+            hqColumnHidden,
+            utColumnHidden,
         )
     }
 

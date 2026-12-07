@@ -315,8 +315,8 @@ class WatchlistServices internal constructor(
         synchronized(stateLock) {
             entries.replaceAll { entry ->
                 val additions = downloadedFilmsById.asSequence()
-                    .filter { (_, film) -> entry.matches(film) }
-                    .mapTo(mutableSetOf()) { (filmId, _) -> filmId }
+                    .filter { [_, film] -> entry.matches(film) }
+                    .mapTo(mutableSetOf()) { [filmId, _] -> filmId }
                     .apply { removeAll(entry.seenFilmIds) }
                 if (additions.isEmpty()) {
                     entry
@@ -369,12 +369,12 @@ class WatchlistServices internal constructor(
             matchingEntries.forEach { entry -> seenAdditions.getOrPut(entry.id) { mutableSetOf() }.add(filmId) }
             // Overlapping entries must not produce duplicate rows for the same episode.
             if (knownFilmIds.add(filmId)) {
-                val owningEntry = matchingEntries.firstOrNull { entry -> entry.title.isNotEmpty() }
+                (val id, val name) = matchingEntries.firstOrNull { entry -> entry.title.isNotEmpty() }
                     ?: matchingEntries.first()
                 newNotifications.add(
                     WatchlistNotification(
-                        entryId = owningEntry.id,
-                        entryName = owningEntry.name,
+                        entryId = id,
+                        entryName = name,
                         filmId = filmId,
                         sender = film.sender,
                         thema = film.thema,

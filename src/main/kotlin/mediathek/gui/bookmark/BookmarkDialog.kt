@@ -208,8 +208,8 @@ class BookmarkDialog(
     }
 
     private fun restoreBounds() {
-        val bounds = windowState.bookmarkDialogBounds
-        setBounds(bounds.x, bounds.y, bounds.width, bounds.height)
+        (val x, val y, val width, val height) = windowState.bookmarkDialogBounds
+        setBounds(x, y, width, height)
     }
 
     private fun setupNoteArea() {

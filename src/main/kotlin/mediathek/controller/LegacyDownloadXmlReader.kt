@@ -65,7 +65,7 @@ internal object LegacyDownloadXmlReader {
         "Untertitel",
         "Remote-Download",
         "Ref",
-    ).withIndex().associate { (index, name) -> name to index }
+    ).withIndex().associate { [index, name] -> name to index }
 
     @Throws(XMLStreamException::class)
     fun read(parser: XMLStreamReader): DatenDownload {

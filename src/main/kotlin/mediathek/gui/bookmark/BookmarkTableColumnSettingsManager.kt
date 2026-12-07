@@ -24,6 +24,7 @@ import mediathek.swing.IconUtils
 import mediathek.swing.IconizedCheckBoxMenuItem
 import mediathek.swing.table.TableColumnLayout
 import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE
 import org.kordamp.ikonli.materialdesign2.MaterialDesignN
 import javax.swing.JCheckBoxMenuItem
@@ -95,6 +96,6 @@ class BookmarkTableColumnSettingsManager<E : Any>(
     }
 
     private companion object {
-        val log = LogManager.getLogger()
+        val log: Logger = LogManager.getLogger()
     }
 }

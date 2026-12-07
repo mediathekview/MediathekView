@@ -37,7 +37,7 @@ class DialogFilterView(
     private val deleteCurrentFilterAction: Action,
 ) : FilmFilterView {
     override fun renderState(state: FilmFilterState, canDeleteCurrentFilter: Boolean) {
-        checkBoxBindings.forEach { (checkBox, selectedStateReader) ->
+        checkBoxBindings.forEach { [checkBox, selectedStateReader] ->
             checkBox.isSelected = selectedStateReader(state)
         }
 

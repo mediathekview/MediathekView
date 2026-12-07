@@ -16,7 +16,7 @@ internal fun replaceFilmStatistics(
     statisticsList.withWriteLock {
         statisticsList.withTransaction {
             clear()
-            statistics.forEach { (sender, count) ->
+            statistics.forEach { [sender, count] ->
                 add(FilmStatistics(sender, count))
             }
         }

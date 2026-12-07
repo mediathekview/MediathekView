@@ -46,8 +46,7 @@ object DefaultMainWindowSystemTrayController : MainWindowSystemTrayController {
         downloads,
         notificationPublisher,
         owner::toggleMainWindowVisibility,
-        { owner.quitApplication() },
-    )
+    ) { owner.quitApplication() }
 }
 
 object NoOpMainWindowSystemTrayController : MainWindowSystemTrayController {

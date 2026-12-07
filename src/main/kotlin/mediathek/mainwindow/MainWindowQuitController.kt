@@ -111,13 +111,13 @@ class MainWindowQuitController private constructor(
             return true
         }
 
-        val confirmation = confirmApplicationQuitOnEdt(shutdownComputer)
-        if (!confirmation.canQuit) {
+        (val canQuit, val shutdownRequested = shutdownComputer) = confirmApplicationQuitOnEdt(shutdownComputer)
+        if (!canQuit) {
             applicationQuitInProgress.set(false)
             return false
         }
 
-        shutdownStarter(confirmation.shutdownComputer, resetSettingsOnQuit.get())
+        shutdownStarter(shutdownRequested, resetSettingsOnQuit.get())
         return true
     }
 

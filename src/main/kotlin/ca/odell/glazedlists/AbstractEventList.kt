@@ -155,7 +155,6 @@ abstract class AbstractEventList<E> protected constructor(
         return size != initialSize
     }
 
-    @Suppress("RedundantIf")
     override fun removeAll(elements: Collection<E>): Boolean {
         if (isEmpty()) return false
         return removeIf(elements::contains)

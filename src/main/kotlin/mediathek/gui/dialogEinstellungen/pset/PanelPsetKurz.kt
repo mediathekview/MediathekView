@@ -89,7 +89,7 @@ class PanelPsetKurz(
     private fun reloadProgramSetList() {
         withoutUiUpdates {
             jListPset.model = DefaultComboBoxModel(listePset.objectDataCombo)
-            if (!listePset.isEmpty()) {
+            if (listePset.isNotEmpty()) {
                 jListPset.selectedIndex = 0
             }
             displaySelectedProgramSet()

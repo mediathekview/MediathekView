@@ -94,17 +94,17 @@ object HlsStreamInfoLogger {
 
     private fun uploadPendingEntries() {
         val endpoint = currentEndpoint
-        val pendingBatch = synchronized(ioLock) { readPendingBatchLocked() }
-        if (pendingBatch.events.isEmpty()) {
-            if (pendingBatch.linesConsumed > 0) {
-                synchronized(ioLock) { discardLeadingLinesLocked(pendingBatch.linesConsumed) }
+        (val events, val linesConsumed) = synchronized(ioLock) { readPendingBatchLocked() }
+        if (events.isEmpty()) {
+            if (linesConsumed > 0) {
+                synchronized(ioLock) { discardLeadingLinesLocked(linesConsumed) }
             }
             return
         }
 
         logger.info(
             "Uploading {} HLS stream info event(s) to {} from {}",
-            pendingBatch.events.size,
+            events.size,
             endpoint,
             outputPath,
         )
@@ -113,7 +113,7 @@ object HlsStreamInfoLogger {
             .url(endpoint)
             .header("User-Agent", ApplicationConfiguration.getInstance().userAgent)
             .header(Konstanten.HLS_STREAM_INFO_TOKEN_HEADER, Konstanten.HLS_STREAM_INFO_TOKEN)
-            .post(json.encodeToString(HlsStreamInfoEventBatch(events = pendingBatch.events)).toRequestBody(JSON_MEDIA_TYPE))
+            .post(json.encodeToString(HlsStreamInfoEventBatch(events = events)).toRequestBody(JSON_MEDIA_TYPE))
             .build()
 
         MVHttpClient.httpClient.newCall(request).execute().use { response ->
@@ -122,14 +122,14 @@ object HlsStreamInfoLogger {
             }
             logger.info(
                 "Uploaded {} HLS stream info event(s) to {} with HTTP {}",
-                pendingBatch.events.size,
+                events.size,
                 endpoint,
                 response.code,
             )
         }
 
         synchronized(ioLock) {
-            discardLeadingLinesLocked(pendingBatch.linesConsumed)
+            discardLeadingLinesLocked(linesConsumed)
         }
     }
 

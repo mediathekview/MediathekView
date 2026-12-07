@@ -349,8 +349,8 @@ class BandwidthDialog(
 
     private class BandwidthAxisFormat : NumberFormat() {
         override fun format(number: Double, toAppendTo: StringBuffer, pos: FieldPosition): StringBuffer {
-            val displayValue = BandwidthDisplayValue.fromBitsPerSecond(number)
-            return toAppendTo.append(displayValue.value).append(' ').append(displayValue.unit)
+            (val value, val unit) = BandwidthDisplayValue.fromBitsPerSecond(number)
+            return toAppendTo.append(value).append(' ').append(unit)
         }
 
         override fun format(number: Long, toAppendTo: StringBuffer, pos: FieldPosition): StringBuffer =

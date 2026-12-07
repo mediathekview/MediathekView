@@ -45,7 +45,7 @@ open class CollectionList<S, E>(
     private val childElements = SimpleTree<ChildElement<E>>()
 
     init {
-        for (parentIndex in 0 until source.size) {
+        for (parentIndex in source.indices) {
             val children = model.getChildren(source[parentIndex])
             val node = childElements.add(parentIndex, emptyChildElement, 1)
             node.set(createChildElementForList(children, node))

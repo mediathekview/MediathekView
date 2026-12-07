@@ -55,7 +55,7 @@ internal class DownloadsTableModel private constructor(
 
     fun updateProgress() {
         check(SwingUtilities.isEventDispatchThread())
-        for ((index, row) in rows.withIndex()) {
+        for ([index, row] in rows.withIndex()) {
             if (row.download.runtime.runState?.isRunning == true) {
                 row.updateProgress()
                 for (column in progressColumns) {
