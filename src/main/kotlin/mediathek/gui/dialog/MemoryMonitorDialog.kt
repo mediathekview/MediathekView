@@ -41,9 +41,8 @@ internal class MemoryMonitorDialog(
         type = Type.UTILITY
         defaultCloseOperation = DISPOSE_ON_CLOSE
 
-        memoryUsagePanel.preferredSize = DEFAULT_SIZE
         add(memoryUsagePanel, BorderLayout.CENTER)
-        pack()
+        // Set the initial geometry before showing the dialog creates its native peer.
         restoreBounds()
 
         installListeners()

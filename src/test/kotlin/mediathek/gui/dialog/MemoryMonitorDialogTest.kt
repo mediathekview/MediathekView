@@ -25,6 +25,7 @@ import mediathek.tool.SleepAwareElapsedClock
 import org.jfree.chart.ChartPanel
 import org.jfree.chart.plot.XYPlot
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Assumptions.assumeFalse
@@ -165,6 +166,9 @@ internal class MemoryMonitorDialogTest {
             try {
                 val restored = MemoryMonitorDialog(owner, windowState = windowState) {}
                 try {
+                    assertFalse(restored.isDisplayable)
+                    assertEquals(stored, restored.bounds)
+                    restored.isVisible = true
                     assertEquals(stored, restored.bounds)
                 } finally {
                     restored.dispose()
@@ -173,6 +177,8 @@ internal class MemoryMonitorDialogTest {
                 windowState.setMemoryMonitorDialogBounds(stored.x, stored.y, -1, -1)
                 val defaulted = MemoryMonitorDialog(owner, windowState = windowState) {}
                 try {
+                    assertFalse(defaulted.isDisplayable)
+                    defaulted.isVisible = true
                     assertEquals(Dimension(480, 240), defaulted.size)
                 } finally {
                     defaulted.dispose()
