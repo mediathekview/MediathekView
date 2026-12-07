@@ -2,7 +2,6 @@ package mediathek.controller.starter
 
 import mediathek.config.Daten
 import mediathek.controller.history.AboHistoryController
-import mediathek.controller.DownloadColumn
 import mediathek.daten.DatenPset
 import mediathek.daten.DatenProg
 import mediathek.daten.ProgramSetRepository
@@ -15,7 +14,6 @@ import mediathek.daten.abo.DatenAbo
 import mediathek.daten.blacklist.BlacklistServices
 import mediathek.filmlisten.FilmCatalog
 import mediathek.tool.ReplacementRules
-import mediathek.tool.models.TModelDownload
 import mediathek.tool.notification.NotificationPublisher
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -224,18 +222,6 @@ internal class DownloadServicesTest {
         daten.downloads.moveDownloadsTo(0, listOf(thirdDownload))
 
         assertEquals(listOf(thirdDownload, firstDownload, secondDownload), daten.downloads.queuedDownloads())
-    }
-
-    @Test
-    fun reloadsDownloadTableModel() {
-        val model = TModelDownload()
-        val download = download(DownloadRunState().apply { status = StartStatus.INITIALIZED })
-        addQueuedDownload(download)
-
-        daten.downloads.reloadTableModel(model, allDownloadsFilter())
-
-        assertEquals(1, model.rowCount)
-        assertSame(download, model.getValueAt(0, DownloadColumn.REF.index))
     }
 
     @Test
@@ -649,15 +635,4 @@ internal class DownloadServicesTest {
     private fun addButtonDownload(download: DatenDownload) {
         daten.downloads.addButtonDownload(download)
     }
-
-    private fun allDownloadsFilter(): DownloadListFilter =
-        DownloadListFilter(
-            onlyAbos = false,
-            onlyDownloads = false,
-            onlyNotStarted = false,
-            onlyStarted = false,
-            onlyWaiting = false,
-            onlyRun = false,
-            onlyFinished = false,
-        )
 }

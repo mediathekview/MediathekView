@@ -15,9 +15,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package mediathek.controller.starter
+package mediathek.gui.tabs.tab_downloads
 
-data class DownloadListFilter(
+internal data class DownloadListFilter(
     val onlyAbos: Boolean,
     val onlyDownloads: Boolean,
     val onlyNotStarted: Boolean,

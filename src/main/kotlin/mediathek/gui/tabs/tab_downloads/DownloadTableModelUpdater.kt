@@ -16,9 +16,11 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package mediathek.controller.starter
+package mediathek.gui.tabs.tab_downloads
 
 import mediathek.controller.DownloadColumn
+import mediathek.controller.starter.DownloadProgressText
+import mediathek.controller.starter.DownloadRunState
 import mediathek.daten.DatenDownload
 import mediathek.tool.models.TModelDownload
 

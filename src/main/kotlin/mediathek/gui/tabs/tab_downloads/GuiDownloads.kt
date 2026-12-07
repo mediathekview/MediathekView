@@ -431,7 +431,7 @@ class GuiDownloads(
         if (now - lastUpdate.get() >= 500) {
             lastUpdate.set(now)
             SwingUtilities.invokeLater {
-                downloads.updateTableModelProgress(model)
+                DownloadTableModelUpdater.updateProgress(model)
             }
         }
     }
@@ -465,18 +465,16 @@ class GuiDownloads(
 
         val displayFilter = filterController.displayFilter
         val viewFilter = filterController.viewFilter
-        downloads.reloadTableModel(
-            model,
-            DownloadListFilter(
-                onlyAbos = displayFilter.onlyAbos(),
-                onlyDownloads = displayFilter.onlyDownloads(),
-                onlyNotStarted = viewFilter.onlyNotStarted(),
-                onlyStarted = viewFilter.onlyStarted(),
-                onlyWaiting = viewFilter.onlyWaiting(),
-                onlyRun = viewFilter.onlyRun(),
-                onlyFinished = viewFilter.onlyFinished(),
-            ),
+        val filter = DownloadListFilter(
+            onlyAbos = displayFilter.onlyAbos(),
+            onlyDownloads = displayFilter.onlyDownloads(),
+            onlyNotStarted = viewFilter.onlyNotStarted(),
+            onlyStarted = viewFilter.onlyStarted(),
+            onlyWaiting = viewFilter.onlyWaiting(),
+            onlyRun = viewFilter.onlyRun(),
+            onlyFinished = viewFilter.onlyFinished(),
         )
+        DownloadTableModelUpdater.reload(model, downloads.queuedDownloads(), filter)
         tabelle.setSpalten()
         updateFilmData()
         updateStartInfoProperty()

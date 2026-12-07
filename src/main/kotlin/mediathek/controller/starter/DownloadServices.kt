@@ -15,7 +15,6 @@ import mediathek.mainwindow.MainWindowHandle
 import mediathek.tool.MessageBus
 import mediathek.tool.ReplacementRules
 import mediathek.tool.datum.DateUtil
-import mediathek.tool.models.TModelDownload
 import mediathek.tool.notification.NotificationPublisher
 import org.apache.logging.log4j.LogManager
 import java.time.LocalDate
@@ -322,15 +321,6 @@ class DownloadServices(
         synchronized(queue) {
             renumber(queue)
         }
-    }
-
-    fun reloadTableModel(model: TModelDownload, filter: DownloadListFilter) {
-        val downloads = queuedDownloads()
-        DownloadTableModelUpdater.reload(model, downloads, filter)
-    }
-
-    fun updateTableModelProgress(model: TModelDownload) {
-        DownloadTableModelUpdater.updateProgress(model)
     }
 
     fun nextStart(): DatenDownload? = synchronized(queue) {
