@@ -20,7 +20,6 @@ package mediathek.gui.dialog.edit_download
 
 import com.github.kokorin.jaffree.process.JaffreeAbnormalExitException
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.DownloadColumn
@@ -36,6 +35,8 @@ import mediathek.gui.dialog.download.DownloadQualityResolutionSizes
 import mediathek.gui.dialog.download.DownloadQualitySupport
 import mediathek.swing.IconUtils
 import mediathek.swing.MultilineLabel
+import mediathek.swing.onChange
+import mediathek.swing.swingCoroutineScope
 import mediathek.tool.*
 import net.miginfocom.layout.AC
 import net.miginfocom.layout.CC
@@ -52,8 +53,6 @@ import java.awt.Point
 import java.io.File
 import java.nio.file.Path
 import javax.swing.*
-import javax.swing.event.DocumentEvent
-import javax.swing.event.DocumentListener
 
 class DialogEditDownload(
     parent: JFrame,
@@ -62,7 +61,7 @@ class DialogEditDownload(
     private val replacementRules: ReplacementRules,
 ) : DialogEditDownloadBase(parent) {
     private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
-    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val uiScope = swingCoroutineScope()
     private val logger = LogManager.getLogger(javaClass)
     private val jCheckBoxRestart = JCheckBox()
     private val jCheckBoxInfodatei = JCheckBox()
@@ -125,11 +124,7 @@ class DialogEditDownload(
     private fun setupQualityPanel() {
         ffprobePath = quality.initialize(jButtonRequestLiveInfo, reservePreferredSize = false)
         jButtonRequestLiveInfo.addActionListener { requestLiveInfo() }
-        mVPanelDownloadZiel.addPathDocumentListener(object : DocumentListener {
-            override fun insertUpdate(e: DocumentEvent) = updateDiskSpaceIndicatorsAsync()
-            override fun removeUpdate(e: DocumentEvent) = updateDiskSpaceIndicatorsAsync()
-            override fun changedUpdate(e: DocumentEvent) = updateDiskSpaceIndicatorsAsync()
-        })
+        mVPanelDownloadZiel.onPathChange(::updateDiskSpaceIndicatorsAsync)
     }
 
     private fun loadQualityPanelData() {
@@ -781,14 +776,9 @@ class DialogEditDownload(
 
     private fun makeUrlEditable(textField: JTextField) {
         textField.isEditable = !gestartet
-        textField.document.addDocumentListener(object : DocumentListener {
-            private fun updateUrl() {
-                datenDownload.downloadUrl = textField.text.trim()
-            }
-            override fun insertUpdate(e: DocumentEvent) = updateUrl()
-            override fun removeUpdate(e: DocumentEvent) = updateUrl()
-            override fun changedUpdate(e: DocumentEvent) = updateUrl()
-        })
+        textField.document.onChange {
+            datenDownload.downloadUrl = textField.text.trim()
+        }
     }
 
     private fun downloadArtText(): String = datenDownload.art.label

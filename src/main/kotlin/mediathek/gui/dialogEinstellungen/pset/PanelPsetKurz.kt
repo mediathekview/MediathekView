@@ -22,6 +22,7 @@ import mediathek.daten.DatenProg
 import mediathek.daten.DatenPset
 import mediathek.daten.ListePset
 import mediathek.gui.messages.ProgramSetChangedEvent
+import mediathek.swing.onChange
 import mediathek.tool.MessageBus
 import mediathek.tool.SVGIconUtilities
 import mediathek.tool.TextCopyPasteHandler
@@ -30,8 +31,6 @@ import org.apache.commons.lang3.SystemUtils
 import java.awt.*
 import java.io.File
 import javax.swing.*
-import javax.swing.event.DocumentEvent
-import javax.swing.event.DocumentListener
 import javax.swing.text.JTextComponent
 
 class PanelPsetKurz(
@@ -72,14 +71,12 @@ class PanelPsetKurz(
 
     private fun installProgramSetEditors() {
         jTextFieldName.document.addDocumentListener(DuplicatePsetNameCheckListener(jTextFieldName, listePset))
-        jTextFieldName.document.addDocumentListener(DocumentChangeListener(::updateProgramSetName))
+        jTextFieldName.document.onChange(::updateProgramSetName)
         installTextPopupMenu(jTextFieldName)
 
-        jTextFieldZiel.document.addDocumentListener(
-            DocumentChangeListener {
-                updateCurrentProgramSetTargetPath(jTextFieldZiel.text)
-            },
-        )
+        jTextFieldZiel.document.onChange {
+            updateCurrentProgramSetTargetPath(jTextFieldZiel.text)
+        }
         installTextPopupMenu(jTextFieldZiel)
 
         jButtonZiel.addActionListener {
@@ -200,11 +197,9 @@ class PanelPsetKurz(
         constraints.gridx = 1
         constraints.weightx = 10.0
         return JTextField(program.programPath).also { textField ->
-            textField.document.addDocumentListener(
-                DocumentChangeListener {
-                    updateProgramPath(program, textField.text)
-                },
-            )
+            textField.document.onChange {
+                updateProgramPath(program, textField.text)
+            }
             installTextPopupMenu(textField)
             layout.setConstraints(textField, constraints)
             add(textField)
@@ -342,22 +337,6 @@ class PanelPsetKurz(
             block()
         } finally {
             isUpdatingUi = false
-        }
-    }
-
-    private class DocumentChangeListener(
-        private val onChange: () -> Unit,
-    ) : DocumentListener {
-        override fun insertUpdate(e: DocumentEvent) {
-            onChange()
-        }
-
-        override fun removeUpdate(e: DocumentEvent) {
-            onChange()
-        }
-
-        override fun changedUpdate(e: DocumentEvent) {
-            onChange()
         }
     }
 

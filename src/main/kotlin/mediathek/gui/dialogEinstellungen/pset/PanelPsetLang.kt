@@ -3,7 +3,6 @@ package mediathek.gui.dialogEinstellungen.pset
 import ca.odell.glazedlists.swing.AdvancedTableModel
 import ca.odell.glazedlists.swing.eventTableModelWithThreadProxyList
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
 import mediathek.audiothek.ui.table.TriStateTableRowSorter
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
@@ -11,6 +10,7 @@ import mediathek.controller.starter.RuntimeExec
 import mediathek.daten.*
 import mediathek.gui.dialog.HelpTextDialog
 import mediathek.gui.messages.ProgramSetChangedEvent
+import mediathek.swing.RestartableSwingCoroutineScope
 import mediathek.tool.*
 import mediathek.tool.cellrenderer.PsetNameCellRenderer
 import net.engio.mbassy.listener.Handler
@@ -62,8 +62,7 @@ class PanelPsetLang(
     }
     private val tabelleProgramme = JTable()
     private val emptyProgramList = ListeProg()
-    @Volatile
-    private var panelScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val panelCoroutines = RestartableSwingCoroutineScope()
     private var programTableSorter: TriStateTableRowSorter<TableModel>? = null
     private var currentProgramList: ListeProg? = null
     private var programCheckJob: Job? = null
@@ -108,7 +107,7 @@ class PanelPsetLang(
     private fun handleProgramSetChanged(@Suppress("UNUSED_PARAMETER") event: ProgramSetChangedEvent) {
         // Actions and document listeners that refresh locally publish synchronously.
         if (SwingUtilities.isEventDispatchThread() && stopBeob) return
-        panelScope.launch {
+        panelCoroutines.scope.launch {
             if (!stopBeob) {
                 refreshProgramSets()
             }
@@ -117,8 +116,7 @@ class PanelPsetLang(
 
     override fun addNotify() {
         super.addNotify()
-        if (!panelScope.isActive) {
-            panelScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+        if (panelCoroutines.restartIfCancelled()) {
             MessageBus.messageBus.subscribe(this)
             restoreProgramTable()
         }
@@ -128,7 +126,7 @@ class PanelPsetLang(
         MessageBus.messageBus.unsubscribe(this)
         programCheckJob?.cancel()
         programCheckJob = null
-        panelScope.cancel()
+        panelCoroutines.cancel()
         val model = tabelleProgramme.model as? AdvancedTableModel<*>
         if (model != null) {
             programTableState = ProgramTableState(
@@ -529,7 +527,7 @@ class PanelPsetLang(
 
     fun programmePruefen() {
         programCheckJob?.cancel()
-        programCheckJob = panelScope.launch {
+        programCheckJob = panelCoroutines.scope.launch {
             val inputs = createProgramCheckInputs()
             jButtonPruefen.isEnabled = false
             try {

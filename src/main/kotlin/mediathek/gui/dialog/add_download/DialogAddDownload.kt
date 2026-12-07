@@ -20,9 +20,7 @@ package mediathek.gui.dialog.add_download
 
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.swing.Swing
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.config.application.WindowPosition
 import mediathek.controller.starter.DownloadServices
@@ -34,6 +32,8 @@ import mediathek.gui.dialog.download.DownloadQualitySupport
 import mediathek.gui.dialog.download.DownloadTargetPathControl
 import mediathek.gui.dialog.download.showDownloadTargetValidation
 import mediathek.gui.messages.DownloadListChangedEvent
+import mediathek.swing.swingCoroutineScope
+import mediathek.swing.textChanges
 import mediathek.tool.*
 import mediathek.tool.MessageBus.messageBus
 import org.apache.commons.lang3.SystemUtils
@@ -44,9 +44,6 @@ import java.awt.event.ActionListener
 import java.io.File
 import java.nio.file.Path
 import javax.swing.*
-import javax.swing.event.DocumentEvent
-import javax.swing.event.DocumentListener
-import javax.swing.text.JTextComponent
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -67,7 +64,7 @@ class DialogAddDownload(
     }
 
     private val uiScopeDelegate = lazy(LazyThreadSafetyMode.NONE) {
-        CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+        swingCoroutineScope()
     }
     private val uiScope by uiScopeDelegate
     private val liveInfoRequests = MutableSharedFlow<LiveInfoCommand>(
@@ -660,27 +657,6 @@ class DialogAddDownload(
         }
         nameGeaendert = true
         jTextFieldName.showDownloadTargetValidation(isPath = false, value = currentName)
-    }
-
-    private fun JTextComponent.textChanges(): Flow<String> = callbackFlow {
-        val currentDocument = document
-        val listener = object : DocumentListener {
-            override fun insertUpdate(e: DocumentEvent?) {
-                trySend(text)
-            }
-
-            override fun removeUpdate(e: DocumentEvent?) {
-                trySend(text)
-            }
-
-            override fun changedUpdate(e: DocumentEvent?) {
-                trySend(text)
-            }
-        }
-
-        currentDocument.addDocumentListener(listener)
-        trySend(text)
-        awaitClose { currentDocument.removeDocumentListener(listener) }
     }
 
     private fun resetNameFieldValidationColor() {

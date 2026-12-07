@@ -19,10 +19,11 @@
 package mediathek.gui.dialogEinstellungen
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
 import mediathek.config.CommandLineOptions
 import mediathek.daten.*
 import mediathek.swing.IconUtils
+import mediathek.swing.onChange
+import mediathek.swing.swingCoroutineScope
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.SVGIconUtilities
 import mediathek.tool.TextCopyPasteHandler
@@ -39,10 +40,7 @@ import javax.swing.DefaultComboBoxModel
 import javax.swing.JFileChooser
 import javax.swing.JFrame
 import javax.swing.UIManager
-import javax.swing.event.DocumentEvent
-import javax.swing.event.DocumentListener
 import javax.swing.event.ListSelectionEvent
-import javax.swing.text.Document
 import kotlin.time.Duration.Companion.milliseconds
 
 class PanelPsetImport(
@@ -51,7 +49,7 @@ class PanelPsetImport(
     private val parentComponent: JFrame?,
 ) : PanelPsetImportBase() {
     private val listePsetVorlagen = ListePsetVorlagen()
-    private val panelScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val panelScope = swingCoroutineScope()
     private var templateRefreshJob: Job? = null
     private var fileValidationJob: Job? = null
     private var textValidationJob: Job? = null
@@ -292,16 +290,6 @@ class PanelPsetImport(
         } finally {
             cursor = Cursor.getPredefinedCursor(Cursor.DEFAULT_CURSOR)
         }
-    }
-
-    private fun Document.onChange(action: () -> Unit) {
-        addDocumentListener(object : DocumentListener {
-            override fun insertUpdate(e: DocumentEvent) = action()
-
-            override fun removeUpdate(e: DocumentEvent) = action()
-
-            override fun changedUpdate(e: DocumentEvent) = action()
-        })
     }
 
     private companion object {
