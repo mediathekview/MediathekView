@@ -31,7 +31,6 @@ import mediathek.controller.history.AboHistoryController
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadSource
-import mediathek.gui.dialog.DialogContinueDownload
 import mediathek.gui.dialog.MeldungDownloadfehler
 import mediathek.gui.messages.*
 import mediathek.swing.SwingDispatch
@@ -121,26 +120,32 @@ class CdnAwareDirectDownloadThread(
 
         runBlocking {
             try {
-                createDownloadTargetDirectory(datenDownload.targetPath)
-                finalFile = File(datenDownload.targetPathFileName)
-                file = DirectDownloadPartFiles.partFileFor(finalFile)
-
-                if (!cancelDownload()) {
-                    val url = parseDownloadUrl()
-                    logger.info(
-                        "Using dedicated HTTP/1.1 chunked downloader for sender {}",
-                        datenDownload.sender
-                    )
-
-                    val contentLength = getContentLengthWithTimeoutRetry(url)
-                    if (contentLength <= 0) {
-                        throw IOException("Could not determine content length for download")
+                when (val target = resolveDirectDownloadTarget(datenDownload, dialogOwnerProvider)) {
+                    is DirectDownloadTarget.Ready -> {
+                        finalFile = target.finalFile
+                        file = target.partFile
+                        alreadyDownloaded = target.resumeOffset
                     }
-
-                    datenDownload.runtime.filmSize.size = contentLength
-                    prepareAncillaryDownloads()
-                    executeChunkedDownload(url, contentLength)
+                    is DirectDownloadTarget.Stopped -> {
+                        state = target.state
+                        return@runBlocking
+                    }
                 }
+
+                val url = parseDownloadUrl()
+                logger.info(
+                    "Using dedicated HTTP/1.1 chunked downloader for sender {}",
+                    datenDownload.sender
+                )
+
+                val contentLength = getContentLengthWithTimeoutRetry(url)
+                if (contentLength <= 0) {
+                    throw IOException("Could not determine content length for download")
+                }
+
+                datenDownload.runtime.filmSize.size = contentLength
+                prepareAncillaryDownloads()
+                executeChunkedDownload(url, contentLength)
             } catch (ex: IOException) {
                 handleDownloadFailure(ex)
             } finally {
@@ -515,70 +520,6 @@ class CdnAwareDirectDownloadThread(
         }
     }
 
-    private suspend fun cancelDownload(): Boolean {
-        if (!file.exists() && !finalFile.exists()) {
-            return false
-        }
-
-        if (CommandLineOptions.isDownloadAndQuit()) {
-            return resolveExistingDownloadForCli()
-        }
-
-        return SwingDispatch.call(::abortOrResume)
-    }
-
-    private fun abortOrResume(): Boolean {
-        if (!file.exists() && !finalFile.exists()) {
-            return false
-        }
-
-        val hasPartFile = file.exists()
-        var result = false
-        val dialog = DialogContinueDownload(dialogOwnerProvider(), datenDownload, true)
-        dialog.isVisible = true
-
-        when (dialog.result) {
-            DialogContinueDownload.DownloadResult.CANCELLED -> {
-                state = HttpDownloadState.CANCEL
-                result = true
-            }
-
-            DialogContinueDownload.DownloadResult.CONTINUE -> {
-                if (!hasPartFile && !moveLegacyFinalFileToPart()) {
-                    state = HttpDownloadState.ERROR
-                    result = true
-                } else {
-                    alreadyDownloaded = file.length()
-                }
-            }
-
-            DialogContinueDownload.DownloadResult.RESTART_WITH_NEW_NAME -> {
-                if (dialog.isNewName) {
-                    MessageBus.messageBus.publishAsync(DownloadListChangedEvent())
-                    createDownloadTargetDirectory(datenDownload.targetPath)
-                    finalFile = File(datenDownload.targetPathFileName)
-                    file = DirectDownloadPartFiles.partFileFor(finalFile)
-                }
-            }
-        }
-
-        return result
-    }
-
-    private fun resolveExistingDownloadForCli(): Boolean {
-        val hasPartFile = file.exists()
-        logger.info(
-            "CLI download mode: continuing existing direct download for {}",
-            datenDownload.targetPathFileName
-        )
-        if (!hasPartFile && !moveLegacyFinalFileToPart()) {
-            state = HttpDownloadState.ERROR
-            return true
-        }
-        alreadyDownloaded = file.length()
-        return false
-    }
-
     private fun showDownloadError(message: String?) {
         if (CommandLineOptions.isDownloadAndQuit()) {
             logger.error("Download failed for {}: {}", datenDownload.targetPathFileName, message)
@@ -586,16 +527,6 @@ class CdnAwareDirectDownloadThread(
         }
         SwingDispatch.dispatch {
             MeldungDownloadfehler(dialogOwnerProvider(), message, datenDownload).isVisible = true
-        }
-    }
-
-    private fun moveLegacyFinalFileToPart(): Boolean {
-        return try {
-            DirectDownloadPartFiles.moveLegacyFinalFileToPart(finalFile, file)
-            true
-        } catch (ex: IOException) {
-            logger.error("Failed to move existing download to part file", ex)
-            false
         }
     }
 

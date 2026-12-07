@@ -31,7 +31,6 @@ import mediathek.controller.history.AboHistoryController
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadSource
-import mediathek.gui.dialog.DialogContinueDownload
 import mediathek.gui.dialog.MeldungDownloadfehler
 import mediathek.gui.messages.*
 import mediathek.swing.SwingDispatch
@@ -407,44 +406,50 @@ class DirectHttpDownload(
 
         runBlocking {
             try {
-                createDownloadTargetDirectory(datenDownload.targetPath)
-                finalFile = File(datenDownload.targetPathFileName)
-                file = DirectDownloadPartFiles.partFileFor(finalFile)
+                when (val target = resolveDirectDownloadTarget(datenDownload, dialogOwnerProvider)) {
+                    is DirectDownloadTarget.Ready -> {
+                        finalFile = target.finalFile
+                        file = target.partFile
+                        alreadyDownloaded = target.resumeOffset
+                    }
+                    is DirectDownloadTarget.Stopped -> {
+                        state = target.state
+                        return@runBlocking
+                    }
+                }
 
-                if (!cancelDownload()) {
-                    val url = datenDownload.downloadUrl.toHttpUrlOrNull()
-                        ?: throw IOException("Invalid download URL: ${datenDownload.downloadUrl}")
-                    datenDownload.runtime.filmSize.size = getContentLengthWithFallback(url)
-                    datenDownload.runtime.filmSize.aktSize = 0
-                    var retryCount = 0
-                    var forceHttp11 = false
+                val url = datenDownload.downloadUrl.toHttpUrlOrNull()
+                    ?: throw IOException("Invalid download URL: ${datenDownload.downloadUrl}")
+                datenDownload.runtime.filmSize.size = getContentLengthWithFallback(url)
+                datenDownload.runtime.filmSize.aktSize = 0
+                var retryCount = 0
+                var forceHttp11 = false
 
-                    while (!start.stoppen) {
-                        val client = if (forceHttp11) http11Client else httpClient
-                        val attemptStart = alreadyDownloaded
-                        val attemptStartedAt = System.nanoTime()
-                        try {
-                            executeDownloadRequest(url, client)
-                            break
-                        } catch (ex: IOException) {
-                            if (ex.isDownloadTimeout()) routeSelector.recordTimeout()
-                            if (ex is SlowDownloadException) routeSelector.switchRoute()
-                            val nextRetryCount = nextDownloadRetryCount(retryCount, attemptStart, alreadyDownloaded)
-                            if (isRetryableStreamException(ex) && nextRetryCount <= MAX_TRANSIENT_DOWNLOAD_RETRIES) {
-                                retryCount = nextRetryCount
-                                forceHttp11 = true
-                                waitForRetry(retryCount, ex)
-                                continue
-                            }
-                            throw ex
-                        } finally {
-                            val bytes = alreadyDownloaded - attemptStart
-                            val elapsedMillis = maxOf(1L, (System.nanoTime() - attemptStartedAt) / 1_000_000L)
-                            logger.info(
-                                "Direct transfer from {}: {} bytes in {} ms ({} KiB/s)",
-                                routeSelector.connectedAddress(), bytes, elapsedMillis, bytes * 1000 / elapsedMillis / 1024,
-                            )
+                while (!start.stoppen) {
+                    val client = if (forceHttp11) http11Client else httpClient
+                    val attemptStart = alreadyDownloaded
+                    val attemptStartedAt = System.nanoTime()
+                    try {
+                        executeDownloadRequest(url, client)
+                        break
+                    } catch (ex: IOException) {
+                        if (ex.isDownloadTimeout()) routeSelector.recordTimeout()
+                        if (ex is SlowDownloadException) routeSelector.switchRoute()
+                        val nextRetryCount = nextDownloadRetryCount(retryCount, attemptStart, alreadyDownloaded)
+                        if (isRetryableStreamException(ex) && nextRetryCount <= MAX_TRANSIENT_DOWNLOAD_RETRIES) {
+                            retryCount = nextRetryCount
+                            forceHttp11 = true
+                            waitForRetry(retryCount, ex)
+                            continue
                         }
+                        throw ex
+                    } finally {
+                        val bytes = alreadyDownloaded - attemptStart
+                        val elapsedMillis = maxOf(1L, (System.nanoTime() - attemptStartedAt) / 1_000_000L)
+                        logger.info(
+                            "Direct transfer from {}: {} bytes in {} ms ({} KiB/s)",
+                            routeSelector.connectedAddress(), bytes, elapsedMillis, bytes * 1000 / elapsedMillis / 1024,
+                        )
                     }
                 }
             } catch (ex: IOException) {
@@ -479,69 +484,6 @@ class DirectHttpDownload(
         ancillaryDownloads.await()
     }
 
-    private suspend fun cancelDownload(): Boolean {
-        if (!file.exists() && !finalFile.exists()) {
-            // dann ist alles OK
-            return false
-        }
-
-        if (CommandLineOptions.isDownloadAndQuit()) {
-            return resolveExistingDownloadForCli()
-        }
-
-        return SwingDispatch.call(::abbrechen)
-    }
-
-    private fun abbrechen(): Boolean {
-        var result = false
-        if (file.exists() || finalFile.exists()) {
-            val hasPartFile = file.exists()
-            val dialogContinueDownload = DialogContinueDownload(dialogOwnerProvider(), datenDownload, true)
-            dialogContinueDownload.isVisible = true
-
-            when (dialogContinueDownload.result) {
-                DialogContinueDownload.DownloadResult.CANCELLED -> {
-                    // dann wars das
-                    state = HttpDownloadState.CANCEL
-                    result = true
-                }
-
-                DialogContinueDownload.DownloadResult.CONTINUE -> {
-                    if (!hasPartFile && !moveLegacyFinalFileToPart()) {
-                        state = HttpDownloadState.ERROR
-                        result = true
-                    } else {
-                        alreadyDownloaded = file.length()
-                    }
-                }
-
-                DialogContinueDownload.DownloadResult.RESTART_WITH_NEW_NAME -> {
-                    if (dialogContinueDownload.isNewName) {
-                        MessageBus.messageBus.publishAsync(DownloadListChangedEvent())
-                        createDownloadTargetDirectory(datenDownload.targetPath)
-                        finalFile = File(datenDownload.targetPathFileName)
-                        file = DirectDownloadPartFiles.partFileFor(finalFile)
-                    }
-                }
-            }
-        }
-        return result
-    }
-
-    private fun resolveExistingDownloadForCli(): Boolean {
-        val hasPartFile = file.exists()
-        logger.info(
-            "CLI download mode: continuing existing direct download for {}",
-            datenDownload.targetPathFileName
-        )
-        if (!hasPartFile && !moveLegacyFinalFileToPart()) {
-            state = HttpDownloadState.ERROR
-            return true
-        }
-        alreadyDownloaded = file.length()
-        return false
-    }
-
     private fun showDownloadError(message: String?) {
         if (CommandLineOptions.isDownloadAndQuit()) {
             logger.error("Download failed for {}: {}", datenDownload.targetPathFileName, message)
@@ -549,16 +491,6 @@ class DirectHttpDownload(
         }
         SwingDispatch.dispatch {
             MeldungDownloadfehler(dialogOwnerProvider(), message, datenDownload).isVisible = true
-        }
-    }
-
-    private fun moveLegacyFinalFileToPart(): Boolean {
-        return try {
-            DirectDownloadPartFiles.moveLegacyFinalFileToPart(finalFile, file)
-            true
-        } catch (ex: IOException) {
-            logger.error("Failed to move existing download to part file", ex)
-            false
         }
     }
 
