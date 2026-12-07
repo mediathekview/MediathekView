@@ -59,14 +59,30 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 
-open class FilmListReader : AutoCloseable {
+open class FilmListReader internal constructor(
+    private val writeEtag: (String, String?) -> Unit,
+) : AutoCloseable {
+    constructor() : this(FilmListMetadataStore::writeEtag)
+
     private val progressListeners = mutableListOf<FilmListLoadListener>()
     private val ttc = TrailerTeaserChecker()
     private val manager = TitleParserManager()
-    private var progress = 0
-    private lateinit var filmSink: (DatenFilm) -> Unit
-    private var sender = ""
-    private var thema = ""
+
+    private class ReadSession(val films: ListeFilme, days: Int) {
+        var sender = ""
+        var thema = ""
+        var progress = 0
+        val filmSink: (DatenFilm) -> Unit = if (days == 0) {
+            { film -> films.add(film) }
+        } else {
+            val cutoffDate = LocalDate.now().minusDays(days.toLong())
+            fun(film: DatenFilm) {
+                if (film.isLivestream || !cutoffDate.isAfter(DateUtil.convertToLocalDate(film.datumFilmTimeMillis))) {
+                    films.add(film)
+                }
+            }
+        }
+    }
 
     internal fun addProgressListener(listener: FilmListLoadListener) {
         progressListeners += listener
@@ -134,7 +150,7 @@ open class FilmListReader : AutoCloseable {
         }
     }
 
-    private fun parseSender(jp: JsonParser, datenFilm: DatenFilm) {
+    private fun ReadSession.parseSender(jp: JsonParser, datenFilm: DatenFilm) {
         val parsedSender = checkedString(jp)
         if (parsedSender.isEmpty()) {
             datenFilm.sender = sender
@@ -149,7 +165,7 @@ open class FilmListReader : AutoCloseable {
         }
     }
 
-    private fun parseThema(jp: JsonParser, datenFilm: DatenFilm) {
+    private fun ReadSession.parseThema(jp: JsonParser, datenFilm: DatenFilm) {
         val value = normalizeTypographicDoubleQuotes(checkedString(jp))
         if (value.isEmpty()) {
             datenFilm.thema = thema
@@ -162,11 +178,6 @@ open class FilmListReader : AutoCloseable {
         if (ttc.check(datenFilm.thema)) {
             datenFilm.isTrailerTeaser = true
         }
-    }
-
-    private fun resetCompressedFieldState() {
-        sender = ""
-        thema = ""
     }
 
     private fun checkedString(jp: JsonParser): String = nextTextValue(jp) ?: ""
@@ -422,10 +433,10 @@ open class FilmListReader : AutoCloseable {
         }
     }
 
-    private fun readData(jp: JsonParser, listeFilme: ListeFilme) {
+    private fun ReadSession.readData(jp: JsonParser) {
         check(jp.nextToken() == JsonToken.START_OBJECT) { "Expected data to start with an Object" }
 
-        parseMetaData(jp, listeFilme)
+        parseMetaData(jp, films)
 
         skipFieldDescriptions(jp)
 
@@ -511,37 +522,16 @@ open class FilmListReader : AutoCloseable {
     }
 
     fun readFilmListe(source: String, listeFilme: ListeFilme, days: Int) {
+        val session = ReadSession(listeFilme, days)
         try {
             logger.trace("Liste Filme lesen von: {}", source)
-            resetCompressedFieldState()
             listeFilme.clear()
-
-            if (days == 0) {
-                filmSink = { film: DatenFilm ->
-                    listeFilme.add(film)
-                }
-            } else {
-                val cutoffDate = LocalDate.now().minusDays(days.toLong())
-                filmSink = { film: DatenFilm ->
-                    // do not filter livestreams
-                    if (film.isLivestream) {
-                        listeFilme.add(film)
-                    } else {
-                        val filmDate = DateUtil.convertToLocalDate(film.datumFilmTimeMillis)
-                        if (!cutoffDate.isAfter(filmDate)) {
-                            listeFilme.add(film)
-                        }
-                    }
-                }
-            }
-
-            notifyStart(source) // für die Progressanzeige
+            notifyStart(source)
 
             if (source.startsWith("http")) {
-                val sourceUrl = URI(source)
-                processFromWeb(sourceUrl.toURL(), listeFilme)
+                session.processFromWeb(URI(source).toURL())
             } else {
-                processFromFile(source, listeFilme)
+                session.processFromFile(source)
             }
 
             parseSeasonAndEpisode(listeFilme)
@@ -551,7 +541,7 @@ open class FilmListReader : AutoCloseable {
             logger.warn(ex)
         }
 
-        notifyFertig(source, listeFilme)
+        notifyFertig(source, listeFilme, session.progress)
     }
 
     private fun parseSeasonAndEpisode(listeFilme: ListeFilme) {
@@ -619,9 +609,8 @@ open class FilmListReader : AutoCloseable {
      * Read a locally available filmlist.
      *
      * @param source file path as string
-     * @param listeFilme the list to read to
      */
-    private fun processFromFile(source: String, listeFilme: ListeFilme) {
+    private fun ReadSession.processFromFile(source: String) {
         try {
             val filePath = Path.of(source)
             val fileSize = Files.size(filePath)
@@ -629,28 +618,20 @@ open class FilmListReader : AutoCloseable {
                 Files.deleteIfExists(filePath)
             }
 
-            val monitor = progressMonitor(source)
-
             Files.newInputStream(filePath).use { sourceFile ->
                 BufferedInputStream(sourceFile, BUFFER_SIZE).use { bufferedSource ->
-                    ProgressMonitorInputStream(bufferedSource, fileSize, monitor).use { input ->
-                        selectDecompressor(source, input).use { inputStream ->
-                            JsonFactory().createParser(ObjectReadContext.empty(), inputStream).use { jp ->
-                                readData(jp, listeFilme)
-                            }
-                        }
-                    }
+                    readStream(source, bufferedSource, fileSize)
                 }
             }
         } catch (_: FileNotFoundException) {
             logNonExistingFilmList(source)
-            listeFilme.clear()
+            films.clear()
         } catch (_: NoSuchFileException) {
             logNonExistingFilmList(source)
-            listeFilme.clear()
+            films.clear()
         } catch (ex: Exception) {
             logger.error("FilmListe: {}", source, ex)
-            listeFilme.clear()
+            films.clear()
         }
     }
 
@@ -671,9 +652,8 @@ open class FilmListReader : AutoCloseable {
      * Download and process a filmliste from the web.
      *
      * @param source source url as string
-     * @param listeFilme the list to read to
      */
-    private fun processFromWeb(source: URL, listeFilme: ListeFilme) {
+    private fun ReadSession.processFromWeb(source: URL) {
         val request = Request.Builder()
             .url(source)
             .header("MV-Client", buildClientInfo())
@@ -688,15 +668,9 @@ open class FilmListReader : AutoCloseable {
                         if (CommandLineOptions.isEnhancedLoggingEnabled()) {
                             logger.trace("Final Endpoint URL for filmlist: {}", endRequest.url.toString())
                         }
-                        FilmListMetadataStore.writeEtag(source.toString(), response.header("ETag"))
-                        val monitor = progressMonitor(source.toString())
-                        ProgressMonitorInputStream(body.byteStream(), body.contentLength(), monitor).use { input ->
-                            selectDecompressor(source.toString(), input).use { inputStream ->
-                                JsonFactory().createParser(ObjectReadContext.empty(), inputStream).use { jp ->
-                                    readData(jp, listeFilme)
-                                }
-                            }
-                        }
+                        val sourceName = source.toString()
+                        writeEtag(sourceName, response.header("ETag"))
+                        readStream(sourceName, body.byteStream(), body.contentLength())
                     } else {
                         logger.warn(
                             "processFromWeb HTTP Response Code: {} for {}",
@@ -708,30 +682,35 @@ open class FilmListReader : AutoCloseable {
             }
         } catch (ex: Exception) {
             logger.error("FilmListe: {}", source, ex)
-            listeFilme.clear()
+            films.clear()
+        }
+    }
+
+    private fun ReadSession.readStream(source: String, stream: InputStream, size: Long) {
+        ProgressMonitorInputStream(stream, size, progressMonitor(source)).use { monitoredStream ->
+            selectDecompressor(source, monitoredStream).use { decodedStream ->
+                JsonFactory().createParser(ObjectReadContext.empty(), decodedStream).use { parser ->
+                    readData(parser)
+                }
+            }
         }
     }
 
     private fun notifyStart(url: String) {
-        progress = 0
         val startProgress = FilmListLoadProgress.started(url)
         for (listener in progressListeners.toList()) {
             listener.loadStarted(startProgress)
         }
     }
 
-    private fun notifyProgress(url: String, iProgress: Int) {
-        progress = iProgress
-        if (progress > PROGRESS_MAX) {
-            progress = PROGRESS_MAX
-        }
+    private fun notifyProgress(url: String, progress: Int) {
         val currentProgress = FilmListLoadProgress.downloading(url, progress)
         for (listener in progressListeners.toList()) {
             listener.loadProgress(currentProgress)
         }
     }
 
-    private fun notifyFertig(url: String, liste: ListeFilme) {
+    private fun notifyFertig(url: String, liste: ListeFilme, progress: Int) {
         logger.info(
             "Liste Filme gelesen am: {}",
             DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
@@ -749,7 +728,7 @@ open class FilmListReader : AutoCloseable {
         removeRegisteredListeners()
     }
 
-    private fun progressMonitor(sourceString: String): (bytesRead: Long, size: Long) -> Unit {
+    private fun ReadSession.progressMonitor(sourceString: String): (bytesRead: Long, size: Long) -> Unit {
         var oldProgress = 0
         var lastUpdate = 0L
 
@@ -761,7 +740,8 @@ open class FilmListReader : AutoCloseable {
                 if (iProgress >= oldProgress + 1 || now - lastUpdate > MIN_TIME_BETWEEN_UPDATES_MS) {
                     oldProgress = iProgress
                     lastUpdate = now
-                    notifyProgress(sourceString, iProgress)
+                    progress = iProgress.coerceAtMost(PROGRESS_MAX)
+                    notifyProgress(sourceString, progress)
                 }
             }
         }
