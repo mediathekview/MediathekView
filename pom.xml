@@ -77,10 +77,8 @@
         <ikonli.version>12.4.0</ikonli.version>
         <jackson.version>3.3.0</jackson.version>
         <jaffree.version>2024.08.29</jaffree.version>
-        <javax.transaction-api.version>1.3</javax.transaction-api.version>
         <jfreechart.version>1.5.6</jfreechart.version>
         <jide-oss.version>ba570db7da9afe78ff72820ae0dedeeb807687eb</jide-oss.version>
-        <jiconfont-font-awesome.version>4.7.0.1</jiconfont-font-awesome.version>
         <jlibnotify.version>1.3.3</jlibnotify.version>
         <jna.version>5.19.1</jna.version>
         <jspecify.version>1.0.1</jspecify.version>
@@ -320,12 +318,6 @@
             <version>${sqlite-jdbc.version}</version>
         </dependency>
 
-        <dependency>
-            <groupId>javax.transaction</groupId>
-            <artifactId>javax.transaction-api</artifactId>
-            <version>${javax.transaction-api.version}</version>
-        </dependency>
-
         <!-- Apache Commons Lang für Utils -->
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -386,12 +378,6 @@
                     <artifactId>junit</artifactId>
                 </exclusion>
             </exclusions>
-        </dependency>
-
-        <dependency>
-            <groupId>com.github.jiconfont</groupId>
-            <artifactId>jiconfont-font_awesome</artifactId>
-            <version>${jiconfont-font-awesome.version}</version>
         </dependency>
 
         <dependency>
