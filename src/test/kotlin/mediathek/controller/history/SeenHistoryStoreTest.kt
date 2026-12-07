@@ -38,6 +38,7 @@ class SeenHistoryStoreTest {
     }
 
     @Test
+    @Suppress("HttpUrlsUsage") // These URLs are stored and compared without making requests.
     fun storesObservedLiveUrlShapesWithoutNormalizingThemAway() {
         val entries = listOf(
             SeenHistoryEntry(

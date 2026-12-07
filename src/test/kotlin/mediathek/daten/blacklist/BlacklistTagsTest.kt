@@ -10,6 +10,6 @@ class BlacklistTagsTest {
     fun fromXmlTag() {
         val r = BlacklistTags.fromXmlTag("black-sender")
         assertTrue(r.isPresent)
-        assertEquals(r.get(), BlacklistTags.SENDER)
+        assertEquals(BlacklistTags.SENDER, r.get())
     }
 }

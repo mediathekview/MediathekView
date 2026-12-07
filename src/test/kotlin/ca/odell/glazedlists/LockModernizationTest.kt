@@ -113,7 +113,7 @@ internal class LockModernizationTest {
     fun filterListConstructionAcquiresSourceReadLock() {
         val source = lockCheckingList("keep", "discard")
 
-        val filtered = FilterList(source, Matcher<String> { it == "keep" })
+        val filtered = FilterList(source, Matcher { it == "keep" })
 
         source.readWriteLock.readLock().lock()
         try {
@@ -146,7 +146,7 @@ internal class LockModernizationTest {
         }
 
         assertThrows(IllegalStateException::class.java) {
-            FilterList(BasicEventList<String>(lock), editor)
+            FilterList(BasicEventList(lock), editor)
         }
 
         assertNotNull(installedListener)

@@ -8,10 +8,10 @@ internal class CdnDetectorTest {
     fun extractsHostFromFullUrlWithoutSignalsReturnsUnknown() {
         val url = "https://cdn-storage.br.de/"
 
-        val result = CdnDetector.detect(url, { emptyList() }, { emptyList() })
+        (val host, val classification) = CdnDetector.detect(url, { emptyList() }, { emptyList() })
 
-        assertEquals("cdn-storage.br.de", result.host)
-        assertEquals(CdnDetector.Classification.UNKNOWN, result.classification)
+        assertEquals("cdn-storage.br.de", host)
+        assertEquals(CdnDetector.Classification.UNKNOWN, classification)
     }
 
     @Test
@@ -35,7 +35,7 @@ internal class CdnDetectorTest {
 
     @Test
     fun detectsAkamaiFromTypicalEdgeSignals() {
-        val result = CdnDetector.detect(
+        (val classification, val evidence) = CdnDetector.detect(
             "media.example.org",
             { listOf("a23.g.akamai.net.") },
             {
@@ -46,13 +46,13 @@ internal class CdnDetectorTest {
             },
         )
 
-        assertEquals(CdnDetector.Classification.LIKELY_AKAMAI, result.classification)
-        assertTrue(result.evidence.any { it.contains("Akamai edge signal") })
+        assertEquals(CdnDetector.Classification.LIKELY_AKAMAI, classification)
+        assertTrue(evidence.any { it.contains("Akamai edge signal") })
     }
 
     @Test
     fun detectsAkamaiFromAkamaiHdDnsChain() {
-        val result = CdnDetector.detect(
+        (val host, val classification, val evidence) = CdnDetector.detect(
             "https://odgeomdr-a.akamaihd.net/mp4dyn2/9/FCMS-96305a70-0efe-4cbf-bccf-940222b85b8e-70dc5e5f2727_96.mp4",
             {
                 listOf(
@@ -63,26 +63,26 @@ internal class CdnDetectorTest {
             { emptyList() },
         )
 
-        assertEquals("odgeomdr-a.akamaihd.net", result.host)
-        assertEquals(CdnDetector.Classification.LIKELY_AKAMAI, result.classification)
-        assertTrue(result.evidence.any { it.contains("Akamai edge signal") })
+        assertEquals("odgeomdr-a.akamaihd.net", host)
+        assertEquals(CdnDetector.Classification.LIKELY_AKAMAI, classification)
+        assertTrue(evidence.any { it.contains("Akamai edge signal") })
     }
 
     @Test
     fun detectsAkamaiFromNetStorageHeaderWithoutDnsSignals() {
-        val result = CdnDetector.detect(
+        (val classification, val evidence) = CdnDetector.detect(
             "https://odgeomdr-a.akamaihd.net/mp4dyn2/9/FCMS-96305a70-0efe-4cbf-bccf-940222b85b8e-70dc5e5f2727_96.mp4",
             { emptyList() },
             { listOf("Server: AkamaiNetStorage") },
         )
 
-        assertEquals(CdnDetector.Classification.LIKELY_AKAMAI, result.classification)
-        assertTrue(result.evidence.any { it.contains("Akamai origin/storage signal") })
+        assertEquals(CdnDetector.Classification.LIKELY_AKAMAI, classification)
+        assertTrue(evidence.any { it.contains("Akamai origin/storage signal") })
     }
 
     @Test
     fun detectsCloudFrontWithAkamaiOriginForBrMediaUrl() {
-        val result = CdnDetector.detect(
+        (val host, val classification, val evidence) = CdnDetector.detect(
             "https://cdn-storage.br.de/",
             {
                 listOf(
@@ -100,10 +100,10 @@ internal class CdnDetectorTest {
             },
         )
 
-        assertEquals("cdn-storage.br.de", result.host)
-        assertEquals(CdnDetector.Classification.LIKELY_CLOUDFRONT_WITH_AKAMAI_ORIGIN, result.classification)
-        assertTrue(result.evidence.any { it.contains("Akamai origin/storage signal") })
-        assertTrue(result.evidence.any { it.contains("CloudFront signal") })
+        assertEquals("cdn-storage.br.de", host)
+        assertEquals(CdnDetector.Classification.LIKELY_CLOUDFRONT_WITH_AKAMAI_ORIGIN, classification)
+        assertTrue(evidence.any { it.contains("Akamai origin/storage signal") })
+        assertTrue(evidence.any { it.contains("CloudFront signal") })
     }
 
     @Test

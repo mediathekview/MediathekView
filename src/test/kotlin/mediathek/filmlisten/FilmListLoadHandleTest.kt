@@ -22,8 +22,8 @@ class FilmListLoadHandleTest {
         val handle = FilmListLoadHandle.skipped()
 
         assertFalse(handle.started)
-        val result = handle.completion.await()
-        assertFalse(result.failed)
-        assertTrue(result.skipped)
+        (val failed, val skipped) = handle.completion.await()
+        assertFalse(failed)
+        assertTrue(skipped)
     }
 }

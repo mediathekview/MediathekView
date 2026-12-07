@@ -33,22 +33,33 @@ class ArteOnlineSearchServiceTest {
         )
         val service = testArteService(httpClient)
 
-        val page = service.search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "tatort"))
+        (val results, val nextToken, val totalResults) = service.search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "tatort"))
 
-        assertEquals(1, page.results.size)
-        assertEquals(null, page.nextToken)
-        assertEquals(1, page.totalResults)
-        val result = page.results.single()
-        assertEquals(OnlineSearchProvider.ARTE, result.provider)
-        assertEquals("ARTE", result.sender)
-        assertEquals("Dokus und Reportagen", result.topic)
-        assertEquals("Re: Tatort Kirche - Betroffene klagen an (Deutsch)", result.title)
-        assertEquals("https://www.arte.tv/de/videos/118267-006-A/re-tatort-kirche-betroffene-klagen-an/", result.websiteUrl)
-        assertEquals("https://manifest-arte.akamaized.net/118267-006-A.m3u8", result.normalQualityUrl)
-        assertEquals("https://manifest-arte.akamaized.net/118267-006-A.m3u8", result.highQualityUrl)
-        assertEquals("https://manifest-arte.akamaized.net/118267-006-A.m3u8", result.lowQualityUrl)
-        assertEquals(Duration.ofSeconds(1815), result.duration)
-        assertEquals(LocalDateTime.of(2025, 2, 25, 5, 0), result.broadcastTime)
+        assertEquals(1, results.size)
+        assertEquals(null, nextToken)
+        assertEquals(1, totalResults)
+        (
+            val provider,
+            val sender,
+            val topic,
+            val title,
+            val websiteUrl,
+            val normalQualityUrl,
+            val highQualityUrl,
+            val lowQualityUrl,
+            val duration,
+            val broadcastTime,
+        ) = results.single()
+        assertEquals(OnlineSearchProvider.ARTE, provider)
+        assertEquals("ARTE", sender)
+        assertEquals("Dokus und Reportagen", topic)
+        assertEquals("Re: Tatort Kirche - Betroffene klagen an (Deutsch)", title)
+        assertEquals("https://www.arte.tv/de/videos/118267-006-A/re-tatort-kirche-betroffene-klagen-an/", websiteUrl)
+        assertEquals("https://manifest-arte.akamaized.net/118267-006-A.m3u8", normalQualityUrl)
+        assertEquals("https://manifest-arte.akamaized.net/118267-006-A.m3u8", highQualityUrl)
+        assertEquals("https://manifest-arte.akamaized.net/118267-006-A.m3u8", lowQualityUrl)
+        assertEquals(Duration.ofSeconds(1815), duration)
+        assertEquals(LocalDateTime.of(2025, 2, 25, 5, 0), broadcastTime)
         assertEquals(
             listOf("$SEARCH_CONTENT_URL?page=1&query=tatort", "$PLAYER_CONFIG_URL/118267-006-A") +
                 otherCatalogueUrls("tatort"),
@@ -86,7 +97,7 @@ class ArteOnlineSearchServiceTest {
             page.results.map { it.normalQualityUrl },
         )
         assertEquals(1, page.results.map { it.websiteUrl }.distinct().size)
-        assertTrue(page.results.all { it.normalQualityUrl == it.lowQualityUrl && it.normalQualityUrl == it.highQualityUrl })
+        assertTrue(page.results.all { (val normalQualityUrl, val lowQualityUrl, val highQualityUrl) -> normalQualityUrl == lowQualityUrl && normalQualityUrl == highQualityUrl })
         assertTrue(page.results.none { it.isAudioDescription })
         assertEquals(8, httpClient.requestedUrls.size)
     }
@@ -159,10 +170,10 @@ class ArteOnlineSearchServiceTest {
             ),
         )
 
-        val result = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "tatort")).results.single()
+        (val title, val normalQualityUrl) = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "tatort")).results.single()
 
-        assertEquals("Re: Tatort Kirche - Betroffene klagen an", result.title)
-        assertEquals("https://cdn.example/unknown.m3u8", result.normalQualityUrl)
+        assertEquals("Re: Tatort Kirche - Betroffene klagen an", title)
+        assertEquals("https://cdn.example/unknown.m3u8", normalQualityUrl)
     }
 
     @Test
@@ -194,7 +205,7 @@ class ArteOnlineSearchServiceTest {
             "es" to "118267-007-A", "pl" to "118267-008-A", "it" to "118267-009-A", "ro" to "118267-010-A",
         )
         val responses = buildMap {
-            for ((language, id) in ids) {
+            for ([language, id] in ids) {
                 put(
                     "${SEARCH_CONTENT_URL.replace("/de/", "/$language/")}?page=1&query=union",
                     arteSearchJson(id = "${id}_$language", language = language, playerConfig = null),
@@ -217,21 +228,21 @@ class ArteOnlineSearchServiceTest {
         }
         val httpClient = FakeOnlineSearchHttpClient(responses)
 
-        val page = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "union"))
+        (val results, val nextToken, val totalResults) = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "union"))
 
         assertEquals(
             listOf(
                 "de programme (Deutsch)", "fr programme (Polnisch)", "en programme (Spanisch)",
                 "es programme (Spanisch)", "pl programme (Polnisch)", "it programme (Italienisch)", "ro programme (Rumänisch)",
             ),
-            page.results.map { it.title },
+            results.map { it.title },
         )
-        assertEquals(7, page.totalResults)
-        assertEquals(null, page.nextToken)
+        assertEquals(7, totalResults)
+        assertEquals(null, nextToken)
         assertEquals(7, httpClient.requestedUrls.count { "/content?page=" in it })
         assertEquals(7, httpClient.requestedUrls.count { "/config/" in it })
         assertTrue(httpClient.requestedUrls.none { "_" in it.substringAfterLast('/') })
-        assertTrue(page.results.none { it.normalQualityUrl == "https://cdn.example/fr/deu/118267-006-A.m3u8" })
+        assertTrue(results.none { it.normalQualityUrl == "https://cdn.example/fr/deu/118267-006-A.m3u8" })
     }
 
     @Test
@@ -258,13 +269,13 @@ class ArteOnlineSearchServiceTest {
             ),
         )
 
-        val page = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "collection"))
+        (val results, val totalResults) = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "collection"))
 
         assertEquals(
             listOf("Re: Tatort Kirche - Betroffene klagen an (Deutsch)", "Polish episode (Polnisch)"),
-            page.results.map { it.title },
+            results.map { it.title },
         )
-        assertEquals(2, page.totalResults)
+        assertEquals(2, totalResults)
         assertEquals(1, httpClient.requestedUrls.count { it == plConfigUrl })
         assertTrue(httpClient.requestedUrls.none { "/config/pl/RC-022391" in it })
     }
@@ -275,11 +286,11 @@ class ArteOnlineSearchServiceTest {
             mapOf("$SEARCH_CONTENT_URL?page=1&query=empty" to """{ "data": [], "pagination": null }"""),
         )
 
-        val page = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "empty"))
+        (val results, val nextToken, val totalResults) = testArteService(httpClient).search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "empty"))
 
-        assertTrue(page.results.isEmpty())
-        assertEquals(null, page.nextToken)
-        assertEquals(0, page.totalResults)
+        assertTrue(results.isEmpty())
+        assertEquals(null, nextToken)
+        assertEquals(0, totalResults)
         assertEquals(7, httpClient.requestedUrls.size)
     }
 
@@ -307,7 +318,11 @@ class ArteOnlineSearchServiceTest {
 
         val first = service.search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "klima"))
         val second = service.search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "klima", first.nextToken))
-        val third = service.search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "klima", second.nextToken))
+        (
+            val thirdResults = results,
+            val thirdNextToken = nextToken,
+            val thirdTotalResults = totalResults,
+        ) = service.search(OnlineSearchRequest(OnlineSearchProvider.ARTE, "klima", second.nextToken))
 
         assertEquals(1, first.results.size)
         assertEquals(null, first.totalResults)
@@ -315,9 +330,9 @@ class ArteOnlineSearchServiceTest {
         assertTrue(second.results.isEmpty())
         assertTrue(second.hasNextPage)
         assertEquals(null, second.totalResults)
-        assertEquals("Polish-only result (Polnisch)", third.results.single().title)
-        assertEquals(null, third.nextToken)
-        assertEquals(2, third.totalResults)
+        assertEquals("Polish-only result (Polnisch)", thirdResults.single().title)
+        assertEquals(null, thirdNextToken)
+        assertEquals(2, thirdTotalResults)
         assertEquals(2, httpClient.requestedUrls.count { it == "$PLAYER_CONFIG_URL/118267-006-A" })
         assertEquals(1, httpClient.requestedUrls.count { it == deUrl })
         assertEquals(1, httpClient.requestedUrls.count { it == plUrl })
@@ -379,7 +394,7 @@ class ArteOnlineSearchServiceTest {
                 "$SEARCH_CONTENT_URL?page=1&query=tatort" to arteSearchJson(),
                 "$PLAYER_CONFIG_URL/118267-006-A" to arteConfigJson(hasGermanSubtitles = true),
                 masterUrl to arteMasterPlaylist(subtitlePlaylistUrl),
-                subtitlePlaylistUrl to arteSubtitlePlaylist("de/118267-006-A.vtt"),
+                subtitlePlaylistUrl to arteSubtitlePlaylist(),
             ),
         )
         val service = testArteService(httpClient)
@@ -920,13 +935,13 @@ class ArteOnlineSearchServiceTest {
                 val targetExpired = startedAt.elapsedNow() >= 30.seconds
                 requests += url
                 val response = Response.Builder().request(request).protocol(Protocol.HTTP_1_1)
-                when {
-                    url == originalUrl -> response.code(302).message("Found")
+                when (url) {
+                    originalUrl -> response.code(302).message("Found")
                         .header("Location", if (targetExpired) newTarget else oldTarget).body("".toResponseBody())
-                    url == oldTarget && !targetExpired -> response.code(429).message("Too Many Requests")
+                    oldTarget if !targetExpired -> response.code(429).message("Too Many Requests")
                         .header("Retry-After", "90").body("".toResponseBody())
-                    url == oldTarget -> response.code(403).message("Expired").body("".toResponseBody())
-                    url == newTarget -> response.code(200).message("OK").body(arteConfigJson().toResponseBody())
+                    oldTarget -> response.code(403).message("Expired").body("".toResponseBody())
+                    newTarget -> response.code(200).message("OK").body(arteConfigJson().toResponseBody())
                     else -> error("Unexpected ARTE request: $url")
                 }.build()
             }.build()
@@ -1259,7 +1274,7 @@ private fun arteCollectionPageHtml(): String = """
 """.trimIndent()
 
 private fun arteCollectionContentJson(vararg episodes: Pair<String, String>): String {
-    val data = episodes.joinToString(",") { (id, title) ->
+    val data = episodes.joinToString(",") { [id, title] ->
         """
             {
               "deeplink": "arte://program/$id",
@@ -1323,10 +1338,10 @@ private fun arteMasterPlaylist(subtitlePlaylistUrl: String): String = """
     #EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="subtitle_0",LANGUAGE="de",NAME="Deutsch",URI="$subtitlePlaylistUrl"
 """.trimIndent()
 
-private fun arteSubtitlePlaylist(subtitleFile: String): String = """
+private fun arteSubtitlePlaylist(): String = """
     #EXTM3U
     #EXT-X-PLAYLIST-TYPE:VOD
     #EXTINF:1815,
-    $subtitleFile
+    de/118267-006-A.vtt
     #EXT-X-ENDLIST
 """.trimIndent()

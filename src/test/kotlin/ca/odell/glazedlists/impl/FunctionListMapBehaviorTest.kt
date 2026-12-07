@@ -107,7 +107,7 @@ internal class FunctionListMapBehaviorTest {
         val source = BasicEventList<Value>().apply {
             addAll(listOf(Value("a", "first"), Value("a", "second")))
         }
-        val keyFunction: (Value) -> String = { value -> value.key.also { calls += value.label } }
+        val keyFunction: (Value) -> String = { (val key, val label) -> key.also { calls += label } }
 
         val failure = assertThrows(IllegalStateException::class.java) { FunctionListMap(source, keyFunction) }
 
@@ -133,7 +133,7 @@ internal class FunctionListMapBehaviorTest {
         assertSame(replacement, map["a"])
 
         val failure = assertThrows(IllegalArgumentException::class.java) {
-            map.put("wrong", IdentityValue("right", "value"))
+            map["wrong"] = IdentityValue("right", "value")
         }
         assertEquals(
             "The calculated key for the given value (right) does not match the given key (wrong)",
@@ -352,8 +352,8 @@ internal class FunctionListMapBehaviorTest {
         assertTrue(keys.retainAll(setOf('d')))
         assertEquals(listOf("delta"), source)
 
-        map.put('e', "echo")
-        map.put('f', "foxtrot")
+        map['e'] = "echo"
+        map['f'] = "foxtrot"
         assertTrue(map.entries.removeIf { it.key == 'e' })
         assertEquals(listOf("delta", "foxtrot"), source)
         assertTrue(map.keys.removeIf { it == 'f' })
@@ -428,5 +428,6 @@ internal class FunctionListMapBehaviorTest {
         override fun toString(): String = "$key:$label"
     }
 
+    @Suppress("JavaDefaultMethodsNotOverriddenByDelegation") // This fixture only exercises EventList operations.
     private class NonAbstractEventList<E>(private val delegate: EventList<E>) : EventList<E> by delegate
 }

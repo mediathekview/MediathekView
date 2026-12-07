@@ -15,7 +15,7 @@ internal class ThresholdMatcherEditorMigrationBehaviorTest {
             ThresholdMatcherEditor.NOT_EQUAL to listOf(true, false, true),
         )
 
-        for ((operation, matches) in expectedMatches) {
+        for ([operation, matches] in expectedMatches) {
             val editor = ThresholdMatcherEditor<Int, Int>(5, operation)
             assertEquals(matches, listOf(4, 5, 6).map(editor.matcher::matches))
         }

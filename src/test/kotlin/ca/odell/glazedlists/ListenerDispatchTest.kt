@@ -41,13 +41,13 @@ internal class ListenerDispatchTest {
         val lateListener = ListSelectionListener { notifications += "late" }
         var registered = false
 
-        model.addListSelectionListener(ListSelectionListener {
+        model.addListSelectionListener {
             notifications += "initial"
             if (!registered) {
                 model.addListSelectionListener(lateListener)
                 registered = true
             }
-        })
+        }
 
         model.setSelectionInterval(0, 0)
         assertEquals(listOf("initial"), notifications)

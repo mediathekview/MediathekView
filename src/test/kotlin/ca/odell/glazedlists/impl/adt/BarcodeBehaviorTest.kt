@@ -399,7 +399,7 @@ internal class BarcodeBehaviorTest {
         assertFalse(iterator.hasNextWhite())
         assertFalse(iterator.hasNextColour(Barcode.BLACK))
         assertFalse(iterator.hasNextColour(Barcode.WHITE))
-        assertThrows(NoSuchElementException::class.java) { empty.iterator().next() }
+        assertThrows(NoSuchElementException::class.java) { val _ = empty.iterator().next() }
         assertThrows(NoSuchElementException::class.java) { empty.iterator().nextBlack() }
         assertThrows(NoSuchElementException::class.java) { empty.iterator().nextWhite() }
         assertThrows(NoSuchElementException::class.java) { empty.iterator().nextColour(Barcode.BLACK) }
@@ -542,7 +542,7 @@ internal class BarcodeBehaviorTest {
         assertEquals(model.joinToString("") { if (it) "X" else "_" }, barcode.toString())
 
         val expectedRuns = expectedBlackRuns(model)
-        val expectedTreeSize = expectedRuns.lastOrNull()?.let { it.start + it.size } ?: 0
+        val expectedTreeSize = expectedRuns.lastOrNull()?.let { (val start, val size) -> start + size } ?: 0
         val expectedTrailingWhitespace = model.size - expectedTreeSize
         assertEquals(expectedTreeSize, field(barcode.javaClass, "treeSize").getInt(barcode))
         assertEquals(expectedTrailingWhitespace, field(barcode.javaClass, "whiteSpace").getInt(barcode))
@@ -554,10 +554,10 @@ internal class BarcodeBehaviorTest {
             assertNotNull(root)
         }
 
-        val structure = assertStructure(root, barcode, null)
-        assertEquals(expectedRuns, structure.runs)
-        assertEquals(model.count { it }, structure.blackSize)
-        assertEquals(expectedTreeSize, structure.totalSize)
+        (val runs, val blackSize, val totalSize) = assertStructure(root, barcode, null)
+        assertEquals(expectedRuns, runs)
+        assertEquals(model.count { it }, blackSize)
+        assertEquals(expectedTreeSize, totalSize)
         assertEquals(expectedRuns.size, countNodes(root))
 
         if (verifyMappings) {
@@ -658,8 +658,18 @@ internal class BarcodeBehaviorTest {
 
         val leftNode = leftChild(node)
         val rightNode = rightChild(node)
-        val left = assertStructure(leftNode, host, node)
-        val right = assertStructure(rightNode, host, node)
+        (
+            val leftBlackSize = blackSize,
+            val leftTotalSize = totalSize,
+            val leftHeight = height,
+            val leftRuns = runs,
+        ) = assertStructure(leftNode, host, node)
+        (
+            val rightBlackSize = blackSize,
+            val rightTotalSize = totalSize,
+            val rightHeight = height,
+            val rightRuns = runs,
+        ) = assertStructure(rightNode, host, node)
         val whiteSpace = field(node.javaClass, "whiteSpace").getInt(node)
         val rootSize = field(node.javaClass, "rootSize").getInt(node)
         val blackLeftSize = field(node.javaClass, "blackLeftSize").getInt(node)
@@ -668,18 +678,22 @@ internal class BarcodeBehaviorTest {
         val treeRightSize = field(node.javaClass, "treeRightSize").getInt(node)
         val height = field(node.javaClass, "height").getInt(node)
 
-        assertEquals(left.blackSize, blackLeftSize)
-        assertEquals(right.blackSize, blackRightSize)
-        assertEquals(left.totalSize, treeLeftSize)
-        assertEquals(right.totalSize, treeRightSize)
+        assertEquals(leftBlackSize, blackLeftSize)
+        assertEquals(rightBlackSize, blackRightSize)
+        assertEquals(leftTotalSize, treeLeftSize)
+        assertEquals(rightTotalSize, treeRightSize)
         assertTrue(rootSize > 0)
-        assertTrue(abs(left.height - right.height) <= 1)
-        assertEquals(maxOf(left.height, right.height) + 1, height)
+        assertTrue(abs(leftHeight - rightHeight) <= 1)
+        assertEquals(maxOf(leftHeight, rightHeight) + 1, height)
 
         return StructureState(
-            left.runs + BlackRun(left.totalSize + whiteSpace, whiteSpace, rootSize) + right.runs.map { it.shifted(left.totalSize + whiteSpace + rootSize) },
-            left.blackSize + rootSize + right.blackSize,
-            left.totalSize + whiteSpace + rootSize + right.totalSize,
+            buildList {
+                addAll(leftRuns)
+                add(BlackRun(leftTotalSize + whiteSpace, whiteSpace, rootSize))
+                addAll(rightRuns.map { it.shifted(leftTotalSize + whiteSpace + rootSize) })
+            },
+            leftBlackSize + rootSize + rightBlackSize,
+            leftTotalSize + whiteSpace + rootSize + rightTotalSize,
             height,
         )
     }

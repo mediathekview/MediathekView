@@ -1,6 +1,7 @@
 package mediathek.tool.subtitles
 
 import com.sun.net.httpserver.HttpServer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -18,7 +19,7 @@ internal class SubtitleExportServiceTest {
     lateinit var tmp: Path
 
     @Test
-    fun downloadsAndExportsWebVttArtifacts() = runBlocking {
+    fun downloadsAndExportsWebVttArtifacts() = runBlocking(Dispatchers.IO) {
         val url = serve(
             """
             WEBVTT
@@ -40,7 +41,7 @@ internal class SubtitleExportServiceTest {
     }
 
     @Test
-    fun downloadsAndExportsIntoDirectoriesWithHashCharacters() = runBlocking {
+    fun downloadsAndExportsIntoDirectoriesWithHashCharacters() = runBlocking(Dispatchers.IO) {
         val url = serve(
             """
             WEBVTT
@@ -62,7 +63,7 @@ internal class SubtitleExportServiceTest {
     }
 
     @Test
-    fun correctsTtmlOffsetInAllPublishedArtifacts() = runBlocking {
+    fun correctsTtmlOffsetInAllPublishedArtifacts() = runBlocking(Dispatchers.IO) {
         val url = serve(
             """
             <tt xmlns="http://www.w3.org/ns/ttml" xmlns:ttp="http://www.w3.org/ns/ttml#parameter" ttp:timeBase="media">

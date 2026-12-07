@@ -71,7 +71,7 @@ internal class MutableSwingEventTest {
             ListEvent.INSERT to TableModelEvent.INSERT,
             ListEvent.DELETE to TableModelEvent.DELETE,
             ListEvent.UPDATE to TableModelEvent.UPDATE,
-        ).forEachIndexed { index, (listType, tableType) ->
+        ).forEachIndexed { index, [listType, tableType] ->
             event.setValues(index, index + 2, listType)
 
             assertEquals(index, event.firstRow)

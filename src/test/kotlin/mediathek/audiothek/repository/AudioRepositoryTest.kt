@@ -23,20 +23,20 @@ class AudioRepositoryTest {
             },
         )
 
-        val result = repository.loadAudiothek()
+        (val downloadStatus, val dataset) = repository.loadAudiothek()
 
-        assertEquals(SqliteExportDownloadStatus.NOT_MODIFIED, result.downloadStatus)
-        assertEquals(2, result.dataset.entries.size)
-        assertEquals("Remote Titel", result.dataset.entries[0].title)
-        assertEquals("Export Kategorie", result.dataset.entries[0].genre)
-        assertEquals("Export Programmset", result.dataset.entries[0].theme)
-        assertEquals("Export Extra", result.dataset.entries[1].title)
-        assertEquals("Export Kategorie", result.dataset.entries[1].genre)
-        assertEquals("Export Programmset", result.dataset.entries[1].theme)
-        assertEquals("Export Sender", result.dataset.entries[1].channel)
-        assertEquals(3, result.dataset.entries[1].sizeMb)
-        assertNotNull(result.dataset.entries[1].audioUrl)
-        assertNotNull(result.dataset.entries[1].websiteUrl)
+        assertEquals(SqliteExportDownloadStatus.NOT_MODIFIED, downloadStatus)
+        assertEquals(2, dataset.entries.size)
+        assertEquals("Remote Titel", dataset.entries[0].title)
+        assertEquals("Export Kategorie", dataset.entries[0].genre)
+        assertEquals("Export Programmset", dataset.entries[0].theme)
+        assertEquals("Export Extra", dataset.entries[1].title)
+        assertEquals("Export Kategorie", dataset.entries[1].genre)
+        assertEquals("Export Programmset", dataset.entries[1].theme)
+        assertEquals("Export Sender", dataset.entries[1].channel)
+        assertEquals(3, dataset.entries[1].sizeMb)
+        assertNotNull(dataset.entries[1].audioUrl)
+        assertNotNull(dataset.entries[1].websiteUrl)
     }
 
     @Test

@@ -104,12 +104,12 @@ internal class WatchlistDatabaseStorageTest {
         )
         assertEquals(acknowledged, WatchlistDatabaseStorage.read(databasePath))
 
-        val notificationToRemove = acknowledged.notifications.first()
+        (val notificationToRemoveEntryId = entryId, val notificationToRemoveFilmId = filmId) = acknowledged.notifications.first()
         val withoutNotification = acknowledged.copy(notifications = acknowledged.notifications.drop(1))
         WatchlistDatabaseStorage.applyChange(
             databasePath,
             withoutNotification,
-            WatchlistChange.NotificationRemoved(notificationToRemove.entryId, notificationToRemove.filmId),
+            WatchlistChange.NotificationRemoved(notificationToRemoveEntryId, notificationToRemoveFilmId),
         )
         assertEquals(withoutNotification, WatchlistDatabaseStorage.read(databasePath))
 
@@ -129,7 +129,7 @@ internal class WatchlistDatabaseStorageTest {
     @Test
     fun removingAnEntryDeletesItsStoredSeenFilmIds() {
         val original = completeSnapshot()
-        val (removed, retained) = original.entries
+        val [removed, retained] = original.entries
         val removedRows = removed.seenFilmIds.map { removed.id to it }.toSet()
         val retainedRows = retained.seenFilmIds.map { retained.id to it }.toSet()
         WatchlistDatabaseStorage.write(databasePath, original)

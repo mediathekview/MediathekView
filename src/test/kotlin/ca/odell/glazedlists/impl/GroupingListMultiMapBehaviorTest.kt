@@ -213,7 +213,7 @@ internal class GroupingListMultiMapBehaviorTest {
         tail.add("a4")
         assertEquals(listOf("a1", "a2", "a3", "a4"), source)
         assertThrows(IllegalArgumentException::class.java) { tail.add("b1") }
-        assertNull(assertThrows(NoSuchElementException::class.java) { values.subList(1, 1) }.message)
+        assertNull(assertThrows(NoSuchElementException::class.java) { val _ = values.subList(1, 1) }.message)
     }
 
     @Test
@@ -254,7 +254,7 @@ internal class GroupingListMultiMapBehaviorTest {
         assertNotSame(oldLiveGroup, map["a"])
 
         val stable = source.toList()
-        assertThrows(IllegalArgumentException::class.java) { map.put("wrong", listOf("c1")) }
+        assertThrows(IllegalArgumentException::class.java) { map["wrong"] = listOf("c1") }
         assertEquals(stable, source)
 
         val emptyRemoved = map.put("a", emptyList())
@@ -359,9 +359,9 @@ internal class GroupingListMultiMapBehaviorTest {
         assertFalse((entries as Set<Any?>).contains(null))
         assertFalse((entries as Set<Any?>).contains("not an entry"))
         assertTrue(entries.containsAll(listOf(a, b, c)))
-        assertTrue(entries.removeAll(listOf(a)))
+        assertTrue(entries.removeAll(setOf(a)))
         assertEquals(listOf("b1", "c1"), source)
-        assertTrue(entries.retainAll(listOf(c)))
+        assertTrue(entries.retainAll(setOf(c)))
         assertEquals(listOf("c1"), source)
         val array = entries.toTypedArray()
         assertEquals(1, array.size)

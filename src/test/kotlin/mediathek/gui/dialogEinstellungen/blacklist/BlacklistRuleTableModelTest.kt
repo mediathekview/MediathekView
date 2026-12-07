@@ -26,7 +26,7 @@ class BlacklistRuleTableModelTest {
 
         model.applyFilteredCounts(
             model.calculateFilteredCounts(
-                listOf(film(sender = "ARD", title = "Tagesschau um acht"))
+                listOf(ardFilm())
             )
         )
 
@@ -78,9 +78,9 @@ class BlacklistRuleTableModelTest {
         assertEquals(listOf(BlacklistRule("ZDF", active = true)), blacklist)
     }
 
-    private fun film(sender: String, title: String): DatenFilm =
+    private fun ardFilm(): DatenFilm =
         DatenFilm().apply {
-            this.sender = sender
-            this.title = title
+            sender = "ARD"
+            title = "Tagesschau um acht"
         }
 }

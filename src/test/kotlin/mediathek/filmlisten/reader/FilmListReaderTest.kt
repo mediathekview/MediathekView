@@ -189,7 +189,7 @@ class FilmListReaderTest {
             reader.readFilmListe(missing, ListeFilme(), 0)
         }
 
-        assertEquals(mapOf(inner to 100, missing to 0), listener.finished.associate { it.senderUrl to it.progress })
+        assertEquals(mapOf(inner to 100, missing to 0), listener.finished.associate { (val senderUrl, val progress) -> senderUrl to progress })
     }
 
     @ParameterizedTest
@@ -272,16 +272,11 @@ class FilmListReaderTest {
         assertEquals(listOf("First", "Second"), films.map { it.title })
     }
 
-    @Suppress("HttpUrlsUsage")
     private fun withHttpFilmList(extension: String, serve: (HttpExchange) -> Unit, read: (String) -> Unit) {
         val path = "/filmlist.$extension"
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         server.createContext(path) { exchange ->
-            try {
-                serve(exchange)
-            } finally {
-                exchange.close()
-            }
+            exchange.use(serve)
         }
         server.start()
         try {

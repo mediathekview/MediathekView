@@ -7,23 +7,23 @@ import org.junit.jupiter.api.Test
 internal class Tree4DeltasListEventBehaviorTest {
     @Test
     fun uninitializedEventRetainsCopyAndRawFailureModes() {
-        val pending = pendingEvent()
-        val copy = pending.event.copy()
+        (val pendingEvent = event, val pendingSource = source) = pendingEvent()
+        val copy = pendingEvent.copy()
 
         assertEquals("ca.odell.glazedlists.event.Tree4DeltasListEvent", copy.javaClass.name)
-        assertSame(pending.source, pending.event.sourceList)
-        assertSame(pending.source, copy.sourceList)
-        assertEquals("ListEvent: ", pending.event.toString())
+        assertSame(pendingSource, pendingEvent.sourceList)
+        assertSame(pendingSource, copy.sourceList)
+        assertEquals("ListEvent: ", pendingEvent.toString())
         assertEquals("ListEvent: ", copy.toString())
 
-        assertThrows(NullPointerException::class.java) { pending.event.next() }
-        assertThrows(NullPointerException::class.java) { pending.event.hasNext() }
-        assertThrows(NullPointerException::class.java) { pending.event.nextBlock() }
-        assertThrows(NullPointerException::class.java) { pending.event.index }
-        assertThrows(NullPointerException::class.java) { pending.event.type }
-        assertThrows(NullPointerException::class.java) { pending.event.oldValue }
-        assertThrows(NullPointerException::class.java) { pending.event.newValue }
-        assertThrows(NullPointerException::class.java) { pending.event.blocksRemaining }
+        assertThrows(NullPointerException::class.java) { pendingEvent.next() }
+        assertThrows(NullPointerException::class.java) { pendingEvent.hasNext() }
+        assertThrows(NullPointerException::class.java) { pendingEvent.nextBlock() }
+        assertThrows(NullPointerException::class.java) { pendingEvent.index }
+        assertThrows(NullPointerException::class.java) { pendingEvent.type }
+        assertThrows(NullPointerException::class.java) { pendingEvent.oldValue }
+        assertThrows(NullPointerException::class.java) { pendingEvent.newValue }
+        assertThrows(NullPointerException::class.java) { pendingEvent.blocksRemaining }
 
         assertThrows(NullPointerException::class.java) { copy.next() }
         assertThrows(NullPointerException::class.java) { copy.blocksRemaining }
@@ -311,7 +311,7 @@ internal class Tree4DeltasListEventBehaviorTest {
         assertEquals(9, reorderMap[0])
 
         reorderEvent.nextBlock()
-        reorderEvent.toString()
+        val _ = reorderEvent.toString()
         reorderEvent.blocksRemaining
         reorderEvent.reset()
         assertSame(reorderMap, reorderEvent.reorderMap)

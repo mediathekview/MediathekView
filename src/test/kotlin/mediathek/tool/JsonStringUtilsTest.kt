@@ -9,7 +9,7 @@ internal class JsonStringUtilsTest {
     fun parseQuotedJsonStringParsesEscapedContentAndTracksEndIndex() {
         val prefix = """{"id":"""
         val escaped = JsonStringUtils.escapeJsonString("quote \" and slash \\ and tab\t")
-        val json = prefix + "\"$escaped\",\"visible\":true}"
+        val json = "$prefix\"$escaped\",\"visible\":true}"
 
         val parsed = JsonStringUtils.parseQuotedJsonString(json, prefix.length)
 

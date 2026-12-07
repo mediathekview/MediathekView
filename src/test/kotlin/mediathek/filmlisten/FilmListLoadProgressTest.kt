@@ -6,56 +6,68 @@ import org.junit.jupiter.api.Test
 class FilmListLoadProgressTest {
     @Test
     fun `completed creates successful completion progress`() {
-        val progress = FilmListLoadProgress.completed(failed = false)
+        (val senderUrl, val text, val max, val progress, val failed) = FilmListLoadProgress.completed(failed = false)
 
-        assertEquals("", progress.senderUrl)
-        assertEquals("", progress.text)
-        assertEquals(100, progress.max)
-        assertEquals(100, progress.progress)
-        assertFalse(progress.failed)
+        assertEquals("", senderUrl)
+        assertEquals("", text)
+        assertEquals(100, max)
+        assertEquals(100, progress)
+        assertFalse(failed)
     }
 
     @Test
     fun `completed creates failed completion progress`() {
-        val progress = FilmListLoadProgress.completed(failed = true)
+        (val senderUrl, val text, val max, val progress, val failed) = FilmListLoadProgress.completed(failed = true)
 
-        assertEquals("", progress.senderUrl)
-        assertEquals("", progress.text)
-        assertEquals(100, progress.max)
-        assertEquals(100, progress.progress)
-        assertTrue(progress.failed)
+        assertEquals("", senderUrl)
+        assertEquals("", text)
+        assertEquals(100, max)
+        assertEquals(100, progress)
+        assertTrue(failed)
     }
 
     @Test
     fun `started creates reader start progress`() {
-        val progress = FilmListLoadProgress.started("https://example.invalid/list.json")
+        (val senderUrl, val text, val max, val progress, val failed) = FilmListLoadProgress.started("https://example.invalid/list.json")
 
-        assertEquals("https://example.invalid/list.json", progress.senderUrl)
-        assertEquals("", progress.text)
-        assertEquals(100, progress.max)
-        assertEquals(0, progress.progress)
-        assertFalse(progress.failed)
+        assertEquals("https://example.invalid/list.json", senderUrl)
+        assertEquals("", text)
+        assertEquals(100, max)
+        assertEquals(0, progress)
+        assertFalse(failed)
     }
 
     @Test
     fun `downloading creates reader download progress`() {
-        val progress = FilmListLoadProgress.downloading("https://example.invalid/list.json", progress = 42)
+        (
+            val senderUrl,
+            val text,
+            val max,
+            val progress,
+            val failed,
+        ) = FilmListLoadProgress.downloading("https://example.invalid/list.json", progress = 42)
 
-        assertEquals("https://example.invalid/list.json", progress.senderUrl)
-        assertEquals("Download", progress.text)
-        assertEquals(100, progress.max)
-        assertEquals(42, progress.progress)
-        assertFalse(progress.failed)
+        assertEquals("https://example.invalid/list.json", senderUrl)
+        assertEquals("Download", text)
+        assertEquals(100, max)
+        assertEquals(42, progress)
+        assertFalse(failed)
     }
 
     @Test
     fun `finished creates reader finished progress`() {
-        val progress = FilmListLoadProgress.finished("https://example.invalid/list.json", progress = 87)
+        (
+            val senderUrl,
+            val text,
+            val max,
+            val progress,
+            val failed,
+        ) = FilmListLoadProgress.finished("https://example.invalid/list.json", progress = 87)
 
-        assertEquals("https://example.invalid/list.json", progress.senderUrl)
-        assertEquals("", progress.text)
-        assertEquals(100, progress.max)
-        assertEquals(87, progress.progress)
-        assertFalse(progress.failed)
+        assertEquals("https://example.invalid/list.json", senderUrl)
+        assertEquals("", text)
+        assertEquals(100, max)
+        assertEquals(87, progress)
+        assertFalse(failed)
     }
 }

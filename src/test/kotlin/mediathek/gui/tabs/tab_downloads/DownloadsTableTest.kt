@@ -127,6 +127,14 @@ class DownloadsTableTest {
     private fun download(name: String) = DatenDownload().apply { title = name }
 
     private companion object {
-        val allDownloads = DownloadListFilter(false, false, false, false, false, false, false)
+        val allDownloads = DownloadListFilter(
+            onlyAbos = false,
+            onlyDownloads = false,
+            onlyNotStarted = false,
+            onlyStarted = false,
+            onlyWaiting = false,
+            onlyRun = false,
+            onlyFinished = false,
+        )
     }
 }

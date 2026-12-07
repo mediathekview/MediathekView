@@ -409,11 +409,10 @@ internal class FunctionListBehaviorTest {
         val mapped = FunctionList(
             source,
             Int::toString,
-            { value ->
-                reverseCalls++
-                if (value == "bad") error("reverse failed") else value.toInt()
-            },
-        )
+        ) { value ->
+            reverseCalls++
+            if (value == "bad") error("reverse failed") else value.toInt()
+        }
 
         assertThrows(IndexOutOfBoundsException::class.java) { mapped.add(2, "2") }
         assertThrows(IndexOutOfBoundsException::class.java) { mapped.addAll(2, emptyList()) }
@@ -453,7 +452,7 @@ internal class FunctionListBehaviorTest {
         assertTrue(disposals.isEmpty())
         assertEquals(2, mapped.size)
         assertEquals(1, mapped[0])
-        assertThrows(IndexOutOfBoundsException::class.java) { mapped[1] }
+        assertThrows(IndexOutOfBoundsException::class.java) { val _ = mapped[1] }
     }
 
     private fun <E> recordingListener(target: MutableList<EventSnapshot<E>>): ListEventListener<E> =
@@ -479,5 +478,6 @@ internal class FunctionListBehaviorTest {
         val changes: List<Change<E>>,
     )
 
+    @Suppress("JavaDefaultMethodsNotOverriddenByDelegation") // This fixture only exercises EventList operations.
     private class NonAbstractEventList<E>(private val delegate: EventList<E>) : EventList<E> by delegate
 }

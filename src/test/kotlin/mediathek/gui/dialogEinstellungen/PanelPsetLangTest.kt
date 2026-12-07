@@ -191,7 +191,7 @@ internal class PanelPsetLangTest {
             PanelPsetLang(null, repository, repository.list, { _, _ -> })
         }
         try {
-            val (model, nameColumn) = SwingDispatch.callAndWait {
+            val [model, nameColumn] = SwingDispatch.callAndWait {
                 val table = panel.programSetTable()
                 assertEquals(JTable::class.java, table.javaClass)
                 assertNull(table.rowSorter)

@@ -53,7 +53,7 @@ internal class TextComponentMatcherEditorBehaviorTest {
         assertEquals(initialPropertyListeners + 1, field.propertyChangeListeners.size)
         actionEditor.dispose()
 
-        val documentEditor = TextComponentMatcherEditor<String>(document, valueFilterator)
+        val documentEditor = TextComponentMatcherEditor(document, valueFilterator)
         assertTrue(documentEditor.isLive)
         assertEquals(initialDocumentListeners + 1, document.documentListeners.size)
         assertEquals(initialPropertyListeners, field.propertyChangeListeners.size)
@@ -166,13 +166,13 @@ internal class TextComponentMatcherEditorBehaviorTest {
     @Test
     fun invalidNonLiveTransitionsRetainTheirJavaPartialFailureState() = onEdt {
         val areaFailure = assertThrows(IllegalArgumentException::class.java) {
-            TextComponentMatcherEditor<String>(JTextArea(), valueFilterator, false)
+            TextComponentMatcherEditor(JTextArea(), valueFilterator, false)
         }
         assertTrue(areaFailure.message!!.contains(JTextArea::class.java.name))
 
         val document = PlainDocument()
         val initialListeners = document.documentListeners.size
-        val editor = TextComponentMatcherEditor<String>(document, valueFilterator)
+        val editor = TextComponentMatcherEditor(document, valueFilterator)
         assertThrows(IllegalArgumentException::class.java) { editor.isLive = false }
         assertFalse(editor.isLive)
         assertEquals(initialListeners, document.documentListeners.size)
@@ -228,7 +228,7 @@ internal class TextComponentMatcherEditorBehaviorTest {
     }
 
     private fun AbstractDocument.filterHandlerCount(): Int =
-        documentListeners.count { it.javaClass.name.contains("TextComponentMatcherEditor\$FilterHandler") }
+        documentListeners.count { it.javaClass.name.contains($$"TextComponentMatcherEditor$FilterHandler") }
 
     private class RecordingEditor(field: JTextField) :
         TextComponentMatcherEditor<String>(field, valueFilterator) {

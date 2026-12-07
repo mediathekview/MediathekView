@@ -25,7 +25,11 @@ internal class DownloadInvocationEditorTest {
     private fun download(explicit: Boolean = false, outputOptions: String = ""): DatenDownload {
         val switches = "-i %f " + (if (explicit) "-map p:1 -map -0:s " else "") + "-c copy -bsf:a aac_adtstoasc $outputOptions**"
         val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", switches)
-        val invocation = DownloadProgramInvocationBuilder.build(
+        (
+            val invocationCommand = command,
+            val invocationCommandArray = commandArray,
+            val invocationAutomaticArteHlsProgramMap = automaticArteHlsProgramMap,
+        ) = DownloadProgramInvocationBuilder.build(
             DownloadType.PROGRAM, program,
             DownloadInvocationRequest(ArteQualityFixture.URL, "", "/tmp", "film.mp4", "/tmp/film.mp4", "", "", FilmResolution.Enum.HIGH_QUALITY),
         )
@@ -36,9 +40,9 @@ internal class DownloadInvocationEditorTest {
             downloadUrl = ArteQualityFixture.URL
             selectedResolution = FilmResolution.Enum.HIGH_QUALITY
             targetPathFileName = "/tmp/film.mp4"
-            programInvocation = invocation.command
-            programInvocationArray = invocation.commandArray
-            automaticArteHlsProgramMap = invocation.automaticArteHlsProgramMap
+            programInvocation = invocationCommand
+            programInvocationArray = invocationCommandArray
+            automaticArteHlsProgramMap = invocationAutomaticArteHlsProgramMap
             pSet = DatenPset().apply { listeProg.add(program) }
         }
     }

@@ -146,7 +146,7 @@ internal class AbstractTableComparatorChooserTest {
         val source = BasicEventList<Row>().apply {
             addAll(listOf(Row(first = 2, second = 1), Row(first = 1, second = 2)))
         }
-        val sorted = SortedList(source, compareBy<Row> { it.first })
+        val sorted = SortedList(source, compareBy { it.first })
         val chooser = TestChooser(sorted, twoColumnRowFormat())
         var listEvents = 0
         sorted.addListEventListener { listEvents++ }
@@ -185,7 +185,7 @@ internal class AbstractTableComparatorChooserTest {
         val chooser = TestChooser(sorted, twoColumnRowFormat())
         val sortKey = AbstractTableComparatorChooser.SortKey(0, 0, false)
         val foreignComparator = GlazedLists.chainComparators(
-            listOf(chooser.comparatorForColumn(0), compareBy<Row> { it.second }),
+            listOf(chooser.comparatorForColumn(0), compareBy { it.second }),
         )
         sorted.comparator = foreignComparator
         chooser.detectComparator(foreignComparator)

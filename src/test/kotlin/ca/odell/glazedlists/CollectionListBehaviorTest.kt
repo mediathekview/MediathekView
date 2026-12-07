@@ -25,6 +25,7 @@ import org.junit.jupiter.api.Test
 import java.util.concurrent.locks.ReentrantReadWriteLock
 
 internal class CollectionListBehaviorTest {
+    @Suppress("KotlinConstantConditions") // Exercise the runtime bounds check.
     @Test
     fun initialFlatteningIncludesEmptyParentsAndMapsEveryBoundary() {
         val parents =
@@ -51,8 +52,8 @@ internal class CollectionListBehaviorTest {
         assertFailure<IndexOutOfBoundsException>("Invalid index: -1") { flattened.childStartingIndex(-1) }
         assertFailure<IndexOutOfBoundsException>("Invalid index: 3") { flattened.childEndingIndex(3) }
         val invalidChildIndex = -1
-        assertFailure<IndexOutOfBoundsException>("Invalid index: -1") { flattened[invalidChildIndex] }
-        assertFailure<IndexOutOfBoundsException>("Index: 3, Size: 3") { flattened[3] }
+        assertFailure<IndexOutOfBoundsException>("Invalid index: -1") { val _ = flattened[invalidChildIndex] }
+        assertFailure<IndexOutOfBoundsException>("Index: 3, Size: 3") { val _ = flattened[3] }
         assertFailure<IllegalStateException>("Non-writable List cannot be modified") { flattened.add(0, "x") }
     }
 

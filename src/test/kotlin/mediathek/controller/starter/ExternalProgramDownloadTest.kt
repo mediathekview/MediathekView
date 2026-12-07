@@ -554,7 +554,7 @@ internal class ExternalProgramDownloadTest {
     private fun runner(
         download: DatenDownload,
         history: () -> AboHistoryController = { error("Unexpected subscription history access") },
-    ) = ExternalProgramDownload(
+    ): Runnable = ExternalProgramDownload(
         aboHistoryControllerProvider = history,
         datenDownload = download,
         notificationPublisher = DisabledNotificationBackend,
@@ -565,12 +565,12 @@ internal class ExternalProgramDownloadTest {
         subtitleUrl = "https://example.invalid/film.vtt"
         targetFileName = "Film mit Leerzeichen.$extension"
         targetPathFileName = directory.resolve(targetFileName).toString()
-        val invocation = DownloadProgramInvocationBuilder.build(
+        (val command, val commandArray) = DownloadProgramInvocationBuilder.build(
             art, DatenProg("ffmpeg", "ffmpeg", "$inputs -c:s srt **"),
             DownloadInvocationRequest(downloadUrl, "", targetPath, targetFileName, targetPathFileName, "", subtitleUrl),
         )
-        programInvocation = invocation.command
-        programInvocationArray = invocation.commandArray
+        programInvocation = command
+        programInvocationArray = commandArray
     }
 
     private fun download() = DatenDownload().apply {

@@ -143,7 +143,7 @@ internal class AbstractEventListBehaviorTest {
         assertEquals("Cannot remove() without a prior call to next() or previous()", removeFailure.message)
 
         assertEquals("B", iterator.next())
-        val nextFailure = assertThrows(NoSuchElementException::class.java) { iterator.next() }
+        val nextFailure = assertThrows(NoSuchElementException::class.java) { val _ = iterator.next() }
         assertEquals("Cannot retrieve element 1 on a list of size 1", nextFailure.message)
     }
 
@@ -175,11 +175,11 @@ internal class AbstractEventListBehaviorTest {
         assertEquals("Cannot set() without a prior call to next() or previous()", setFailure.message)
 
         val start = source.listIterator(0)
-        val previousFailure = assertThrows(NoSuchElementException::class.java) { start.previous() }
+        val previousFailure = assertThrows(NoSuchElementException::class.java) { val _ = start.previous() }
         assertEquals("Cannot retrieve element 0 on a list of size 4", previousFailure.message)
 
         val end = source.listIterator(source.size)
-        val nextFailure = assertThrows(NoSuchElementException::class.java) { end.next() }
+        val nextFailure = assertThrows(NoSuchElementException::class.java) { val _ = end.next() }
         assertEquals("Cannot retrieve element 4 on a list of size 4", nextFailure.message)
     }
 
@@ -208,13 +208,13 @@ internal class AbstractEventListBehaviorTest {
     fun subListRejectsInvalidRangesWithItsCurrentExceptionTypeAndMessage() {
         val source = BasicEventList<String>().apply { addAll(listOf("A", "B", "C")) }
 
-        val negative = assertThrows(IllegalArgumentException::class.java) { source.subList(-1, 1) }
+        val negative = assertThrows(IllegalArgumentException::class.java) { val _ = source.subList(-1, 1) }
         assertEquals("The range -1-1 is not valid over a list of size 3", negative.message)
 
-        val reversed = assertThrows(IllegalArgumentException::class.java) { source.subList(2, 1) }
+        val reversed = assertThrows(IllegalArgumentException::class.java) { val _ = source.subList(2, 1) }
         assertEquals("The range 2-1 is not valid over a list of size 3", reversed.message)
 
-        val oversized = assertThrows(IllegalArgumentException::class.java) { source.subList(0, 4) }
+        val oversized = assertThrows(IllegalArgumentException::class.java) { val _ = source.subList(0, 4) }
         assertEquals("The range 0-4 is not valid over a list of size 3", oversized.message)
     }
 
@@ -332,7 +332,7 @@ internal class AbstractEventListBehaviorTest {
 
         val selfReferential = RecordingEventList<Any>()
         selfReferential.add(selfReferential)
-        assertThrows(StackOverflowError::class.java) { selfReferential.toString() }
+        assertThrows(StackOverflowError::class.java) { val _ = selfReferential.toString() }
     }
 
     @Test
@@ -405,34 +405,6 @@ internal class AbstractEventListBehaviorTest {
         val field = ListEventAssembler::class.java.getDeclaredField("publisher")
         field.isAccessible = true
         return field.get(updatesOf(list))
-    }
-
-    @Suppress("SameParameterValue")
-    private fun invokeListenerMethod(
-        source: AbstractEventList<*>,
-        name: String,
-        argument: Any?,
-    ) {
-        val method = AbstractEventList::class.java.getMethod(name, ListEventListener::class.java)
-        try {
-            method.invoke(source, argument)
-        } catch (failure: java.lang.reflect.InvocationTargetException) {
-            throw failure.targetException
-        }
-    }
-
-    private fun invokeMethod(
-        source: AbstractEventList<*>,
-        name: String,
-        parameterTypes: Array<out Class<*>>,
-        arguments: Array<out Any?>,
-    ): Any? {
-        val method = AbstractEventList::class.java.getMethod(name, *parameterTypes)
-        return try {
-            method.invoke(source, *arguments)
-        } catch (failure: java.lang.reflect.InvocationTargetException) {
-            throw failure.targetException
-        }
     }
 
     @Suppress("ArrayInDataClass")

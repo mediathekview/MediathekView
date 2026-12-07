@@ -12,11 +12,6 @@ internal class SeqContainerTest {
     @TempDir
     lateinit var tmp: Path
 
-    private fun writeTtml(xml: String): Path =
-        tmp.resolve("seq.ttml").also { path ->
-            Files.writeString(path, xml)
-        }
-
     @Test
     fun seqWithoutBeginUsesCursor() {
         val xml =
@@ -28,7 +23,7 @@ internal class SeqContainerTest {
                 "    </div>" +
                 "  </body>" +
                 "</tt>"
-        val doc = Ttml2Parser().parse(writeTtml(xml))
+        val doc = Ttml2Parser().parse(Files.writeString(tmp.resolve("seq.ttml"), xml))
         assertEquals(2, doc.cues.size)
         assertEquals(Duration.ZERO, doc.cues[0].start)
         assertEquals(Duration.ofSeconds(1), doc.cues[0].end)

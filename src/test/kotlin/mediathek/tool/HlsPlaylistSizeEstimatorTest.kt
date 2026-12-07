@@ -42,7 +42,7 @@ internal class HlsPlaylistSizeEstimatorTest {
             "https://cdn.example.org/seg-2.ts".toHttpUrl() to 2_000L,
         )
 
-        val result = runBlocking {
+        (val availableVariants, val selectedVariant, val segmentCount, val totalBytes) = runBlocking {
             estimator.estimate(
                 playlistUrl = masterUrl,
                 textLoader = { url -> playlists.getValue(url) },
@@ -50,12 +50,12 @@ internal class HlsPlaylistSizeEstimatorTest {
             )
         }
 
-        assertEquals(2, result.availableVariants.size)
-        assertEquals(listOf(1_500_000L, 500_000L), result.availableVariants.map { it.bandwidth })
-        assertEquals(1_500_000L, result.selectedVariant.bandwidth)
-        assertEquals("1280x720", result.selectedVariant.resolution)
-        assertEquals(2, result.segmentCount)
-        assertEquals(3_000L, result.totalBytes)
+        assertEquals(2, availableVariants.size)
+        assertEquals(listOf(1_500_000L, 500_000L), availableVariants.map { it.bandwidth })
+        assertEquals(1_500_000L, selectedVariant.bandwidth)
+        assertEquals("1280x720", selectedVariant.resolution)
+        assertEquals(2, segmentCount)
+        assertEquals(3_000L, totalBytes)
     }
 
     @Test
@@ -116,7 +116,7 @@ internal class HlsPlaylistSizeEstimatorTest {
             "https://example.org/video/media_1.ts".toHttpUrl() to 456L,
         )
 
-        val result = runBlocking {
+        (val availableVariants, val selectedVariant, val segmentCount, val totalBytes) = runBlocking {
             estimator.estimate(
                 playlistUrl = mediaUrl,
                 textLoader = { url -> playlists.getValue(url) },
@@ -124,10 +124,10 @@ internal class HlsPlaylistSizeEstimatorTest {
             )
         }
 
-        assertEquals(0, result.availableVariants.size)
-        assertEquals(null, result.selectedVariant.bandwidth)
-        assertEquals(2, result.segmentCount)
-        assertEquals(579L, result.totalBytes)
+        assertEquals(0, availableVariants.size)
+        assertEquals(null, selectedVariant.bandwidth)
+        assertEquals(2, segmentCount)
+        assertEquals(579L, totalBytes)
     }
 
     @Test
@@ -146,7 +146,7 @@ internal class HlsPlaylistSizeEstimatorTest {
         val lookupCount = AtomicInteger(0)
         val boundedEstimator = HlsPlaylistSizeEstimator(segmentParallelism = 3)
 
-        val result = runBlocking {
+        (val resultSegmentCount = segmentCount, val resultTotalBytes = totalBytes) = runBlocking {
             boundedEstimator.estimate(
                 playlistUrl = mediaUrl,
                 textLoader = { playlist },
@@ -164,8 +164,8 @@ internal class HlsPlaylistSizeEstimatorTest {
             )
         }
 
-        assertEquals(segmentCount, result.segmentCount)
-        assertEquals(segmentCount * 100L, result.totalBytes)
+        assertEquals(segmentCount, resultSegmentCount)
+        assertEquals(segmentCount * 100L, resultTotalBytes)
         assertEquals(segmentCount, lookupCount.get())
         assertTrue(
             maxActiveLookups.get() <= 3,
@@ -191,7 +191,7 @@ internal class HlsPlaylistSizeEstimatorTest {
             """.trimIndent(),
         )
 
-        val result = runBlocking {
+        (val segmentCount, val totalBytes) = runBlocking {
             estimator.estimate(
                 playlistUrl = masterUrl,
                 textLoader = { url -> playlists.getValue(url) },
@@ -201,8 +201,8 @@ internal class HlsPlaylistSizeEstimatorTest {
             )
         }
 
-        assertEquals(2, result.segmentCount)
-        assertEquals(1_000_000L, result.totalBytes)
+        assertEquals(2, segmentCount)
+        assertEquals(1_000_000L, totalBytes)
     }
 
     @Test
@@ -224,7 +224,7 @@ internal class HlsPlaylistSizeEstimatorTest {
             """.trimIndent(),
         )
 
-        val result = runBlocking {
+        (val segmentCount, val totalBytes) = runBlocking {
             estimator.estimate(
                 playlistUrl = mediaUrl,
                 textLoader = { url -> playlists.getValue(url) },
@@ -232,8 +232,8 @@ internal class HlsPlaylistSizeEstimatorTest {
             )
         }
 
-        assertEquals(3, result.segmentCount)
-        assertEquals(6_400L, result.totalBytes)
+        assertEquals(3, segmentCount)
+        assertEquals(6_400L, totalBytes)
     }
 
     @Test
@@ -254,7 +254,7 @@ internal class HlsPlaylistSizeEstimatorTest {
             """.trimIndent(),
         )
 
-        val result = runBlocking {
+        (val segmentCount, val totalBytes) = runBlocking {
             estimator.estimate(
                 playlistUrl = masterUrl,
                 probeSegments = false,
@@ -263,8 +263,8 @@ internal class HlsPlaylistSizeEstimatorTest {
             )
         }
 
-        assertEquals(2, result.segmentCount)
-        assertEquals(1_000_000L, result.totalBytes)
+        assertEquals(2, segmentCount)
+        assertEquals(1_000_000L, totalBytes)
     }
 
     @Test

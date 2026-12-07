@@ -8,6 +8,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
+import kotlin.test.assertEquals
 
 internal class SettingsResetServiceTest {
     @TempDir
@@ -36,7 +37,7 @@ internal class SettingsResetServiceTest {
         assertEquals("old settings", archives.single().resolve("settings.xml").readText())
         assertEquals("old bookmarks", archives.single().resolve("bookmarks.json").readText())
 
-        assertEquals(settingsDirectory, StandardLocations.getSettingsDirectory())
+        assertEquals(expected = settingsDirectory, actual = StandardLocations.getSettingsDirectory())
         assertTrue(Files.isDirectory(settingsDirectory))
         assertFalse(Files.exists(settingsDirectory.resolve("settings.xml")))
         assertFalse(Files.exists(settingsDirectory.resolve("bookmarks.json")))

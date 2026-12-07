@@ -45,7 +45,7 @@ class EventListIteratorAndSubListBehaviorTest {
 
         assertEquals(
             "Cannot retrieve element 0 on a list of size 0",
-            assertThrows(NoSuchElementException::class.java, iterator::next).message,
+            assertThrows(NoSuchElementException::class.java) { val _ = iterator.next() }.message,
         )
         assertEquals(
             "Cannot retrieve element 0 on a list of size 0",

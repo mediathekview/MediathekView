@@ -272,6 +272,8 @@ internal class EventTableColumnModelBehaviorTest {
 
     private class InspectableColumnModel(source: EventList<TableColumn>) : EventTableColumnModel<TableColumn>(source) {
         fun exposedSource(): TransformedList<TableColumn, TableColumn> = swingThreadSource
+        // Disposal clears the legacy Kotlin property through nullableValue().
+        @Suppress("RedundantNullableReturnType")
         fun exposedSourceOrNull(): TransformedList<TableColumn, TableColumn>? = swingThreadSource
     }
 

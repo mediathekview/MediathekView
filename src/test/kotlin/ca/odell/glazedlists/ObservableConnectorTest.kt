@@ -80,10 +80,12 @@ internal class ObservableConnectorTest {
             propertyChanges.firePropertyChange("value", oldValue, newValue)
         }
 
+        @Suppress("unused") // Invoked through the bean connector.
         fun addPropertyChangeListener(listener: PropertyChangeListener) {
             propertyChanges.addPropertyChangeListener(listener)
         }
 
+        @Suppress("unused") // Invoked through the bean connector.
         fun removePropertyChangeListener(listener: PropertyChangeListener) {
             propertyChanges.removePropertyChangeListener(listener)
         }

@@ -112,7 +112,7 @@ internal class ArteHlsDownloadPreparerTest {
         )
         val playlist = buildString {
             appendLine("#EXTM3U")
-            tracks.forEachIndexed { index, (name, language) ->
+            tracks.forEachIndexed { index, [name, language] ->
                 val characteristics = if (index in listOf(3, 5)) ",CHARACTERISTICS=\"public.accessibility.describes-video\"" else ""
                 appendLine("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio_0\",NAME=\"$name\",LANGUAGE=\"$language\",URI=\"audio$index.m3u8\"$characteristics")
             }
@@ -127,8 +127,8 @@ internal class ArteHlsDownloadPreparerTest {
         assertEquals(args.take(5), prepared.take(5))
         assertEquals(listOf("0"), optionValues(prepared, "-http_seekable"))
         assertEquals(listOf(streamUrl), optionValues(prepared, "-i"))
-        assertEquals(listOf("0:p:1:v:0") + tracks.map { (name, _) -> "0:p:1:a:m:comment:'$name'" }, optionValues(prepared, "-map"))
-        tracks.forEachIndexed { index, (name, language) ->
+        assertEquals(listOf("0:p:1:v:0") + tracks.map { [name, _] -> "0:p:1:a:m:comment:'$name'" }, optionValues(prepared, "-map"))
+        tracks.forEachIndexed { index, [name, language] ->
             val isoLanguage = if (language == "de") "deu" else "fra"
             assertEquals(listOf("title=$name", "handler_name=$name", "language=$isoLanguage"), optionValues(prepared, "-metadata:s:a:$index"))
         }
@@ -153,7 +153,11 @@ internal class ArteHlsDownloadPreparerTest {
             listOf("-headers", "Custom: value"),
             listOf("-http_seekable", "0", "-headers", "Custom: value"),
         ).forEach { prefix ->
-            val args = baseArgs.take(1) + prefix + baseArgs.drop(1)
+            val args = buildList {
+            add(baseArgs.first())
+            addAll(prefix)
+            addAll(baseArgs.drop(1))
+        }
             val download = download(args).apply { automaticArteHlsProgramMap = false }
             assertNull(ArteHlsDownloadPreparer.prepare(download) { fail("Unexpected request for $args") })
             assertEquals(args.joinToString(RuntimeExec.TRENNER_PROG_ARRAY), download.programInvocationArray)
@@ -303,7 +307,12 @@ internal class ArteHlsDownloadPreparerTest {
     @ValueSource(booleans = [false, true])
     fun `single variant works without a program map but multiple variants need an explicit selection`(disableHttpSeeking: Boolean) {
         val inputOptions = if (disableHttpSeeking) listOf("-http_seekable", "0") else emptyList()
-        val args = baseArgs.take(1) + inputOptions + baseArgs.subList(1, 3) + baseArgs.drop(7)
+        val args = buildList {
+            add(baseArgs.first())
+            addAll(inputOptions)
+            addAll(baseArgs.subList(1, 3))
+            addAll(baseArgs.drop(7))
+        }
         assertNull(prepare(download(args)))
         val singleVariant = master.substringBefore("#EXT-X-STREAM-INF") + "#EXT-X-STREAM-INF:BANDWIDTH=200,AUDIO=\"selected\"\nhigh.m3u8"
         val prepared = requireNotNull(prepare(download(args), singleVariant))
@@ -325,7 +334,7 @@ internal class ArteHlsDownloadPreparerTest {
     @ParameterizedTest
     @ValueSource(strings = ["fr:fra", "fre:fra", "en:eng", "ger:deu", "pl:pol", "de-DE:deu"])
     fun `normalizes MP4 language codes`(example: String) {
-        val (input, expected) = example.split(':')
+        val [input, expected] = example.split(':')
         val args = requireNotNull(prepare(text = master.replace("LANGUAGE=\"de\"", "LANGUAGE=\"$input\"")))
         assertTrue("language=$expected" in optionValues(args, "-metadata:s:a:0"))
     }
@@ -345,8 +354,8 @@ internal class ArteHlsDownloadPreparerTest {
             ArteQualityFixture.variants.take(3) to listOf(1, 2, 0),
             ArteQualityFixture.variants.reversed() to listOf(1, 3, 5),
         )
-        for ((variants, indexes) in fixtures) {
-            qualities.zip(indexes).forEach { (quality, index) ->
+        for ([variants, indexes] in fixtures) {
+            qualities.zip(indexes).forEach { [quality, index] ->
                 val fallback = requireNotNull(ArteHlsQualitySelector.fallbackProgramId(url, quality))
                 val args = baseArgs.toMutableList().apply { this[4] = "p:$fallback" }
                 val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **")
@@ -380,14 +389,18 @@ internal class ArteHlsDownloadPreparerTest {
 
     private fun builtDownload(switches: String, quality: FilmResolution.Enum): Pair<DatenDownload, DatenProg> {
         val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", switches)
-        val invocation = DownloadProgramInvocationBuilder.build(
+        (
+            val invocationCommandArray = commandArray,
+            val invocationAutomaticArteHlsProgramMap = automaticArteHlsProgramMap,
+            val invocationCommand = command,
+        ) = DownloadProgramInvocationBuilder.build(
             DownloadType.PROGRAM, program,
             DownloadInvocationRequest(url, "", "/tmp", "a film.mp4", "/tmp/a film.mp4", "", "", quality),
         )
-        return download(invocation.commandArray.split(RuntimeExec.TRENNER_PROG_ARRAY)).apply {
+        return download(invocationCommandArray.split(RuntimeExec.TRENNER_PROG_ARRAY)).apply {
             selectedResolution = quality
-            automaticArteHlsProgramMap = invocation.automaticArteHlsProgramMap
-            programInvocation = invocation.command
+            automaticArteHlsProgramMap = invocationAutomaticArteHlsProgramMap
+            programInvocation = invocationCommand
             pSet = DatenPset().apply { listeProg.add(program) }
         } to program
     }
@@ -398,8 +411,8 @@ internal class ArteHlsDownloadPreparerTest {
         val switches = "-http_seekable 0 -i %f %arteHlsWithSubtitles -c:v copy -c:a copy -c:s $codec **"
         val variants = ArteQualityFixture.variants.reversed()
         val selections = listOf(FilmResolution.Enum.HIGH_QUALITY to 1, FilmResolution.Enum.NORMAL to 3, FilmResolution.Enum.LOW to 5)
-        for ((quality, programId) in selections) {
-            val (original, program) = builtDownload(switches, quality)
+        for ([quality, programId] in selections) {
+            val [original, program] = builtDownload(switches, quality)
             for (download in listOf(original, original.copy, DatenDownload.fromConfig(original.toConfig()))) {
                 assertTrue(download.automaticArteHlsProgramMap)
                 val stored = download.programInvocationArray
@@ -422,7 +435,7 @@ internal class ArteHlsDownloadPreparerTest {
     fun `explicit maps keep control with and without the opt-in marker`() {
         val quality = FilmResolution.Enum.HIGH_QUALITY
         for (marker in listOf("", "%arteHlsWithSubtitles ")) {
-            val (download, _) = builtDownload("-i %f ${marker}-map 0:p:1 -c:s mov_text **", quality)
+            val [download, _] = builtDownload("-i %f ${marker}-map 0:p:1 -c:s mov_text **", quality)
             assertFalse(download.automaticArteHlsProgramMap)
             assertEquals(listOf("0:p:1"), optionValues(download.programInvocationArray.split(RuntimeExec.TRENNER_PROG_ARRAY), "-map"))
             assertNull(ArteHlsDownloadPreparer.prepare(download) { fail("Unexpected playlist request") })
@@ -440,7 +453,7 @@ internal class ArteHlsDownloadPreparerTest {
     )
     fun `MP4 subtitle languages follow the selected group and respect custom metadata`(customMetadata: String, setSubtitleLanguages: Boolean) {
         val options = if (customMetadata.isEmpty()) "" else "$customMetadata "
-        val (download, program) = builtDownload(
+        val [download, program] = builtDownload(
             "-i %f %arteHlsWithSubtitles -c:v copy -c:a copy -c:s mov_text ${options}**",
             FilmResolution.Enum.HIGH_QUALITY,
         )
@@ -471,9 +484,9 @@ internal class ArteHlsDownloadPreparerTest {
 
     @Test
     fun `explicit Pset mappings remain explicit even when their numbers match automatic or legacy LOW mappings`() {
-        for ((quality, programId) in listOf(FilmResolution.Enum.HIGH_QUALITY to 1, FilmResolution.Enum.LOW to 0, FilmResolution.Enum.LOW to 3)) {
+        for ([quality, programId] in listOf(FilmResolution.Enum.HIGH_QUALITY to 1, FilmResolution.Enum.LOW to 0, FilmResolution.Enum.LOW to 3)) {
             val switches = "-i %f -map p:$programId -map -0:s -c copy -bsf:a aac_adtstoasc **"
-            val (download, program) = builtDownload(switches, quality)
+            val [download, program] = builtDownload(switches, quality)
             assertFalse(download.automaticArteHlsProgramMap)
             val stored = download.programInvocationArray
             val display = download.programInvocation
@@ -491,14 +504,14 @@ internal class ArteHlsDownloadPreparerTest {
     @ValueSource(strings = ["-movflags +faststart", "-metadata title=Custom", "-disposition:a default", "-threads 2"])
     fun `automatic quality selection preserves additional output options across codecs qualities and restoration`(options: String) {
         val qualities = listOf(FilmResolution.Enum.HIGH_QUALITY, FilmResolution.Enum.NORMAL, FilmResolution.Enum.LOW)
-        for ((variants, indexes) in listOf(
+        for ([variants, indexes] in listOf(
             ArteQualityFixture.variants to listOf(4, 2, 0),
             ArteQualityFixture.variants.take(3) to listOf(1, 2, 0),
             ArteQualityFixture.variants.reversed() to listOf(1, 3, 5),
         )) {
-            qualities.zip(indexes).forEach { (quality, index) ->
+            qualities.zip(indexes).forEach { [quality, index] ->
                 val switches = "-i %f -c copy -bsf:a aac_adtstoasc $options **"
-                val (original, program) = builtDownload(switches, quality)
+                val [original, program] = builtDownload(switches, quality)
                 assertTrue(original.automaticArteHlsProgramMap)
                 for (download in listOf(original, original.copy, DatenDownload.fromConfig(original.toConfig()))) {
                     val stored = download.programInvocationArray
@@ -517,12 +530,12 @@ internal class ArteHlsDownloadPreparerTest {
 
     @Test
     fun `automatic quality selection preserves additional input options and explicit custom options never fetch`() {
-        val (download, program) = builtDownload("-user_agent MediathekView -i %f -c copy -bsf:a aac_adtstoasc **", FilmResolution.Enum.HIGH_QUALITY)
+        val [download, program] = builtDownload("-user_agent MediathekView -i %f -c copy -bsf:a aac_adtstoasc **", FilmResolution.Enum.HIGH_QUALITY)
         val original = download.programInvocationArray.split(RuntimeExec.TRENNER_PROG_ARRAY)
         val prepared = requireNotNull(prepare(download, ArteQualityFixture.master()))
         assertEquals(original.toMutableList().apply { this[indexOf("-map") + 1] = "p:4" }, prepared)
         assertEquals("-user_agent MediathekView -i %f -c copy -bsf:a aac_adtstoasc **", program.switches)
-        val (explicit, _) = builtDownload("-i %f -map p:1 -map -0:s -c copy -bsf:a aac_adtstoasc -movflags +faststart **", FilmResolution.Enum.HIGH_QUALITY)
+        val [explicit, _] = builtDownload("-i %f -map p:1 -map -0:s -c copy -bsf:a aac_adtstoasc -movflags +faststart **", FilmResolution.Enum.HIGH_QUALITY)
         assertFalse(explicit.automaticArteHlsProgramMap)
         assertNull(ArteHlsDownloadPreparer.prepare(explicit) { fail("Explicit custom mapping must not fetch") })
     }

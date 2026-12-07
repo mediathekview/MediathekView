@@ -98,10 +98,10 @@ internal class WatchlistServicesTest {
         allFilms.add(film("ZDF", "heute", "heute 19:00 Uhr", "https://example.org/other.mp4", isNew = true))
         services.matchNewEpisodesAndWait()
 
-        val notification = services.notificationsSnapshot().single()
-        assertEquals(services.entriesSnapshot().single().id, notification.entryId)
-        assertEquals(fresh.sha256, notification.filmId)
-        assertEquals("https://example.org/new.mp4", notification.urlNormalQuality)
+        (val entryId, val filmId, val urlNormalQuality) = services.notificationsSnapshot().single()
+        assertEquals(services.entriesSnapshot().single().id, entryId)
+        assertEquals(fresh.sha256, filmId)
+        assertEquals("https://example.org/new.mp4", urlNormalQuality)
         assertTrue(services.hasUnseenNotifications)
         assertTrue(publishedMessages.single().message.contains("Tagesschau"))
     }
@@ -379,7 +379,7 @@ internal class WatchlistServicesTest {
         closingServices.matchNewEpisodesAndWait()
 
         val acknowledgement = async(Dispatchers.Default) { closingServices.acknowledgeNotifications() }
-        assertTrue(blockingPersistence.changeStarted.await(5, TimeUnit.SECONDS))
+        assertTrue(withContext(Dispatchers.IO) { blockingPersistence.changeStarted.await(5, TimeUnit.SECONDS) })
         val closing = async(Dispatchers.Default) { closingServices.close() }
         delay(50.milliseconds)
         assertFalse(closing.isCompleted)
@@ -396,13 +396,13 @@ internal class WatchlistServicesTest {
         DriverManager.getConnection("jdbc:sqlite:${storageFile.toAbsolutePath()}").use { connection ->
             connection.createStatement().use { statement -> statement.executeUpdate("PRAGMA user_version=99") }
         }
-        val originalBytes = Files.readAllBytes(storageFile)
+        val originalBytes = withContext(Dispatchers.IO) { Files.readAllBytes(storageFile) }
         val guarded = createServices()
 
         guarded.load()
         guarded.addEntryFromFilmAndWait(tagesschau("https://example.org/old.mp4", isNew = false), withTitle = false)
 
-        assertArrayEquals(originalBytes, Files.readAllBytes(storageFile))
+        assertArrayEquals(originalBytes, withContext(Dispatchers.IO) { Files.readAllBytes(storageFile) })
     }
 
     @Test
@@ -533,11 +533,11 @@ internal class WatchlistServicesTest {
     fun stateSnapshotReturnsCoherentWatchlistState() = runBlocking {
         givenPendingNotification()
 
-        val state = services.stateSnapshot()
+        (val hasUnseenNotifications, val entries, val notifications) = services.stateSnapshot()
 
-        assertTrue(state.hasUnseenNotifications)
-        assertEquals(services.entriesSnapshot(), state.entries)
-        assertEquals(services.notificationsSnapshot(), state.notifications)
+        assertTrue(hasUnseenNotifications)
+        assertEquals(services.entriesSnapshot(), entries)
+        assertEquals(services.notificationsSnapshot(), notifications)
     }
 
     private suspend fun givenPendingNotification() {

@@ -3,6 +3,7 @@ package mediathek.daten.blacklist
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 internal class BlacklistRuleTest {
@@ -12,7 +13,7 @@ internal class BlacklistRuleTest {
         val rule2 = BlacklistRule("ZDF")
         val list = listOf(rule1, rule2)
 
-        assertTrue { list.size == 2 }
+        assertEquals(expected = 2, actual = list.size)
 
         // remove duplicates
         val distinctList = list.stream().distinct().toList()
@@ -25,7 +26,7 @@ internal class BlacklistRuleTest {
         val rule2 = BlacklistRule("ARD")
         val list = listOf(rule1, rule2)
 
-        assertTrue { list.size == 2 }
+        assertEquals(expected = 2, actual = list.size)
 
         // try to remove duplicates
         val distinctList = list.stream().distinct().toList()

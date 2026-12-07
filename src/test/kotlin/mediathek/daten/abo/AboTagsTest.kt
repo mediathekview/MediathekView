@@ -10,14 +10,14 @@ class AboTagsTest {
     fun fromXmlTag() {
         val r = AboTags.fromXmlTag("Sender")
         assertTrue(r.isPresent)
-        assertEquals(r.get(), AboTags.SENDER)
+        assertEquals(AboTags.SENDER, r.get())
     }
 
     @Test
     fun fromIndex() {
         val r = AboTags.fromIndex(DatenAbo.ABO_SENDER)
         assertTrue(r.isPresent)
-        assertEquals(r.get(), AboTags.SENDER)
+        assertEquals(AboTags.SENDER, r.get())
     }
 
     @Test

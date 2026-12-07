@@ -53,7 +53,7 @@ internal class StartupLoggingTest {
             context.configuration.addAppender(recorder)
             context.rootLogger.addAppender(recorder)
             val warning = assertDoesNotThrow<String?> {
-                StartupLogging.configure(context, false, false) { logFile }
+                StartupLogging.configure(context, detailedConsoleLogging = false, fileLoggingDisabled = false) { logFile }
             }
 
             assertNotNull(warning)
@@ -73,7 +73,7 @@ internal class StartupLoggingTest {
         val logFile = directory.resolve("mediathekview.log")
         LoggerContext("file-logging-success-test").use { context ->
             context.start(DefaultConfiguration().apply { rootLogger.level = Level.TRACE })
-            assertNull(StartupLogging.configure(context, false, false) { logFile })
+            assertNull(StartupLogging.configure(context, detailedConsoleLogging = false, fileLoggingDisabled = false) { logFile })
             context.getLogger("startup").info("Startup log message")
         }
         assertTrue(Files.readString(logFile).contains("Startup log message"))
@@ -105,7 +105,7 @@ internal class StartupLoggingTest {
     fun `disabled file logging does not resolve or open log file`() {
         LoggerContext("file-logging-disabled-test").use { context ->
             context.start(DefaultConfiguration())
-            assertNull(StartupLogging.configure(context, false, true) { error("Must not resolve log path") })
+            assertNull(StartupLogging.configure(context, detailedConsoleLogging = false, fileLoggingDisabled = true) { error("Must not resolve log path") })
             assertFalse(context.configuration.appenders.containsKey("LogFile"))
         }
     }

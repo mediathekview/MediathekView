@@ -82,7 +82,7 @@ internal class SortingStateTest {
     fun unknownComparatorsReportPartialDetectionWithoutInventingState() {
         val state = sortingState()
         val known = state.columns[0].comparators[0]
-        val foreign = compareBy<Row> { it.first + it.second }
+        val foreign = compareBy<Row> { (val first, val second) -> first + second }
         val chain = GlazedLists.chainComparators(listOf(known, foreign))
 
         assertFalse(state.detectStateFromComparator(chain))

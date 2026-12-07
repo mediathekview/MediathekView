@@ -85,13 +85,11 @@ internal class IoXmlLesenTest {
             assertTrue(save.istSpeichern())
             assertEquals("https://example.invalid/info", save.infoUrl)
             assertEquals(1, save.listeProg.size)
-            assertProgram(
-                save.getProg(0),
-                name = "ffmpeg",
-                targetFileName = "%t.mp4",
-                programPath = "/usr/bin/ffmpeg",
-                switches = "-i %f **",
-            )
+            val program = save.getProg(0)
+            assertEquals("ffmpeg", program.name)
+            assertEquals("%t.mp4", program.targetFileName)
+            assertEquals("/usr/bin/ffmpeg", program.programPath)
+            assertEquals("-i %f **", program.switches)
             assertEquals("http", save.getProg(0).prefix)
             assertEquals("m3u8", save.getProg(0).suffix)
             assertTrue(save.getProg(0).isRestart)
@@ -404,18 +402,5 @@ internal class IoXmlLesenTest {
             abos.clearWithoutNotification()
             originalAbos.forEach(abos::addAboWithoutNotification)
         }
-    }
-
-    private fun assertProgram(
-        program: DatenProg,
-        name: String,
-        targetFileName: String,
-        programPath: String,
-        switches: String,
-    ) {
-        assertEquals(name, program.name)
-        assertEquals(targetFileName, program.targetFileName)
-        assertEquals(programPath, program.programPath)
-        assertEquals(switches, program.switches)
     }
 }

@@ -65,18 +65,23 @@ class ApplicationConfigurationCleanupServiceTest {
         val filterId = UUID.randomUUID()
         val config = createConfiguration(filterId)
 
-        val statistics = ApplicationConfigurationCleanupService(config).cleanup(
+        (
+            val statisticsTotalKeysBefore = totalKeysBefore,
+            val statisticsTotalKeysAfter = totalKeysAfter,
+            val statisticsDryRun = dryRun,
+            val statisticsRemovedKeys = removedKeys,
+        ) = ApplicationConfigurationCleanupService(config).cleanup(
             settingsPath = tempDir.resolve("settings.xml"),
             backupPath = null,
             dryRun = false,
         )
 
-        assertEquals(8, statistics.totalKeysBefore)
-        assertEquals(6, statistics.totalKeysAfter)
-        assertFalse(statistics.dryRun)
+        assertEquals(8, statisticsTotalKeysBefore)
+        assertEquals(6, statisticsTotalKeysAfter)
+        assertFalse(statisticsDryRun)
         assertEquals(
             listOf("filter.filter_not-a-uuid.thema", "obsolete.application.key"),
-            statistics.removedKeys,
+            statisticsRemovedKeys,
         )
         assertTrue(config.containsKey("application.dark_mode"))
         assertTrue(config.containsKey("download.toolbar.state.main.orientation"))
@@ -91,18 +96,23 @@ class ApplicationConfigurationCleanupServiceTest {
         val filterId = UUID.randomUUID()
         val config = createConfiguration(filterId)
 
-        val statistics = ApplicationConfigurationCleanupService(config).cleanup(
+        (
+            val statisticsTotalKeysBefore = totalKeysBefore,
+            val statisticsTotalKeysAfter = totalKeysAfter,
+            val statisticsDryRun = dryRun,
+            val statisticsRemovedKeys = removedKeys,
+        ) = ApplicationConfigurationCleanupService(config).cleanup(
             settingsPath = tempDir.resolve("settings.xml"),
             backupPath = null,
             dryRun = true,
         )
 
-        assertEquals(8, statistics.totalKeysBefore)
-        assertEquals(8, statistics.totalKeysAfter)
-        assertTrue(statistics.dryRun)
+        assertEquals(8, statisticsTotalKeysBefore)
+        assertEquals(8, statisticsTotalKeysAfter)
+        assertTrue(statisticsDryRun)
         assertEquals(
             listOf("filter.filter_not-a-uuid.thema", "obsolete.application.key"),
-            statistics.removedKeys,
+            statisticsRemovedKeys,
         )
         assertTrue(config.containsKey("application.dark_mode"))
         assertTrue(config.containsKey("download.toolbar.state.main.orientation"))

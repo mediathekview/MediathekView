@@ -1,6 +1,5 @@
 package mediathek.daten
 
-import mediathek.gui.dialogEinstellungen.pset.ProgramColumn
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 

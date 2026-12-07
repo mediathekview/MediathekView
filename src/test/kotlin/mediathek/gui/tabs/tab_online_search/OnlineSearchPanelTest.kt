@@ -1,6 +1,7 @@
 package mediathek.gui.tabs.tab_online_search
 
 import kotlinx.coroutines.*
+import kotlinx.coroutines.swing.Swing
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.awt.Container
@@ -50,10 +51,10 @@ class OnlineSearchPanelTest {
         val searchPanel = panel.searchPanel
         searchPanel.queryText = "tatort"
 
-        SwingUtilities.invokeAndWait { searchPanel.searchButton.doClick() }
+        withContext(Dispatchers.Swing) { searchPanel.searchButton.doClick() }
         withTimeout(2.seconds) { service.started.await() }
 
-        SwingUtilities.invokeAndWait { searchPanel.cancelButton.doClick() }
+        withContext(Dispatchers.Swing) { searchPanel.cancelButton.doClick() }
 
         withTimeout(2.seconds) { service.cancelled.await() }
     }
@@ -70,15 +71,15 @@ class OnlineSearchPanelTest {
         searchPanel.setQueryHistory(listOf("zweite suche"))
         searchPanel.queryText = "erste suche"
 
-        SwingUtilities.invokeAndWait { searchPanel.searchButton.doClick() }
+        withContext(Dispatchers.Swing) { searchPanel.searchButton.doClick() }
         withTimeout(2.seconds) { service.firstSearchStarted.await() }
 
-        SwingUtilities.invokeAndWait { searchPanel.queryField.selectHistoryEntry("zweite suche") }
+        withContext(Dispatchers.Swing) { searchPanel.queryField.selectHistoryEntry("zweite suche") }
         withTimeout(2.seconds) { service.firstSearchCancellationStarted.await() }
         withTimeout(2.seconds) { service.secondSearchStarted.await() }
 
         service.allowFirstSearchCancellationToComplete.complete(Unit)
-        SwingUtilities.invokeAndWait { }
+        withContext(Dispatchers.Swing) { }
 
         assertFalse(searchPanel.queryField.isEnabled)
         assertFalse(searchPanel.urlField.isEnabled)
@@ -86,7 +87,7 @@ class OnlineSearchPanelTest {
         assertTrue(searchPanel.cancelButton.isEnabled)
         assertTrue(searchPanel.progressBar.isVisible)
 
-        SwingUtilities.invokeAndWait { panel.removeNotify() }
+        withContext(Dispatchers.Swing) { panel.removeNotify() }
     }
 
     @Test
@@ -98,13 +99,13 @@ class OnlineSearchPanelTest {
             zdfService = service,
         )
         val searchPanel = panel.searchPanel
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.queryText = "tatort"
             searchPanel.searchButton.doClick()
         }
         waitForTableRows(panel, 1)
 
-        SwingUtilities.invokeAndWait { searchPanel.queryText = "" }
+        withContext(Dispatchers.Swing) { searchPanel.queryText = "" }
 
         waitForTableRows(panel, 0)
     }
@@ -118,14 +119,14 @@ class OnlineSearchPanelTest {
             zdfService = service,
         )
         val searchPanel = panel.searchPanel
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.queryText = "tatort"
             searchPanel.searchButton.doClick()
         }
         waitForTableRows(panel, 2)
-        SwingUtilities.invokeAndWait { panel.table.setRowSelectionInterval(0, 1) }
+        withContext(Dispatchers.Swing) { panel.table.setRowSelectionInterval(0, 1) }
 
-        SwingUtilities.invokeAndWait { searchPanel.queryText = "" }
+        withContext(Dispatchers.Swing) { searchPanel.queryText = "" }
 
         waitForTableRows(panel, 0)
         assertEquals(emptyList<Int>(), panel.table.selectedRows.toList())
@@ -142,7 +143,7 @@ class OnlineSearchPanelTest {
         )
         val searchPanel = panel.searchPanel
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.senderComboBox.selectedItem = OnlineSearchProvider.ZDF
             searchPanel.queryText = "heute"
             searchPanel.searchButton.doClick()
@@ -165,7 +166,7 @@ class OnlineSearchPanelTest {
             arteService = arteService,
         )
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.senderComboBox.selectedItem = OnlineSearchProvider.ARTE
             panel.searchPanel.queryText = "tracks"
             panel.searchPanel.searchButton.doClick()
@@ -190,7 +191,7 @@ class OnlineSearchPanelTest {
         )
         val url = "https://www.arte.tv/de/videos/118267-006-A/re-tatort-kirche-betroffene-klagen-an/"
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.senderComboBox.selectedItem = OnlineSearchProvider.ARTE
             panel.searchPanel.urlText = url
             panel.searchPanel.urlSearchButton.doClick()
@@ -211,7 +212,7 @@ class OnlineSearchPanelTest {
             zdfService = service,
         )
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.searchPanel.queryText = "tatort"
             panel.searchPanel.searchButton.doClick()
         }
@@ -229,12 +230,12 @@ class OnlineSearchPanelTest {
             zdfService = service,
         )
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.searchPanel.queryText = "tatort"
             panel.searchPanel.searchButton.doClick()
         }
         withTimeout(2.seconds) { service.secondPageRequested.await() }
-        SwingUtilities.invokeAndWait { }
+        withContext(Dispatchers.Swing) { }
 
         assertEquals(1, panel.table.rowCount)
 
@@ -268,7 +269,7 @@ class OnlineSearchPanelTest {
         )
         val searchPanel = panel.searchPanel
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.queryText = "tatort"
             searchPanel.urlText = "https://example.invalid/film"
             searchPanel.searchButton.doClick()
@@ -290,7 +291,7 @@ class OnlineSearchPanelTest {
         val searchPanel = panel.searchPanel
         val url = "https://example.invalid/film"
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.queryText = "tatort"
             searchPanel.urlText = url
             searchPanel.urlSearchButton.doClick()
@@ -310,13 +311,13 @@ class OnlineSearchPanelTest {
             zdfService = service,
         )
         val searchPanel = panel.searchPanel
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.urlText = "https://example.invalid/film"
             searchPanel.urlSearchButton.doClick()
         }
         waitForTableRows(panel, 1)
 
-        SwingUtilities.invokeAndWait { searchPanel.urlText = "" }
+        withContext(Dispatchers.Swing) { searchPanel.urlText = "" }
 
         waitForTableRows(panel, 0)
     }
@@ -330,13 +331,13 @@ class OnlineSearchPanelTest {
             zdfService = service,
         )
         val searchPanel = panel.searchPanel
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.urlText = "https://example.invalid/first"
             searchPanel.urlSearchButton.doClick()
         }
         waitForTableRows(panel, 1)
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             searchPanel.urlSearchButton.doClick()
         }
 
@@ -354,7 +355,7 @@ class OnlineSearchPanelTest {
         val searchPanel = panel.searchPanel
         searchPanel.setQueryHistory(listOf("tatort"))
 
-        SwingUtilities.invokeAndWait { searchPanel.queryField.selectHistoryEntry("tatort") }
+        withContext(Dispatchers.Swing) { searchPanel.queryField.selectHistoryEntry("tatort") }
 
         waitForTableRows(panel, 1)
         assertEquals("tatort", searchPanel.queryText)
@@ -373,7 +374,7 @@ class OnlineSearchPanelTest {
         val url = "https://example.invalid/film"
         searchPanel.setUrlHistory(listOf(url))
 
-        SwingUtilities.invokeAndWait { searchPanel.urlField.selectHistoryEntry(url) }
+        withContext(Dispatchers.Swing) { searchPanel.urlField.selectHistoryEntry(url) }
 
         waitForTableRows(panel, 1)
         assertEquals(url, searchPanel.urlText)
@@ -388,13 +389,13 @@ class OnlineSearchPanelTest {
             ardService = service,
             zdfService = service,
         )
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.searchPanel.queryText = "tatort"
             panel.searchPanel.searchButton.doClick()
         }
         waitForTableRows(panel, 2)
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.table.setRowSelectionInterval(0, 1)
             triggerPopupOnSecondRow(panel)
         }
@@ -411,13 +412,13 @@ class OnlineSearchPanelTest {
             ardService = service,
             zdfService = service,
         )
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.searchPanel.queryText = "tatort"
             panel.searchPanel.searchButton.doClick()
         }
         waitForTableRows(panel, 2)
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.table.setSize(500, 500)
             panel.table.setRowSelectionInterval(0, 0)
             triggerDoubleClickBelowRows(panel)
@@ -435,13 +436,13 @@ class OnlineSearchPanelTest {
             ardService = service,
             zdfService = service,
         )
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.searchPanel.queryText = "tatort"
             panel.searchPanel.searchButton.doClick()
         }
         waitForTableRows(panel, 2)
 
-        SwingUtilities.invokeAndWait {
+        withContext(Dispatchers.Swing) {
             panel.table.setRowSelectionInterval(0, 1)
             triggerDoubleClickOnSecondRow(panel)
         }

@@ -1,8 +1,8 @@
 package mediathek.tool
 
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.io.File
+import kotlin.test.assertEquals
 
 internal class GuiFunktionenTest {
 
@@ -15,7 +15,7 @@ internal class GuiFunktionenTest {
         assertEquals("ab", GuiFunktionen.concatPaths("", "ab"))
         assertEquals("ab", GuiFunktionen.concatPaths("ab", ""))
 
-        assertEquals("a${separator}b", GuiFunktionen.concatPaths("a", "b"))
+        assertEquals(expected = "a${separator}b", actual = GuiFunktionen.concatPaths("a", "b"))
         assertEquals("a${separator}b", GuiFunktionen.concatPaths("a$separator", "b"))
         assertEquals("a${separator}b", GuiFunktionen.concatPaths("a", "${separator}b"))
         assertEquals("a${separator}b", GuiFunktionen.concatPaths("a$separator", "${separator}b"))

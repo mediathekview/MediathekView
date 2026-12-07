@@ -12,7 +12,7 @@ internal class WebVttStrictValidatorTest {
 
     @Test
     fun acceptsValidCueWithMiddleAlignAlias() {
-        val result = validate(
+        (val headerPresent, val valid, val cueCount, val errors) = validate(
             """
             WEBVTT
 
@@ -21,30 +21,30 @@ internal class WebVttStrictValidatorTest {
             """.trimIndent()
         )
 
-        assertTrue(result.headerPresent)
-        assertTrue(result.valid)
-        assertEquals(1, result.cueCount)
-        assertTrue(result.errors.isEmpty())
+        assertTrue(headerPresent)
+        assertTrue(valid)
+        assertEquals(1, cueCount)
+        assertTrue(errors.isEmpty())
     }
 
     @Test
     fun rejectsMissingHeader() {
-        val result = validate(
+        (val headerPresent, val valid, val cueCount, val errors) = validate(
             """
             00:00.000 --> 00:01.000
             Hello
             """.trimIndent()
         )
 
-        assertFalse(result.headerPresent)
-        assertFalse(result.valid)
-        assertEquals(0, result.cueCount)
-        assertTrue(result.errors.any { it.contains("WEBVTT header") })
+        assertFalse(headerPresent)
+        assertFalse(valid)
+        assertEquals(0, cueCount)
+        assertTrue(errors.any { it.contains("WEBVTT header") })
     }
 
     @Test
     fun rejectsHeaderOnlyFileWhenCueIsRequired() {
-        val result = validate(
+        (val headerPresent, val valid, val cueCount, val errors) = validate(
             """
             WEBVTT
 
@@ -52,15 +52,15 @@ internal class WebVttStrictValidatorTest {
             """.trimIndent()
         )
 
-        assertTrue(result.headerPresent)
-        assertFalse(result.valid)
-        assertEquals(0, result.cueCount)
-        assertTrue(result.errors.any { it.contains("No cues found") })
+        assertTrue(headerPresent)
+        assertFalse(valid)
+        assertEquals(0, cueCount)
+        assertTrue(errors.any { it.contains("No cues found") })
     }
 
     @Test
     fun allowsHeaderOnlyFileWhenCueIsNotRequired() {
-        val result = validate(
+        (val headerPresent, val valid, val cueCount, val errors) = validate(
             """
             WEBVTT
 
@@ -69,15 +69,15 @@ internal class WebVttStrictValidatorTest {
             requireAtLeastOneCue = false
         )
 
-        assertTrue(result.headerPresent)
-        assertTrue(result.valid)
-        assertEquals(0, result.cueCount)
-        assertTrue(result.errors.isEmpty())
+        assertTrue(headerPresent)
+        assertTrue(valid)
+        assertEquals(0, cueCount)
+        assertTrue(errors.isEmpty())
     }
 
     @Test
     fun rejectsUnknownCueSetting() {
-        val result = validate(
+        (val valid, val cueCount, val errors) = validate(
             """
             WEBVTT
 
@@ -86,14 +86,14 @@ internal class WebVttStrictValidatorTest {
             """.trimIndent()
         )
 
-        assertFalse(result.valid)
-        assertEquals(1, result.cueCount)
-        assertTrue(result.errors.any { it.contains("Unknown cue setting key 'unexpected'") })
+        assertFalse(valid)
+        assertEquals(1, cueCount)
+        assertTrue(errors.any { it.contains("Unknown cue setting key 'unexpected'") })
     }
 
     @Test
     fun rejectsCueEndBeforeStart() {
-        val result = validate(
+        (val valid, val cueCount, val errors) = validate(
             """
             WEBVTT
 
@@ -102,9 +102,9 @@ internal class WebVttStrictValidatorTest {
             """.trimIndent()
         )
 
-        assertFalse(result.valid)
-        assertEquals(0, result.cueCount)
-        assertTrue(result.errors.any { it.contains("Cue end must be > start") })
+        assertFalse(valid)
+        assertEquals(0, cueCount)
+        assertTrue(errors.any { it.contains("Cue end must be > start") })
     }
 
     private fun validate(

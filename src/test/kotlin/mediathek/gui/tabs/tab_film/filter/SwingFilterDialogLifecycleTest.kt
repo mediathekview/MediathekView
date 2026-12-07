@@ -9,12 +9,12 @@ internal class SwingFilterDialogLifecycleTest {
     @Test
     fun `disposing dialog with immutable sender model is idempotent`() {
         assumeUiAvailable()
-        val setup = createDialogSetup()
+        (val dialog, val model) = createDialogSetup()
 
         onEdt {
-            setup.dialog.dispose()
-            setup.dialog.dispose()
-            setup.model.close()
+            dialog.dispose()
+            dialog.dispose()
+            model.close()
         }
     }
 }

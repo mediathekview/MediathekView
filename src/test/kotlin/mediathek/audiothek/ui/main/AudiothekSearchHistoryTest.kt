@@ -1,6 +1,7 @@
 package mediathek.audiothek.ui.main
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class AudiothekSearchHistoryTest {
@@ -25,11 +26,11 @@ class AudiothekSearchHistoryTest {
 
     @Test
     fun `codec rejects non array or malformed history`() {
-        assertEquals(emptyList<String>(), AudiothekSearchHistoryCodec.decode("alpha"))
-        assertEquals(emptyList<String>(), AudiothekSearchHistoryCodec.decode("""["alpha",123]"""))
-        assertEquals(emptyList<String>(), AudiothekSearchHistoryCodec.decode("""["alpha" "beta"]"""))
-        assertEquals(emptyList<String>(), AudiothekSearchHistoryCodec.decode("""["alpha",]"""))
-        assertEquals(emptyList<String>(), AudiothekSearchHistoryCodec.decode("  "))
+        assertTrue(AudiothekSearchHistoryCodec.decode("alpha").isEmpty())
+        assertTrue(AudiothekSearchHistoryCodec.decode("""["alpha",123]""").isEmpty())
+        assertTrue(AudiothekSearchHistoryCodec.decode("""["alpha" "beta"]""").isEmpty())
+        assertTrue(AudiothekSearchHistoryCodec.decode("""["alpha",]""").isEmpty())
+        assertTrue(AudiothekSearchHistoryCodec.decode("  ").isEmpty())
     }
 
     @Test

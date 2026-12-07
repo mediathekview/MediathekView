@@ -104,8 +104,8 @@ class FilmListImportApplierTest {
 
     private fun clearLazyCaches(vararg films: DatenFilm) {
         films.forEach { film ->
-            setPrivateField(film, "normalQualityUrlCache", null)
-            setPrivateField(film, "filmIdentityCache", null)
+            clearPrivateField(film, "normalQualityUrlCache")
+            clearPrivateField(film, "filmIdentityCache")
         }
     }
 
@@ -122,11 +122,11 @@ class FilmListImportApplierTest {
 
     private fun assertIdentityUsesStoredUrls(vararg films: DatenFilm) {
         films.forEach { film ->
-            val identity = privateField(film, "filmIdentityCache") as DatenFilm.FilmIdentity
-            assertEquals(film.storedNormalQualityUrl, identity.storedNormalQualityUrl)
-            assertEquals(film.storedWebsiteUrl, identity.storedWebsiteUrl)
-            assertTrue(identity.storedNormalQualityUrl.startsWith("~"))
-            assertTrue(identity.storedWebsiteUrl?.startsWith("~") == true)
+            (val identityStoredNormalQualityUrl = storedNormalQualityUrl, val identityStoredWebsiteUrl = storedWebsiteUrl) = privateField(film, "filmIdentityCache") as DatenFilm.FilmIdentity
+            assertEquals(film.storedNormalQualityUrl, identityStoredNormalQualityUrl)
+            assertEquals(film.storedWebsiteUrl, identityStoredWebsiteUrl)
+            assertTrue(identityStoredNormalQualityUrl.startsWith("~"))
+            assertTrue(identityStoredWebsiteUrl?.startsWith("~") == true)
         }
     }
 
@@ -136,10 +136,10 @@ class FilmListImportApplierTest {
             field.get(film)
         }
 
-    private fun setPrivateField(film: DatenFilm, name: String, value: Any?) {
+    private fun clearPrivateField(film: DatenFilm, name: String) {
         DatenFilm::class.java.getDeclaredField(name).let { field ->
             field.isAccessible = true
-            field.set(film, value)
+            field.set(film, null)
         }
     }
 }

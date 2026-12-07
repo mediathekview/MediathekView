@@ -152,23 +152,23 @@ internal class MatcherMigrationBehaviorTest {
     @Test
     fun singletonMatchersKeepIdentityNullBehaviorAndRepresentations() {
         val trueMatcher = Matchers.trueMatcher<String?>()
-        assertSame(trueMatcher, Matchers.trueMatcher<Int?>())
+        assertSame(Matchers.trueMatcher<Int?>(), trueMatcher as Matcher<*>)
         assertTrue(trueMatcher.matches(null))
         assertTrue(trueMatcher.matches("anything"))
 
         val falseMatcher = Matchers.falseMatcher<String?>()
-        assertSame(falseMatcher, Matchers.falseMatcher<Int?>())
+        assertSame(Matchers.falseMatcher<Int?>(), falseMatcher as Matcher<*>)
         assertFalse(falseMatcher.matches(null))
         assertFalse(falseMatcher.matches("anything"))
 
         val nullMatcher = Matchers.isNull<String?>()
-        assertSame(nullMatcher, Matchers.isNull<Int?>())
+        assertSame(Matchers.isNull<Int?>(), nullMatcher as Matcher<*>)
         assertTrue(nullMatcher.matches(null))
         assertFalse(nullMatcher.matches("anything"))
         assertEquals("[NullMatcher]", nullMatcher.toString())
 
         val notNullMatcher = Matchers.isNotNull<String?>()
-        assertSame(notNullMatcher, Matchers.isNotNull<Int?>())
+        assertSame(Matchers.isNotNull<Int?>(), notNullMatcher as Matcher<*>)
         assertFalse(notNullMatcher.matches(null))
         assertTrue(notNullMatcher.matches("anything"))
         assertEquals("[NotNullMatcher]", notNullMatcher.toString())
@@ -265,5 +265,5 @@ internal class MatcherMigrationBehaviorTest {
         assertTrue(facadeMatcher.matches(MatcherBean("inside", listOf(4))))
     }
 
-    class MatcherBean(val category: String?, val scores: List<Int>)
+    class MatcherBean(@Suppress("unused") val category: String?, val scores: List<Int>)
 }

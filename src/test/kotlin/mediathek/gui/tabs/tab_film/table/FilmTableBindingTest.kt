@@ -1,6 +1,8 @@
 package mediathek.gui.tabs.tab_film.table
 
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.daten.DatenFilm
 import mediathek.tool.datum.DatumFilm
@@ -31,13 +33,13 @@ internal class FilmTableBindingTest {
 
     @Test
     fun disposalDetachesTheGlazedModelBeforeSwingCanQueryItAgain() {
-        val fixture = fixture()
-        val glazedModel = fixture.table.model
+        (val table, val binding) = fixture()
+        val glazedModel = table.model
 
-        onEdt { fixture.binding.dispose() }
+        onEdt { binding.dispose() }
 
-        assertNotSame(glazedModel, fixture.table.model)
-        assertEquals(0, onEdt { fixture.table.rowCount })
+        assertNotSame(glazedModel, table.model)
+        assertEquals(0, onEdt { table.rowCount })
     }
 
     @Test
@@ -101,7 +103,7 @@ internal class FilmTableBindingTest {
 
             fixture.binding.replaceFilms(List(500_000) { repeatedFilm })
             replacementCompleted.set(true)
-            assertTrue(heartbeatAfterReplacement.await(2, TimeUnit.SECONDS), "EDT heartbeat did not resume")
+            assertTrue(withContext(Dispatchers.IO) { heartbeatAfterReplacement.await(2, TimeUnit.SECONDS) }, "EDT heartbeat did not resume")
             onEdt { timer.stop() }
 
             assertTrue(
@@ -118,85 +120,85 @@ internal class FilmTableBindingTest {
 
     @Test
     fun restrictiveToPermissiveExpansionCommitsPromptlyWithSelection() = runBlocking {
-        val fixture = fixture()
+        (val binding, val table) = fixture()
         try {
             val filler = film("Filler", 1)
             val selected = film("Selected", 2)
             val restrictive = MutableList(300_000) { filler }.apply { this[150_000] = selected }
             val permissive = MutableList(600_000) { filler }.apply { this[450_000] = selected }
-            fixture.binding.replaceFilms(restrictive)
-            onEdt { fixture.table.setRowSelectionInterval(150_000, 150_000) }
+            binding.replaceFilms(restrictive)
+            onEdt { table.setRowSelectionInterval(150_000, 150_000) }
 
-            val elapsed = measureTime { fixture.binding.replaceFilms(permissive) }
+            val elapsed = measureTime { binding.replaceFilms(permissive) }
 
             assertTrue(elapsed < 2.seconds, "filter expansion took $elapsed")
-            assertEquals(600_000, onEdt { fixture.binding.rowCount })
-            assertSame(selected, onEdt { fixture.binding.selectedFilms().single() })
+            assertEquals(600_000, onEdt { binding.rowCount })
+            assertSame(selected, onEdt { binding.selectedFilms().single() })
         } finally {
-            onEdt { fixture.binding.dispose() }
+            onEdt { binding.dispose() }
         }
     }
 
     @Test
     fun replacementRestoresSelectionByFilmIdentityAndFallsBackToAnchor() = runBlocking {
-        val fixture = fixture()
+        (val binding, val table) = fixture()
         try {
             val films = listOf(film("A", 1), film("B", 2), film("C", 3))
-            fixture.binding.replaceFilms(films)
-            onEdt { fixture.table.setRowSelectionInterval(1, 1) }
+            binding.replaceFilms(films)
+            onEdt { table.setRowSelectionInterval(1, 1) }
 
-            fixture.binding.replaceFilms(listOf(films[2], films[1]))
+            binding.replaceFilms(listOf(films[2], films[1]))
 
-            assertSame(films[1], onEdt { fixture.binding.selectedFilms().single() })
+            assertSame(films[1], onEdt { binding.selectedFilms().single() })
 
-            fixture.binding.replaceFilms(listOf(films[0]))
+            binding.replaceFilms(listOf(films[0]))
 
-            assertSame(films[0], onEdt { fixture.binding.selectedFilms().single() })
+            assertSame(films[0], onEdt { binding.selectedFilms().single() })
         } finally {
-            onEdt { fixture.binding.dispose() }
+            onEdt { binding.dispose() }
         }
     }
 
     @Test
     fun filterReplacementDoesNotMaterializeIdentityForEveryResultRow() = runBlocking {
-        val fixture = fixture()
+        (val binding, val table) = fixture()
         try {
             val films = listOf(film("A", 1), film("B", 2), film("C", 3))
-            fixture.binding.replaceFilms(films)
-            onEdt { fixture.table.setRowSelectionInterval(1, 1) }
+            binding.replaceFilms(films)
+            onEdt { table.setRowSelectionInterval(1, 1) }
 
-            fixture.binding.replaceFilms(films.reversed())
+            binding.replaceFilms(films.reversed())
 
-            assertSame(films[1], onEdt { fixture.binding.selectedFilms().single() })
+            assertSame(films[1], onEdt { binding.selectedFilms().single() })
             assertNull(filmIdentityCache(films[0]))
             assertNull(filmIdentityCache(films[2]))
         } finally {
-            onEdt { fixture.binding.dispose() }
+            onEdt { binding.dispose() }
         }
     }
 
     @Test
     fun catalogReloadRestoresSelectionToEquivalentReplacementObject() = runBlocking {
-        val fixture = fixture()
+        (val binding, val table) = fixture()
         try {
             val selected = film("Selected", 7).apply {
                 sender = "ARD"
                 thema = "News"
                 websiteUrl = "https://example.invalid/program"
             }
-            fixture.binding.replaceFilms(listOf(selected))
-            onEdt { fixture.table.setRowSelectionInterval(0, 0) }
+            binding.replaceFilms(listOf(selected))
+            onEdt { table.setRowSelectionInterval(0, 0) }
             val replacement = film("Selected replacement", 7).apply {
                 sender = selected.sender
                 thema = selected.thema
                 websiteUrl = selected.websiteUrl
             }
 
-            fixture.binding.replaceFilms(listOf(replacement))
+            binding.replaceFilms(listOf(replacement))
 
-            assertSame(replacement, onEdt { fixture.binding.selectedFilms().single() })
+            assertSame(replacement, onEdt { binding.selectedFilms().single() })
         } finally {
-            onEdt { fixture.binding.dispose() }
+            onEdt { binding.dispose() }
         }
     }
 

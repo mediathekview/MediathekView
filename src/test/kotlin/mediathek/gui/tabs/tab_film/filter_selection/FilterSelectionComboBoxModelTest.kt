@@ -87,8 +87,8 @@ internal class FilterSelectionComboBoxModelTest {
     private data object NoOpSelectionObserverRegistry : FilmFilterController.SelectionObserverRegistry {
         override fun addAvailableFiltersObserver(observer: Runnable) = Unit
         override fun removeAvailableFiltersObserver(observer: Runnable) = Unit
-        override fun addCurrentFilterObserver(observer: java.util.function.Consumer<FilterDTO>) = Unit
-        override fun removeCurrentFilterObserver(observer: java.util.function.Consumer<FilterDTO>) = Unit
+        override fun addCurrentFilterObserver(observer: Consumer<FilterDTO>) = Unit
+        override fun removeCurrentFilterObserver(observer: Consumer<FilterDTO>) = Unit
     }
 
     private class RecordingSelectionObserverRegistry : FilmFilterController.SelectionObserverRegistry {

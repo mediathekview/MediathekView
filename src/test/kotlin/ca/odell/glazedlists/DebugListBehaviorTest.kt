@@ -183,8 +183,14 @@ internal class DebugListBehaviorTest {
         list.sanctionedReaderThreads.clear()
         list.sanctionedWriterThreads.clear()
         listOf(
-            Thread.ofPlatform().name("debug-platform-empty").unstarted { list.size; list.add("platform") },
-            Thread.ofVirtual().name("debug-virtual-empty").unstarted { list.size; list.add("virtual") },
+            Thread.ofPlatform().name("debug-platform-empty").unstarted {
+                val _ = list.size
+                list.add("platform")
+            },
+            Thread.ofVirtual().name("debug-virtual-empty").unstarted {
+                val _ = list.size
+                list.add("virtual")
+            },
         ).forEach { thread -> assertNull(runThread(thread), thread.toString()) }
 
         assertTrue(list.containsAll(listOf("value", "platform", "virtual")))
@@ -202,7 +208,7 @@ internal class DebugListBehaviorTest {
         val platformReadText = AtomicReference<String>()
         val platformRead = Thread.ofPlatform().name("unsanctioned-platform-reader").unstarted {
             platformReadText.set(Thread.currentThread().toString())
-            list.size
+            val _ = list.size
         }
         val platformReadFailure = runThread(platformRead)
         assertInstanceOf(IllegalStateException::class.java, platformReadFailure)
@@ -226,7 +232,10 @@ internal class DebugListBehaviorTest {
 
         list.sanctionedReaderThreads.clear()
         list.sanctionedWriterThreads.clear()
-        val allowedAgain = Thread.ofVirtual().name("allowed-after-clear").unstarted { list.size; list.add("allowed") }
+        val allowedAgain = Thread.ofVirtual().name("allowed-after-clear").unstarted {
+            val _ = list.size
+            list.add("allowed")
+        }
         assertNull(runThread(allowedAgain))
         assertTrue(list.contains("allowed"))
     }
@@ -270,9 +279,9 @@ internal class DebugListBehaviorTest {
         read.unlock()
         assertEquals(0, list.size)
         read.unlock()
-        assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { list.size }.message)
+        assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { val _ = list.size }.message)
         assertThrows(IllegalMonitorStateException::class.java, read::unlock)
-        assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { list.size }.message)
+        assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { val _ = list.size }.message)
 
         val write = list.readWriteLock.writeLock()
         write.lock()
@@ -291,7 +300,7 @@ internal class DebugListBehaviorTest {
         Thread.currentThread().interrupt()
         assertThrows(InterruptedException::class.java) { interrupted.readWriteLock.readLock().lockInterruptibly() }
         assertFalse(Thread.interrupted(), "lockInterruptibly clears the interrupted status when it throws")
-        assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { interrupted.size }.message)
+        assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { val _ = interrupted.size }.message)
 
         Thread.currentThread().interrupt()
         assertThrows(InterruptedException::class.java) { interrupted.readWriteLock.writeLock().lockInterruptibly() }
@@ -318,7 +327,7 @@ internal class DebugListBehaviorTest {
             assertFalse(contended.readWriteLock.readLock().tryLock(1, TimeUnit.MILLISECONDS))
             assertFalse(contended.readWriteLock.writeLock().tryLock())
             assertFalse(contended.readWriteLock.writeLock().tryLock(1, TimeUnit.MILLISECONDS))
-            assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { contended.size }.message)
+            assertEquals(READ_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { val _ = contended.size }.message)
             assertEquals(WRITE_LOCK_MESSAGE, assertThrows(IllegalStateException::class.java) { contended.add("x") }.message)
         } finally {
             release.countDown()
@@ -543,19 +552,19 @@ internal class DebugListBehaviorTest {
     }
 
     private fun readOperations(): List<NamedOperation> = listOf(
-        NamedOperation("get") { it[0] },
-        NamedOperation("size") { it.size },
-        NamedOperation("contains") { it.contains("one") },
-        NamedOperation("containsAll") { it.containsAll(listOf("one", "three")) },
+        NamedOperation("get") { val _ = it[0] },
+        NamedOperation("size") { val _ = it.size },
+        NamedOperation("contains") { val _ = it.contains("one") },
+        NamedOperation("containsAll") { val _ = it.containsAll(listOf("one", "three")) },
         NamedOperation("equals") { check(it == listOf("one", "two", "three")) },
-        NamedOperation("hashCode") { it.hashCode() },
-        NamedOperation("indexOf") { it.indexOf("two") },
-        NamedOperation("lastIndexOf") { it.lastIndexOf("two") },
-        NamedOperation("isEmpty") { it.isEmpty() },
+        NamedOperation("hashCode") { val _ = it.hashCode() },
+        NamedOperation("indexOf") { val _ = it.indexOf("two") },
+        NamedOperation("lastIndexOf") { val _ = it.lastIndexOf("two") },
+        NamedOperation("isEmpty") { val _ = it.isEmpty() },
         NamedOperation("forEach") { it.forEach { _ -> } },
         NamedOperation("toArray") { it.toArray() },
         NamedOperation("toArray(T[])") { it.toArray(arrayOfNulls<String>(4)) },
-        NamedOperation("toString") { it.toString() },
+        NamedOperation("toString") { val _ = it.toString() },
     )
 
     private fun writeOperations(): List<NamedOperation> = listOf(

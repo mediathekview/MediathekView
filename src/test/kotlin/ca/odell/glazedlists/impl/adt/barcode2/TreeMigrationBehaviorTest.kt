@@ -502,9 +502,9 @@ internal class TreeMigrationBehaviorTest {
             assertNotNull(root)
         }
 
-        val structure = assertStructure(root, null)
-        assertEquals(expected, structure.values)
-        assertEquals(expected.size, structure.count)
+        (val values, val count) = assertStructure(root, null)
+        assertEquals(expected, values)
+        assertEquals(expected.size, count)
         assertIteratorState(tree, expected)
 
         if (expected.isEmpty()) {
@@ -547,16 +547,21 @@ internal class TreeMigrationBehaviorTest {
 
         assertSame(parent, node.parent)
 
-        val left = assertStructure(node.left, node)
-        val right = assertStructure(node.right, node)
-        val expectedCount = left.count + 1 + right.count
-        val expectedHeight = maxOf(left.height, right.height) + 1
+        (val leftCount = count, val leftHeight = height, val leftValues = values) = assertStructure(node.left, node)
+        (val rightCount = count, val rightHeight = height, val rightValues = values) = assertStructure(node.right, node)
+        val expectedCount = leftCount + 1 + rightCount
+        val expectedHeight = maxOf(leftHeight, rightHeight) + 1
 
         assertEquals(expectedCount, node.count1)
         assertEquals(expectedHeight.toByte(), node.height)
-        assertTrue(abs(left.height - right.height) < 2, "AVL imbalance at ${node.t0}")
+        assertTrue(abs(leftHeight - rightHeight) < 2, "AVL imbalance at ${node.t0}")
 
-        return StructureState(left.values + node.get() + right.values, expectedCount, expectedHeight)
+        val values = buildList {
+            addAll(leftValues)
+            add(node.get())
+            addAll(rightValues)
+        }
+        return StructureState(values, expectedCount, expectedHeight)
     }
 
     private fun assertFourColorTreeStateMatches(
@@ -566,7 +571,7 @@ internal class TreeMigrationBehaviorTest {
     ) {
         val allColors = coder.allColorsToByte()
         val flattenedColors = buildString {
-            expected.forEach { block -> repeat(block.size) { append(block.label) } }
+            expected.forEach { (val size, val label) -> repeat(size) { append(label) } }
         }
         assertEquals(flattenedColors, tree.asSequenceOfColors())
         assertEquals(expected.sumOf(FourColorExpectation::size), tree.size(allColors))
@@ -583,23 +588,23 @@ internal class TreeMigrationBehaviorTest {
 
         assertNotNull(root)
         val structure = assertFourColorStructure(root, null)
-        val expectedBlocks = expected.map { FourColorNodeState(coder.colorToByte(it.label), it.size, it.value) }
+        val expectedBlocks = expected.map { (val label, val size, val value) -> FourColorNodeState(coder.colorToByte(label), size, value) }
         assertEquals(expectedBlocks, structure.blocks)
         assertEquals(expected.sumOf(FourColorExpectation::size), structure.totalSize)
-        assertEquals(expectedBlocks.flatMap { block -> List(block.size) { block.value } }, fourColorValues(tree, allColors))
+        assertEquals(expectedBlocks.flatMap { (val size, val value) -> List(size) { value } }, fourColorValues(tree, allColors))
 
         val iterator = FourColorTreeIterator(tree)
         val nodeElements = mutableListOf<Element<*>>()
         var flattenedIndex = 0
-        expected.forEach { block ->
-            repeat(block.size) {
+        expected.forEach { (val size, val blockValue = value, val label) ->
+            repeat(size) {
                 assertTrue(iterator.hasNext(allColors))
                 iterator.next(allColors)
                 assertEquals(flattenedIndex, iterator.index(allColors))
                 assertEquals(flattenedIndex - it, iterator.nodeStartIndex(allColors))
-                assertEquals(flattenedIndex - it + block.size, iterator.nodeEndIndex(allColors))
-                assertEquals(block.value, iterator.value())
-                assertEquals(coder.colorToByte(block.label), iterator.color())
+                assertEquals(flattenedIndex - it + size, iterator.nodeEndIndex(allColors))
+                assertEquals(blockValue, iterator.value())
+                assertEquals(coder.colorToByte(label), iterator.color())
                 flattenedIndex++
             }
             nodeElements += iterator.node()
@@ -650,7 +655,11 @@ internal class TreeMigrationBehaviorTest {
         assertTrue(abs(left.height - right.height) < 2)
 
         return FourColorStructureState(
-            left.blocks + FourColorNodeState(color, size, value) + right.blocks,
+            buildList {
+                addAll(left.blocks)
+                add(FourColorNodeState(color, size, value))
+                addAll(right.blocks)
+            },
             expectedCounts,
             expectedHeight,
             left.totalSize + size + right.totalSize,

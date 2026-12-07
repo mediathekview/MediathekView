@@ -77,7 +77,7 @@ internal class SparseListBehaviorTest {
         assertEquals("beta", traversal.next())
         assertNull(traversal.next())
         assertFalse(traversal.hasNext())
-        assertThrows(NoSuchElementException::class.java) { traversal.next() }
+        assertThrows(NoSuchElementException::class.java) { val _ = traversal.next() }
 
         val surfaceList = sparseListOf(null, "beta")
         val listIterator = surfaceList.listIterator()
@@ -105,7 +105,7 @@ internal class SparseListBehaviorTest {
         assertNull(sparseList.set(0, null))
         assertEquals(0, sparseList.size)
         assertFalse(sparseList.iterator().hasNext())
-        assertThrows(NoSuchElementException::class.java) { sparseList.iterator().next() }
+        assertThrows(NoSuchElementException::class.java) { val _ = sparseList.iterator().next() }
 
         sparseList.addNulls(5, 2)
         assertSparseListState(sparseList, listOf(null, null))
@@ -140,7 +140,7 @@ internal class SparseListBehaviorTest {
         assertEquals("a", leadingNullList[0])
         assertNull(leadingNullList[1])
         assertEquals("b", leadingNullList[2])
-        assertThrows(NullPointerException::class.java) { leadingNullList[3] }
+        assertThrows(NullPointerException::class.java) { val _ = leadingNullList[3] }
         assertNull(leadingNullList[4])
         assertNull(leadingNullIterator.next())
         assertEquals("b", leadingNullIterator.next())
@@ -154,7 +154,7 @@ internal class SparseListBehaviorTest {
         assertNull(firstValueList[0])
         assertNull(firstValueList[1])
         assertEquals("b", firstValueList[2])
-        assertThrows(NullPointerException::class.java) { firstValueList[3] }
+        assertThrows(NullPointerException::class.java) { val _ = firstValueList[3] }
         assertNull(firstValueList[4])
         assertNull(firstValueIterator.next())
         assertNull(firstValueIterator.next())
@@ -169,9 +169,9 @@ internal class SparseListBehaviorTest {
         assertNull(interiorNullList[0])
         assertEquals("a", interiorNullList[1])
         assertEquals("b", interiorNullList[2])
-        assertThrows(NullPointerException::class.java) { interiorNullList[3] }
+        assertThrows(NullPointerException::class.java) { val _ = interiorNullList[3] }
         assertNull(interiorNullList[4])
-        assertThrows(NullPointerException::class.java) { interiorNullIterator.next() }
+        assertThrows(NullPointerException::class.java) { val _ = interiorNullIterator.next() }
         assertNull(interiorNullIterator.next())
 
         val interiorValueList = sparseListOf(null, "a", null, "b", null)
@@ -188,7 +188,7 @@ internal class SparseListBehaviorTest {
         assertEquals("b", interiorValueList[3])
         assertNull(interiorValueList[4])
         assertNull(interiorValueIterator.next())
-        assertThrows(NoSuchElementException::class.java) { interiorValueIterator.next() }
+        assertThrows(NoSuchElementException::class.java) { val _ = interiorValueIterator.next() }
 
         val trailingNullList = sparseListOf(null, "a", null, "b", null)
         val trailingNullIterator = trailingNullList.iterator()
@@ -199,7 +199,7 @@ internal class SparseListBehaviorTest {
         assertNull(trailingNullIterator.next())
         trailingNullIterator.remove()
         assertSparseListState(trailingNullList, listOf(null, "a", null, "b"))
-        assertThrows(NoSuchElementException::class.java) { trailingNullIterator.next() }
+        assertThrows(NoSuchElementException::class.java) { val _ = trailingNullIterator.next() }
 
         val repeatedRemoveList = sparseListOf(null, "a", null, "b", null)
         val repeatedRemoveIterator = repeatedRemoveList.iterator()
@@ -215,7 +215,7 @@ internal class SparseListBehaviorTest {
         assertNull(repeatedRemoveList[0])
         assertEquals("a", repeatedRemoveList[1])
         assertNull(repeatedRemoveList[2])
-        assertThrows(NoSuchElementException::class.java) { repeatedRemoveIterator.next() }
+        assertThrows(NoSuchElementException::class.java) { val _ = repeatedRemoveIterator.next() }
     }
 
     @Test
@@ -469,10 +469,10 @@ internal class SparseListBehaviorTest {
 
         val visited = IdentityHashMap<SparseListNode, Int>()
         val nodesInOrder = mutableListOf<SparseListNode>()
-        val validation = validateNode(root, null, visited, nodesInOrder, message)
-        assertEquals(expectedTreeSize, validation.size, "$message root subtree size")
+        (val validationSize = size, val validationNodeCount = nodeCount) = validateNode(root, null, visited, nodesInOrder, message)
+        assertEquals(expectedTreeSize, validationSize, "$message root subtree size")
         assertEquals(expectedTreeSize, rootSize(root), "$message root.size()")
-        assertEquals(expected.count { it != null }, validation.nodeCount, "$message non-null node count")
+        assertEquals(expected.count { it != null }, validationNodeCount, "$message non-null node count")
         assertNull(parent(root), "$message root parent")
         assertTrue(nodesInOrder.isNotEmpty(), "$message nodes")
         assertEquals(expectedTreeSize - 1, nodesInOrder.last().index, "$message last node index")
@@ -507,19 +507,27 @@ internal class SparseListBehaviorTest {
 
         val left = left(node)
         val right = right(node)
-        val leftValidation = left?.let { validateNode(it, node, visited, nodesInOrder, message) } ?: TreeValidation(0, 0, 0)
+        (
+            val leftValidationSize = size,
+            val leftValidationHeight = height,
+            val leftValidationNodeCount = nodeCount,
+        ) = left?.let { validateNode(it, node, visited, nodesInOrder, message) } ?: TreeValidation(0, 0, 0)
         nodesInOrder += node
-        val rightValidation = right?.let { validateNode(it, node, visited, nodesInOrder, message) } ?: TreeValidation(0, 0, 0)
+        (
+            val rightValidationSize = size,
+            val rightValidationHeight = height,
+            val rightValidationNodeCount = nodeCount,
+        ) = right?.let { validateNode(it, node, visited, nodesInOrder, message) } ?: TreeValidation(0, 0, 0)
 
-        assertEquals(leftValidation.size, totalLeftSize(node), "$message totalLeftSize at ${node.index}")
-        assertEquals(rightValidation.size, totalRightSize(node), "$message totalRightSize at ${node.index}")
-        val expectedHeight = 1 + maxOf(leftValidation.height, rightValidation.height)
+        assertEquals(leftValidationSize, totalLeftSize(node), "$message totalLeftSize at ${node.index}")
+        assertEquals(rightValidationSize, totalRightSize(node), "$message totalRightSize at ${node.index}")
+        val expectedHeight = 1 + maxOf(leftValidationHeight, rightValidationHeight)
         assertEquals(expectedHeight, height(node), "$message height at ${node.index}")
-        assertTrue(abs(leftValidation.height - rightValidation.height) <= 1, "$message balance at ${node.index}")
+        assertTrue(abs(leftValidationHeight - rightValidationHeight) <= 1, "$message balance at ${node.index}")
 
-        val subtreeSize = leftValidation.size + emptySpace(node) + rightValidation.size + 1
+        val subtreeSize = leftValidationSize + emptySpace(node) + rightValidationSize + 1
         assertEquals(subtreeSize, rootSize(node), "$message subtree size at ${node.index}")
-        return TreeValidation(subtreeSize, expectedHeight, leftValidation.nodeCount + rightValidation.nodeCount + 1)
+        return TreeValidation(subtreeSize, expectedHeight, leftValidationNodeCount + rightValidationNodeCount + 1)
     }
 
     private fun assertDetached(node: SparseListNode?) {

@@ -1,7 +1,6 @@
 package mediathek.controller.starter
 
 import okhttp3.ConnectionPool
-import okhttp3.Dns
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -17,7 +16,7 @@ internal class DownloadRouteSelectorTest {
         val connections = mutableListOf<Pair<String?, String>>()
         val switches = mutableListOf<String>()
         val selector = DownloadRouteSelector(
-            Dns { listOf(first, second, third) },
+            { listOf(first, second, third) },
             ConnectionPool(),
             { previous, address -> connections.add(previous to address) },
             switches::add,
@@ -42,7 +41,7 @@ internal class DownloadRouteSelectorTest {
     @Test
     fun noAlternativeLeavesTheOnlyAddressAvailable() {
         val only = address("192.0.2.1")
-        val selector = DownloadRouteSelector(Dns { listOf(only) }, ConnectionPool(), { _, _ -> }, {})
+        val selector = DownloadRouteSelector({ listOf(only) }, ConnectionPool(), { _, _ -> }, {})
         selector.lookup("example.test")
         selector.recordConnection("example.test", only)
 

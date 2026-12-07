@@ -122,9 +122,9 @@ internal class Ttml2ParserFeaturesTest {
                 "</tt>"
         val doc = Ttml2Parser().parse(writeTtml(xml))
         val runs = doc.cues.first().runs
-        assertTrue(runs.any { run -> run.text.contains("B") && run.style.bold })
-        assertTrue(runs.any { run -> run.text.contains("I") && run.style.italic })
-        assertTrue(runs.any { run -> run.text.contains("U") && run.style.underline })
+        assertTrue(runs.any { (val text, val style) -> text.contains("B") && style.bold })
+        assertTrue(runs.any { (val text, val style) -> text.contains("I") && style.italic })
+        assertTrue(runs.any { (val text, val style) -> text.contains("U") && style.underline })
     }
 
     @Test
@@ -142,10 +142,10 @@ internal class Ttml2ParserFeaturesTest {
                 "</tt>"
         val doc = Ttml2Parser().parse(writeTtml(xml))
         val runs = doc.cues.first().runs
-        assertTrue(runs.any { run -> run.text.contains("R") && Rgba(255, 0, 0, 255) == run.style.color })
-        assertTrue(runs.any { run -> run.text.contains("G") && Rgba(0, 255, 0, 255) == run.style.color })
-        assertTrue(runs.any { run -> run.text.contains("B") && Rgba(0, 0, 255, 128) == run.style.color })
-        assertTrue(runs.any { run -> run.text.contains("W") && Rgba(255, 255, 255, 255) == run.style.color })
+        assertTrue(runs.any { (val text, val style) -> text.contains("R") && Rgba(255, 0, 0, 255) == style.color })
+        assertTrue(runs.any { (val text, val style) -> text.contains("G") && Rgba(0, 255, 0, 255) == style.color })
+        assertTrue(runs.any { (val text, val style) -> text.contains("B") && Rgba(0, 0, 255, 128) == style.color })
+        assertTrue(runs.any { (val text, val style) -> text.contains("W") && Rgba(255, 255, 255, 255) == style.color })
     }
 
     @Test

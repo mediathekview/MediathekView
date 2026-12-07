@@ -44,7 +44,8 @@ internal object SleepAwareElapsedClock {
                 SystemUtils.IS_OS_WINDOWS -> windowsClock()
                 else -> return null
             }
-            clock()
+            // Probe the native clock before selecting it.
+            val _ = clock()
             clock
         } catch (_: RuntimeException) {
             null

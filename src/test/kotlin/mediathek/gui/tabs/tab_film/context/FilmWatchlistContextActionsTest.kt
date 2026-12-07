@@ -5,7 +5,6 @@ import mediathek.daten.DatenFilm
 import mediathek.daten.ListeFilme
 import mediathek.daten.watchlist.WatchlistDatabaseStorage
 import mediathek.daten.watchlist.WatchlistServices
-import mediathek.tool.notification.NotificationPublisher
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -31,7 +30,7 @@ internal class FilmWatchlistContextActionsTest {
         allFilms = ListeFilme()
         watchlist = WatchlistServices(
             allFilms,
-            NotificationPublisher { },
+            { },
             tempDir.resolve("watchlist.db"),
             WatchlistDatabaseStorage,
         )
@@ -97,10 +96,10 @@ internal class FilmWatchlistContextActionsTest {
         items.first().doClick()
         watchlist.awaitIdle()
 
-        val entry = watchlist.entriesSnapshot().single()
-        assertEquals("ARD", entry.sender)
-        assertEquals("Tagesschau", entry.thema)
-        assertEquals("", entry.title)
+        (val sender, val thema, val title) = watchlist.entriesSnapshot().single()
+        assertEquals("ARD", sender)
+        assertEquals("Tagesschau", thema)
+        assertEquals("", title)
     }
 
     @Test

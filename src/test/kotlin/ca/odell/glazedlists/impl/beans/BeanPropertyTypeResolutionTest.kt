@@ -26,43 +26,43 @@ import org.junit.jupiter.api.Test
 internal class BeanPropertyTypeResolutionTest {
     @Test
     fun `inherited generic getter resolves its concrete return type`() {
-        val property = BeanProperty(StringValueBean::class.java, "value", true, false)
+        val property = BeanProperty(StringValueBean::class.java, "value", readable = true, writable = false)
 
         assertSame(String::class.java, property.valueClass)
     }
 
     @Test
     fun `inherited generic setter resolves its concrete parameter type`() {
-        val property = BeanProperty(StringSetterBean::class.java, "value", false, true)
+        val property = BeanProperty(StringSetterBean::class.java, "value", readable = false, writable = true)
 
         assertSame(String::class.java, property.valueClass)
     }
 
     @Test
     fun `dotted property resolves an inherited generic intermediate getter`() {
-        val property = BeanProperty(StringContainer::class.java, "nested.label", true, false)
+        val property = BeanProperty(StringContainer::class.java, "nested.label", readable = true, writable = false)
 
         assertSame(String::class.java, property.valueClass)
-        assertEquals("nested value", property.get(StringContainer()))
+        assertEquals("nested value", property[StringContainer()])
     }
 
     @Test
     fun `parameterized getter resolves to its raw return class`() {
-        val property = BeanProperty(StringListBean::class.java, "values", true, false)
+        val property = BeanProperty(StringListBean::class.java, "values", readable = true, writable = false)
 
         assertSame(List::class.java, property.valueClass)
     }
 
     @Test
     fun `unresolved generic getter falls back to Object`() {
-        val property = BeanProperty(GenericValueBean::class.java, "value", true, false)
+        val property = BeanProperty(GenericValueBean::class.java, "value", readable = true, writable = false)
 
         assertSame(Any::class.java, property.valueClass)
     }
 
     @Test
     fun `inherited generic array getter resolves its concrete array type`() {
-        val property = BeanProperty(StringArrayBean::class.java, "values", true, false)
+        val property = BeanProperty(StringArrayBean::class.java, "values", readable = true, writable = false)
 
         assertSame(emptyArray<String>().javaClass, property.valueClass)
     }

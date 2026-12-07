@@ -129,7 +129,7 @@ internal class DatenDownloadTest {
             "--target ** --url %f --rtmp %F --path %a --name %b --web %w --subtitle \"%u\"",
         )
 
-        val invocation = DownloadProgramInvocationBuilder.build(
+        (val command, val commandArray) = DownloadProgramInvocationBuilder.build(
             downloadType = DownloadType.PROGRAM,
             program = program,
             request = DownloadInvocationRequest(
@@ -147,13 +147,13 @@ internal class DatenDownloadTest {
             "program --target /tmp/download.mp4 --url https://example.invalid/download.mp4 " +
                 "--rtmp rtmp://example.invalid/download --path /tmp --name download.mp4 " +
                 "--web https://example.invalid/film --subtitle \"$subtitleUrl\"",
-            invocation.command,
+            command,
         )
         assertEquals(
             "program<>--target<>/tmp/download.mp4<>--url<>https://example.invalid/download.mp4" +
                 "<>--rtmp<>rtmp://example.invalid/download<>--path<>/tmp<>--name<>download.mp4" +
                 "<>--web<>https://example.invalid/film<>--subtitle<>\"$subtitleUrl\"",
-            invocation.commandArray,
+            commandArray,
         )
     }
 
@@ -189,7 +189,7 @@ internal class DatenDownloadTest {
             "-i %f -c copy -bsf:a aac_adtstoasc **",
         )
 
-        val invocation = DownloadProgramInvocationBuilder.build(
+        (val automaticArteHlsProgramMap, val command, val commandArray) = DownloadProgramInvocationBuilder.build(
             downloadType = DownloadType.PROGRAM,
             program = program,
             request = DownloadInvocationRequest(
@@ -204,16 +204,16 @@ internal class DatenDownloadTest {
             ),
         )
 
-        assertTrue(invocation.automaticArteHlsProgramMap)
+        assertTrue(automaticArteHlsProgramMap)
         assertEquals(
             "ffmpeg -i https://manifest-arte.akamaized.net/api/manifest/v1/Generate/id/de/XQ+KS+CHEV1/video.m3u8 " +
                 "-map p:$programId -map -0:s -c copy -bsf:a aac_adtstoasc /tmp/video.mp4",
-            invocation.command,
+            command,
         )
         assertEquals(
             "ffmpeg<>-i<>https://manifest-arte.akamaized.net/api/manifest/v1/Generate/id/de/XQ+KS+CHEV1/video.m3u8" +
                 "<>-map<>p:$programId<>-map<>-0:s<>-c<>copy<>-bsf:a<>aac_adtstoasc<>/tmp/video.mp4",
-            invocation.commandArray,
+            commandArray,
         )
     }
 
@@ -255,7 +255,7 @@ internal class DatenDownloadTest {
             addProg(DatenProg("Program", "program", "--target **"))
         }
 
-        val target = DownloadTargetBuilder.build(
+        (val fileName, val path, val pathFileName) = DownloadTargetBuilder.build(
             DownloadTargetRequest(
                 pSet = programSet,
                 film = film,
@@ -268,10 +268,10 @@ internal class DatenDownloadTest {
             ),
         )
 
-        assertEquals("Sender One-Topic One-Title One.mp4", target.fileName)
+        assertEquals("Sender One-Topic One-Title One.mp4", fileName)
         val expectedPath = Path.of("/downloads", "Sender One", "Topic One")
-        assertEquals(expectedPath.toString(), target.path)
-        assertEquals(expectedPath.resolve("Sender One-Topic One-Title One.mp4").toString(), target.pathFileName)
+        assertEquals(expectedPath.toString(), path)
+        assertEquals(expectedPath.resolve("Sender One-Topic One-Title One.mp4").toString(), pathFileName)
     }
 
     @Test
@@ -535,9 +535,9 @@ internal class DatenDownloadTest {
                 "",
                 chosenPath,
                 "",
-                true,
-                true,
-                ReplacementRules().apply { add(" ", "_") },
+                info = true,
+                subtitle = true,
+                replacementRules = ReplacementRules().apply { add(" ", "_") },
             )
 
             assertEquals("Topic_One-Title_One.mp4", download.targetFileName)
@@ -561,7 +561,7 @@ internal class DatenDownloadTest {
             isThemaAnlegen = true
         }
         return if (withFlags) {
-            DatenDownload(programSet, film, DownloadSource.DOWNLOAD, null, "", "", "", true, true, rules)
+            DatenDownload(programSet, film, DownloadSource.DOWNLOAD, null, "", "", "", info = true, subtitle = true, replacementRules = rules)
         } else {
             DatenDownload(programSet, film, DownloadSource.DOWNLOAD, null, "", "", "", rules)
         }

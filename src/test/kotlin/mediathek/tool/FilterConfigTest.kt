@@ -88,7 +88,7 @@ internal class FilterConfigTest {
 
         config.setCurrentFilter(firstFilterID)
 
-        Assertions.assertEquals(config.currentFilterID, firstFilterID)
+        Assertions.assertEquals(firstFilterID, config.currentFilterID)
         Assertions.assertTrue(config.isDontShowAbos)
         Assertions.assertTrue(config.isShowNewOnly)
         Assertions.assertEquals(42.0, config.filmLengthMax)
@@ -415,7 +415,7 @@ internal class FilterConfigTest {
         )
         filters.forEach(filterConfig::addNewFilter)
         filterConfig.setCurrentFilter(filter2.id)
-        Assertions.assertEquals(filterConfig.currentFilter, filter2)
+        Assertions.assertEquals(filter2, filterConfig.currentFilter)
     }
 
     @DisplayName("Check if current filter could be renamed")
@@ -507,7 +507,7 @@ internal class FilterConfigTest {
 
         filterConfig.setCurrentFilter(filter2)
 
-        Assertions.assertEquals(filter.get(), filter2)
+        Assertions.assertEquals(filter2, filter.get())
     }
 
     @DisplayName("Check if current filter observer callback is called when current filter is deleted")
@@ -524,7 +524,7 @@ internal class FilterConfigTest {
 
         filterConfig.deleteFilter(filter1)
 
-        Assertions.assertEquals(filter.get(), filter2)
+        Assertions.assertEquals(filter2, filter.get())
     }
 
     private class TestFilterConfiguration(configuration: Configuration) : FilterConfiguration(configuration)

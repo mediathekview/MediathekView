@@ -45,7 +45,7 @@ internal class SwingFilterDialogFilterSwitchTest {
 
         val scanStarted = CountDownLatch(1)
         val releaseScan = CountDownLatch(1)
-        val setup = createDialogSetup {
+        (val comboBox, val secondFilter, val controller, val dialog, val model) = createDialogSetup {
             scanStarted.countDown()
             releaseScan.await(5, TimeUnit.SECONDS)
             emptyList()
@@ -56,17 +56,17 @@ internal class SwingFilterDialogFilterSwitchTest {
 
             val elapsed = measureTime {
                 onEdt {
-                    setup.comboBox.selectedItem = setup.secondFilter
+                    comboBox.selectedItem = secondFilter
                 }
             }
 
             assertTrue(elapsed < 500.milliseconds, "filter switch blocked the EDT for $elapsed")
-            assertEquals(setup.secondFilter, setup.controller.currentFilter())
+            assertEquals(secondFilter, controller.currentFilter())
         } finally {
             releaseScan.countDown()
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -75,23 +75,29 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `combo box switch applies selected filter and requests table reload`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
-        val secondFilter = setup.secondFilter
+        (
+            val secondFilter,
+            val setupComboBox = comboBox,
+            val setupController = controller,
+            val setupReloadRequester = reloadRequester,
+            val setupDialog = dialog,
+            val setupModel = model,
+        ) = createDialogSetup()
 
         try {
             onEdt {
-                setup.comboBox.selectedItem = secondFilter
+                setupComboBox.selectedItem = secondFilter
             }
             onEdt {}
 
-            assertEquals(secondFilter, setup.controller.currentFilter())
-            assertEquals(true, setup.controller.state().showNewOnly)
-            assertEquals(1, setup.reloadRequester.tableReloadRequests)
-            assertEquals(0, setup.reloadRequester.zeitraumReloadRequests)
+            assertEquals(secondFilter, setupController.currentFilter())
+            assertEquals(true, setupController.state().showNewOnly)
+            assertEquals(1, setupReloadRequester.tableReloadRequests)
+            assertEquals(0, setupReloadRequester.zeitraumReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                setupDialog.dispose()
+                setupModel.close()
             }
         }
     }
@@ -100,23 +106,29 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `combo box switch to zeitraum filter requests zeitraum reload`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
-        val zeitraumFilter = setup.zeitraumFilter
+        (
+            val zeitraumFilter,
+            val setupComboBox = comboBox,
+            val setupController = controller,
+            val setupReloadRequester = reloadRequester,
+            val setupDialog = dialog,
+            val setupModel = model,
+        ) = createDialogSetup()
 
         try {
             onEdt {
-                setup.comboBox.selectedItem = zeitraumFilter
+                setupComboBox.selectedItem = zeitraumFilter
             }
             onEdt {}
 
-            assertEquals(zeitraumFilter, setup.controller.currentFilter())
-            assertEquals("7", setup.controller.state().zeitraum)
-            assertEquals(0, setup.reloadRequester.tableReloadRequests)
-            assertEquals(1, setup.reloadRequester.zeitraumReloadRequests)
+            assertEquals(zeitraumFilter, setupController.currentFilter())
+            assertEquals("7", setupController.state().zeitraum)
+            assertEquals(0, setupReloadRequester.tableReloadRequests)
+            assertEquals(1, setupReloadRequester.zeitraumReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                setupDialog.dispose()
+                setupModel.close()
             }
         }
     }
@@ -125,27 +137,27 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `adding a filter and selecting it updates dialog state without duplicate reload`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val reloadRequester, val controller, val model, val comboBox, val dialog) = createDialogSetup()
 
         try {
-            val tableReloadsBeforeAdd = setup.reloadRequester.tableReloadRequests
-            val addedFilter = when (val result = setup.controller.addFilter("Added Filter")) {
+            val tableReloadsBeforeAdd = reloadRequester.tableReloadRequests
+            val addedFilter = when (val result = controller.addFilter("Added Filter")) {
                 is FilmFilterController.AddFilterResult.Added -> result.filter
                 FilmFilterController.AddFilterResult.NameAlreadyExists -> error("filter name unexpectedly existed")
             }
 
             onEdt {
-                setup.model.selectedItem = addedFilter
+                model.selectedItem = addedFilter
             }
             onEdt {}
 
-            assertEquals(addedFilter, setup.controller.currentFilter())
-            assertEquals(addedFilter, setup.comboBox.selectedItem)
-            assertEquals(tableReloadsBeforeAdd, setup.reloadRequester.tableReloadRequests)
+            assertEquals(addedFilter, controller.currentFilter())
+            assertEquals(addedFilter, comboBox.selectedItem)
+            assertEquals(tableReloadsBeforeAdd, reloadRequester.tableReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -184,28 +196,28 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `cloning current filter copies state and selects cloned filter`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val comboBox, val zeitraumFilter, val dialog, val controller, val reloadRequester, val model) = createDialogSetup()
 
         try {
             onEdt {
-                setup.comboBox.selectedItem = setup.zeitraumFilter
+                comboBox.selectedItem = zeitraumFilter
             }
             onEdt {}
 
             onEdt {
-                triggerCloneCurrentFilter(setup.dialog)
+                triggerCloneCurrentFilter(dialog)
             }
             onEdt {}
 
-            assertEquals("Filter 3 Kopie", setup.controller.currentFilter().name)
-            assertEquals("7", setup.controller.state().zeitraum)
-            assertEquals(setup.controller.currentFilter(), setup.comboBox.selectedItem)
-            assertEquals(1, setup.reloadRequester.tableReloadRequests)
-            assertEquals(1, setup.reloadRequester.zeitraumReloadRequests)
+            assertEquals("Filter 3 Kopie", controller.currentFilter().name)
+            assertEquals("7", controller.state().zeitraum)
+            assertEquals(controller.currentFilter(), comboBox.selectedItem)
+            assertEquals(1, reloadRequester.tableReloadRequests)
+            assertEquals(1, reloadRequester.zeitraumReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -214,31 +226,31 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `deleting current filter updates combo box selection`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val comboBox, val secondFilter, val reloadRequester, val dialog, val controller, val model) = createDialogSetup()
 
         try {
             onEdt {
-                setup.comboBox.selectedItem = setup.secondFilter
+                comboBox.selectedItem = secondFilter
             }
             onEdt {}
 
-            val tableReloadsBeforeDelete = setup.reloadRequester.tableReloadRequests
-            val zeitraumReloadsBeforeDelete = setup.reloadRequester.zeitraumReloadRequests
+            val tableReloadsBeforeDelete = reloadRequester.tableReloadRequests
+            val zeitraumReloadsBeforeDelete = reloadRequester.zeitraumReloadRequests
 
             onEdt {
-                triggerDeleteCurrentFilter(setup.dialog)
+                triggerDeleteCurrentFilter(dialog)
             }
             onEdt {}
 
-            assertEquals("Filter 1", setup.controller.currentFilter().name)
-            assertEquals(setup.controller.currentFilter(), setup.comboBox.selectedItem)
-            assertFalse(setup.controller.availableFilters().any { it == setup.secondFilter })
-            assertEquals(tableReloadsBeforeDelete + 1, setup.reloadRequester.tableReloadRequests)
-            assertEquals(zeitraumReloadsBeforeDelete, setup.reloadRequester.zeitraumReloadRequests)
+            assertEquals("Filter 1", controller.currentFilter().name)
+            assertEquals(controller.currentFilter(), comboBox.selectedItem)
+            assertFalse(controller.availableFilters().any { it == secondFilter })
+            assertEquals(tableReloadsBeforeDelete + 1, reloadRequester.tableReloadRequests)
+            assertEquals(zeitraumReloadsBeforeDelete, reloadRequester.zeitraumReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -247,19 +259,19 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `renaming current filter updates selected combo box entry`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val controller, val comboBox, val dialog, val model) = createDialogSetup()
 
         try {
-            val renameResult = setup.controller.renameCurrentFilter("Renamed Filter 1")
+            val renameResult = controller.renameCurrentFilter("Renamed Filter 1")
             onEdt {}
 
             assertEquals(FilmFilterController.RenameFilterResult.Renamed, renameResult)
-            assertEquals("Renamed Filter 1", setup.controller.currentFilter().name)
-            assertEquals("Renamed Filter 1", (setup.comboBox.selectedItem as FilterDTO).name)
+            assertEquals("Renamed Filter 1", controller.currentFilter().name)
+            assertEquals("Renamed Filter 1", (comboBox.selectedItem as FilterDTO).name)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -290,32 +302,32 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `reset current filter action resets selected filter state and keeps selection`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val comboBox, val secondFilter, val controller, val reloadRequester, val dialog, val model) = createDialogSetup()
 
         try {
             onEdt {
-                setup.comboBox.selectedItem = setup.secondFilter
+                comboBox.selectedItem = secondFilter
             }
             onEdt {}
 
-            assertEquals(true, setup.controller.state().showNewOnly)
-            val tableReloadsBeforeReset = setup.reloadRequester.tableReloadRequests
-            val zeitraumReloadsBeforeReset = setup.reloadRequester.zeitraumReloadRequests
+            assertEquals(true, controller.state().showNewOnly)
+            val tableReloadsBeforeReset = reloadRequester.tableReloadRequests
+            val zeitraumReloadsBeforeReset = reloadRequester.zeitraumReloadRequests
 
             onEdt {
-                triggerResetCurrentFilter(setup.dialog)
+                triggerResetCurrentFilter(dialog)
             }
             onEdt {}
 
-            assertEquals(setup.secondFilter, setup.controller.currentFilter())
-            assertEquals(setup.secondFilter, setup.comboBox.selectedItem)
-            assertEquals(false, setup.controller.state().showNewOnly)
-            assertEquals(tableReloadsBeforeReset + 1, setup.reloadRequester.tableReloadRequests)
-            assertEquals(zeitraumReloadsBeforeReset, setup.reloadRequester.zeitraumReloadRequests)
+            assertEquals(secondFilter, controller.currentFilter())
+            assertEquals(secondFilter, comboBox.selectedItem)
+            assertEquals(false, controller.state().showNewOnly)
+            assertEquals(tableReloadsBeforeReset + 1, reloadRequester.tableReloadRequests)
+            assertEquals(zeitraumReloadsBeforeReset, reloadRequester.zeitraumReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -324,33 +336,33 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `reset current filter action restores saved values after a live checkbox edit`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val controller, val dialog, val reloadRequester, val model) = createDialogSetup()
 
         try {
-            assertEquals(false, setup.controller.state().showNewOnly)
+            assertEquals(false, controller.state().showNewOnly)
 
             onEdt {
-                showNewOnlyCheckBox(setup.dialog).doClick()
+                showNewOnlyCheckBox(dialog).doClick()
             }
             onEdt {}
 
-            assertEquals(true, setup.controller.state().showNewOnly)
-            val tableReloadsBeforeReset = setup.reloadRequester.tableReloadRequests
-            val zeitraumReloadsBeforeReset = setup.reloadRequester.zeitraumReloadRequests
+            assertEquals(true, controller.state().showNewOnly)
+            val tableReloadsBeforeReset = reloadRequester.tableReloadRequests
+            val zeitraumReloadsBeforeReset = reloadRequester.zeitraumReloadRequests
 
             onEdt {
-                triggerResetCurrentFilter(setup.dialog)
+                triggerResetCurrentFilter(dialog)
             }
             onEdt {}
 
-            assertEquals("Filter 1", setup.controller.currentFilter().name)
-            assertEquals(false, setup.controller.state().showNewOnly)
-            assertEquals(tableReloadsBeforeReset + 1, setup.reloadRequester.tableReloadRequests)
-            assertEquals(zeitraumReloadsBeforeReset, setup.reloadRequester.zeitraumReloadRequests)
+            assertEquals("Filter 1", controller.currentFilter().name)
+            assertEquals(false, controller.state().showNewOnly)
+            assertEquals(tableReloadsBeforeReset + 1, reloadRequester.tableReloadRequests)
+            assertEquals(zeitraumReloadsBeforeReset, reloadRequester.zeitraumReloadRequests)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -359,34 +371,34 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `locked dialog applies checkbox change without persisting it to selected filter`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val controller, val dialog, val comboBox, val secondFilter, val model) = createDialogSetup()
 
         try {
-            assertFalse(setup.controller.state().showNewOnly)
+            assertFalse(controller.state().showNewOnly)
 
             onEdt {
-                lockCurrentFilterCheckBox(setup.dialog).doClick()
-                showNewOnlyCheckBox(setup.dialog).doClick()
+                lockCurrentFilterCheckBox(dialog).doClick()
+                showNewOnlyCheckBox(dialog).doClick()
             }
             onEdt {}
 
-            assertTrue(setup.controller.areCurrentFilterChangesLocked())
-            assertTrue(setup.controller.state().showNewOnly)
+            assertTrue(controller.areCurrentFilterChangesLocked())
+            assertTrue(controller.state().showNewOnly)
 
             onEdt {
-                setup.comboBox.selectedItem = setup.secondFilter
+                comboBox.selectedItem = secondFilter
             }
             onEdt {}
             onEdt {
-                setup.comboBox.selectedItem = setup.controller.availableFilters().first()
+                comboBox.selectedItem = controller.availableFilters().first()
             }
             onEdt {}
 
-            assertFalse(setup.controller.state().showNewOnly)
+            assertFalse(controller.state().showNewOnly)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }
@@ -395,35 +407,35 @@ internal class SwingFilterDialogFilterSwitchTest {
     fun `lock checkbox follows persisted state of selected filter`() {
         assumeUiAvailable()
 
-        val setup = createDialogSetup()
+        (val dialog, val controller, val comboBox, val secondFilter, val model) = createDialogSetup()
 
         try {
             onEdt {
-                lockCurrentFilterCheckBox(setup.dialog).doClick()
+                lockCurrentFilterCheckBox(dialog).doClick()
             }
             onEdt {}
 
-            assertTrue(setup.controller.areCurrentFilterChangesLocked())
+            assertTrue(controller.areCurrentFilterChangesLocked())
 
             onEdt {
-                setup.comboBox.selectedItem = setup.secondFilter
+                comboBox.selectedItem = secondFilter
             }
             onEdt {}
 
-            assertFalse(setup.controller.areCurrentFilterChangesLocked())
-            assertFalse(lockCurrentFilterCheckBox(setup.dialog).isSelected)
+            assertFalse(controller.areCurrentFilterChangesLocked())
+            assertFalse(lockCurrentFilterCheckBox(dialog).isSelected)
 
             onEdt {
-                setup.comboBox.selectedItem = setup.controller.availableFilters().first()
+                comboBox.selectedItem = controller.availableFilters().first()
             }
             onEdt {}
 
-            assertTrue(setup.controller.areCurrentFilterChangesLocked())
-            assertTrue(lockCurrentFilterCheckBox(setup.dialog).isSelected)
+            assertTrue(controller.areCurrentFilterChangesLocked())
+            assertTrue(lockCurrentFilterCheckBox(dialog).isSelected)
         } finally {
             onEdt {
-                setup.dialog.dispose()
-                setup.model.close()
+                dialog.dispose()
+                model.close()
             }
         }
     }

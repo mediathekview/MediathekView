@@ -32,7 +32,7 @@ class ApplicationWindowStateConfigurationTest {
             Dialog("ui.bookmark-dialog", windows::setBookmarkDialogBounds) { it.bookmarkDialogBounds },
         )
 
-        for ((index, dialog) in dialogs.withIndex()) {
+        for ([index, dialog] in dialogs.withIndex()) {
             dialog.write(-400 + index, 10 + index, 500 + index, 300 + index)
         }
         windows.bandwidthMonitorVisible = true
@@ -43,7 +43,7 @@ class ApplicationWindowStateConfigurationTest {
 
         val stored = XMLConfiguration().also { FileHandler(it).load(directory.resolve("settings.xml").toFile()) }
         val reopened = configuration().windowStateConfiguration
-        for ((index, dialog) in dialogs.withIndex()) {
+        for ([index, dialog] in dialogs.withIndex()) {
             val expected = WindowBounds(-400 + index, 10 + index, 500 + index, 300 + index)
             assertEquals(expected.x, stored.getInt("${dialog.keyPrefix}${dialog.locationSuffix}.x"))
             assertEquals(expected.y, stored.getInt("${dialog.keyPrefix}${dialog.locationSuffix}.y"))

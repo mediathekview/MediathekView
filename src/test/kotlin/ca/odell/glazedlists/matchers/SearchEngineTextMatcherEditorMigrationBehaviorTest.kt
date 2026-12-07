@@ -5,9 +5,9 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 internal class SearchEngineTextMatcherEditorMigrationBehaviorTest {
-    private val fullText = TextFilterator<TestEntry> { values, entry ->
-        values += entry.title
-        values += entry.city
+    private val fullText = TextFilterator<TestEntry> { values, (val title, val city) ->
+        values += title
+        values += city
     }
     private val city = TextFilterator<TestEntry> { values, entry -> values += entry.city }
 

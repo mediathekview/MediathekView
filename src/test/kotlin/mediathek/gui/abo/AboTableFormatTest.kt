@@ -235,8 +235,7 @@ class AboTableFormatTest {
                     AboTableColumnSettings(table, binding::clearSorting).load()
 
                     assertThrows(IllegalArgumentException::class.java) {
-                        table.convertColumnIndexToView(DatenAbo.ABO_ZIELPFAD).takeIf { it >= 0 }
-                            ?: throw IllegalArgumentException()
+                        require(table.convertColumnIndexToView(DatenAbo.ABO_ZIELPFAD) >= 0)
                     }
                 } finally {
                     binding.dispose()

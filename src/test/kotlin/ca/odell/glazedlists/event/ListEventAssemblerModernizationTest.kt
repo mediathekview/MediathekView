@@ -662,11 +662,11 @@ internal class ListEventAssemblerModernizationTest {
     fun forwardEventAcceptsARealEventFromAnotherSourceAndResetsOnlyTheOriginalCursor() {
         val firstValue = Any()
         val secondValue = Any()
-        val producer = pendingEvent {
+        (val producerEvent = event, val producerAssembler = assembler) = pendingEvent {
             it.elementInserted(0, firstValue)
             it.elementInserted(1, secondValue)
         }
-        val copy = producer.event.copy()
+        val copy = producerEvent.copy()
         assertTrue(copy.next())
         assertEquals(0, copy.index)
 
@@ -679,7 +679,7 @@ internal class ListEventAssemblerModernizationTest {
             }
         }
 
-        consumer.forwardEvent(producer.event)
+        consumer.forwardEvent(producerEvent)
 
         assertEquals(
             listOf(
@@ -688,23 +688,23 @@ internal class ListEventAssemblerModernizationTest {
             ),
             forwarded,
         )
-        assertTrue(producer.event.next())
-        assertEquals(0, producer.event.index)
+        assertTrue(producerEvent.next())
+        assertEquals(0, producerEvent.index)
         assertEquals(0, copy.index)
         assertTrue(copy.next())
         assertEquals(1, copy.index)
 
-        producer.assembler.discardEvent()
+        producerAssembler.discardEvent()
     }
 
     @Test
     fun forwardedReorderRetainsTheOriginalMapAliasAndDoesNotResetTheSourceCursor() {
         val reorderMap = intArrayOf(2, 1, 0)
-        val producer = pendingEvent(sourceSize = 3) {
+        (val producerEvent = event, val producerAssembler = assembler) = pendingEvent(sourceSize = 3) {
             it.reorder(reorderMap)
         }
-        assertTrue(producer.event.nextBlock())
-        assertEquals(0, producer.event.index)
+        assertTrue(producerEvent.nextBlock())
+        assertEquals(0, producerEvent.index)
 
         val consumerSource = BasicEventList<Any>()
         val consumer = ListEventAssembler(consumerSource, consumerSource.publisher)
@@ -717,11 +717,11 @@ internal class ListEventAssemblerModernizationTest {
             }
         }
 
-        consumer.forwardEvent(producer.event)
+        consumer.forwardEvent(producerEvent)
 
-        assertEquals(0, producer.event.index)
-        assertTrue(producer.event.nextBlock())
-        assertEquals(0, producer.event.index)
+        assertEquals(0, producerEvent.index)
+        assertTrue(producerEvent.nextBlock())
+        assertEquals(0, producerEvent.index)
         assertEquals(
             listOf(
                 BlockChange(ListEvent.DELETE, 0, 2),
@@ -730,7 +730,7 @@ internal class ListEventAssemblerModernizationTest {
             forwardedBlocks,
         )
 
-        producer.assembler.discardEvent()
+        producerAssembler.discardEvent()
     }
 
     @Test
@@ -738,35 +738,35 @@ internal class ListEventAssemblerModernizationTest {
         val firstValue = Any()
         val secondValue = Any()
         val thirdValue = Any()
-        val producer = pendingEvent {
+        (val producerEvent = event, val producerAssembler = assembler) = pendingEvent {
             it.elementInserted(0, firstValue)
             it.elementInserted(1, secondValue)
             it.elementInserted(2, thirdValue)
         }
-        assertTrue(producer.event.next())
-        assertEquals(0, producer.event.index)
-        assertSame(firstValue, producer.event.newValue)
+        assertTrue(producerEvent.next())
+        assertEquals(0, producerEvent.index)
+        assertSame(firstValue, producerEvent.newValue)
 
         val consumerSource = BasicEventList<Any>()
         val consumer = ListEventAssembler(consumerSource, consumerSource.publisher)
         val forwarded = mutableListOf<Change>()
         consumer.addListEventListener { event -> forwarded += snapshotChanges(event) }
 
-        consumer.forwardEvent(producer.event)
+        consumer.forwardEvent(producerEvent)
 
         assertEquals(listOf(1, 2), forwarded.map(Change::index))
         assertSame(secondValue, forwarded[0].newValue)
         assertSame(thirdValue, forwarded[1].newValue)
-        assertTrue(producer.event.next())
-        assertEquals(0, producer.event.index)
-        assertSame(firstValue, producer.event.newValue)
+        assertTrue(producerEvent.next())
+        assertEquals(0, producerEvent.index)
+        assertSame(firstValue, producerEvent.newValue)
 
-        producer.assembler.discardEvent()
+        producerAssembler.discardEvent()
     }
 
     @Test
     fun forwardEventInsideAllowedNestingPublishesOnlyWhenTheOuterEventCommits() {
-        val producer = pendingEvent(sourceSize = 1) {
+        (val producerEvent = event, val producerAssembler = assembler) = pendingEvent(sourceSize = 1) {
             it.elementUpdated(0, "old", "new")
         }
         val consumerSource = BasicEventList<Any>()
@@ -781,7 +781,7 @@ internal class ListEventAssemblerModernizationTest {
         }
 
         consumer.beginEvent(true)
-        consumer.forwardEvent(producer.event)
+        consumer.forwardEvent(producerEvent)
         assertTrue(consumer.isEventInProgress())
         assertTrue(batches.isEmpty())
 
@@ -794,7 +794,7 @@ internal class ListEventAssemblerModernizationTest {
             batches,
         )
 
-        producer.assembler.discardEvent()
+        producerAssembler.discardEvent()
     }
 
     @Test
@@ -897,7 +897,7 @@ internal class ListEventAssemblerModernizationTest {
 
     @Test
     fun forwardEventInsideDisallowedNestingFailsWithTheCurrentThreadName() {
-        val producer = pendingEvent {
+        (val producerEvent = event, val producerAssembler = assembler) = pendingEvent {
             it.elementInserted(0, "value")
         }
         val consumerSource = BasicEventList<Any>()
@@ -905,7 +905,7 @@ internal class ListEventAssemblerModernizationTest {
 
         consumer.beginEvent()
         val failure = assertThrows(ConcurrentModificationException::class.java) {
-            consumer.forwardEvent(producer.event)
+            consumer.forwardEvent(producerEvent)
         }
         assertEquals(
             "Cannot begin a new event while another event is in progress by thread, ${Thread.currentThread().name}",
@@ -914,7 +914,7 @@ internal class ListEventAssemblerModernizationTest {
         assertTrue(consumer.isEventInProgress())
         consumer.discardEvent()
 
-        producer.assembler.discardEvent()
+        producerAssembler.discardEvent()
     }
 
     @Test
@@ -1022,7 +1022,7 @@ internal class ListEventAssemblerModernizationTest {
         publisher.setRelatedSubject(secondListener, first)
 
         val failure = assertThrows(IllegalStateException::class.java) {
-            third.addListEventListener(ListEventListener<String> {})
+            third.addListEventListener(ListEventListener {})
         }
         assertTrue(failure.message!!.startsWith("Listener cycle detected"))
 

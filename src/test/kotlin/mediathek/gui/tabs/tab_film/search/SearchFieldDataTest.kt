@@ -27,17 +27,17 @@ internal class SearchFieldDataTest {
     fun evaluateThemaTitel() {
         var data = SearchFieldData("Axel,Prahl", SearchControlFieldMode.THEMA_TITEL)
         var res = data.evaluateThemaTitel()
-        assertEquals(res[0], "axel")
-        assertEquals(res[1], "prahl")
+        assertEquals("axel", res[0])
+        assertEquals("prahl", res[1])
 
         data = SearchFieldData("Axel Prahl", SearchControlFieldMode.THEMA_TITEL)
         res = data.evaluateThemaTitel()
-        assertEquals(res[0], "axel prahl")
+        assertEquals("axel prahl", res[0])
     }
 
     @Test
     fun searchFieldText() {
         val data = SearchFieldData("testStr", SearchControlFieldMode.THEMA_TITEL)
-        assertEquals(data.searchFieldText, "testStr")
+        assertEquals("testStr", data.searchFieldText)
     }
 }

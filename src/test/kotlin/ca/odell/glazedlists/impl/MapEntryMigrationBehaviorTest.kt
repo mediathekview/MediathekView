@@ -31,7 +31,7 @@ internal class MapEntryMigrationBehaviorTest {
         val map = GroupingListMultiMap(
             source,
             { it.substring(0, 1) },
-            Comparator.naturalOrder<String>(),
+            Comparator.naturalOrder(),
         )
         val entry = map.entries.first { it.key == "a" }
         val expected = AbstractMap.SimpleEntry("a", listOf("a1", "a2"))

@@ -150,7 +150,7 @@ class ArteLocaleBadgeTest {
 
     private fun renderSenderCell(
         sender: String,
-        renderer: FilmCellRenderer = FilmSenderCellRenderer(FilmTableAppearance(false, true, false)),
+        renderer: FilmCellRenderer = FilmSenderCellRenderer(FilmTableAppearance(lineBreak = false, showSenderIcons = true, useSmallSenderIcons = false)),
     ): BufferedImage {
         val film = DatenFilm().apply { this.sender = sender }
         val films = BasicEventList<DatenFilm>().apply { add(film) }
@@ -160,7 +160,7 @@ class ArteLocaleBadgeTest {
                 rowHeight = CELL_HEIGHT
                 columnModel.getColumn(0).width = CELL_WIDTH
             }
-            renderer.getTableCellRendererComponent(table, sender, false, false, 0, 0)
+            renderer.getTableCellRendererComponent(table, sender, isSelected = false, hasFocus = false, row = 0, column = 0)
             renderer.size = Dimension(CELL_WIDTH, CELL_HEIGHT)
             val image = BufferedImage(CELL_WIDTH, CELL_HEIGHT, BufferedImage.TYPE_INT_ARGB)
             val graphics = image.createGraphics()
@@ -176,7 +176,7 @@ class ArteLocaleBadgeTest {
         }
     }
 
-    private class SenderIconOnlyRenderer : FilmCellRenderer(FilmTableAppearance(false, true, false)) {
+    private class SenderIconOnlyRenderer : FilmCellRenderer(FilmTableAppearance(lineBreak = false, showSenderIcons = true, useSmallSenderIcons = false)) {
         override fun renderFilmCell(
             table: JTable,
             value: Any?,
@@ -194,7 +194,7 @@ class ArteLocaleBadgeTest {
     private companion object {
         const val CELL_WIDTH = 100
         const val CELL_HEIGHT = 30
-        val SOLID_COLOR = Color.MAGENTA
+        val SOLID_COLOR: Color = Color.MAGENTA
         val SENDER_TABLE_FORMAT = object : TableFormat<DatenFilm> {
             override fun getColumnCount(): Int = 1
 

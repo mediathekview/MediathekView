@@ -19,14 +19,14 @@ class ArdOnlineSearchServiceTest {
         )
         val service = ArdOnlineSearchService(http)
 
-        val page = service.search(OnlineSearchRequest(OnlineSearchProvider.ARD, "tatort"))
+        (val results, val nextToken) = service.search(OnlineSearchRequest(OnlineSearchProvider.ARD, "tatort"))
 
-        assertEquals(1, page.results.size)
-        assertEquals("1", page.nextToken)
-        assertEquals(OnlineSearchProvider.ARD, page.results.single().provider)
-        assertEquals("Testfilm", page.results.single().title)
-        assertEquals("https://cdn.example/ard.mp4", page.results.single().normalQualityUrl)
-        assertEquals(Duration.ofMinutes(90), page.results.single().duration)
+        assertEquals(1, results.size)
+        assertEquals("1", nextToken)
+        assertEquals(OnlineSearchProvider.ARD, results.single().provider)
+        assertEquals("Testfilm", results.single().title)
+        assertEquals("https://cdn.example/ard.mp4", results.single().normalQualityUrl)
+        assertEquals(Duration.ofMinutes(90), results.single().duration)
     }
 
     @Test
@@ -44,10 +44,10 @@ class ArdOnlineSearchServiceTest {
         )
         val service = ArdOnlineSearchService(http)
 
-        val result = service.search(OnlineSearchRequest(OnlineSearchProvider.ARD, "quality")).results.single()
+        (val normalQualityUrl, val highQualityUrl) = service.search(OnlineSearchRequest(OnlineSearchProvider.ARD, "quality")).results.single()
 
-        assertEquals("https://cdn.example/960.mp4", result.normalQualityUrl)
-        assertEquals("https://cdn.example/1920.mp4", result.highQualityUrl)
+        assertEquals("https://cdn.example/960.mp4", normalQualityUrl)
+        assertEquals("https://cdn.example/1920.mp4", highQualityUrl)
     }
 
     @Test

@@ -110,7 +110,7 @@ internal class GlazedListsBehaviorTest {
         assertSame(GlazedLists.booleanComparator(), GlazedLists.booleanComparator())
         assertSame(GlazedLists.comparableComparator<String>(), GlazedLists.comparableComparator<String>())
         assertSame(GlazedLists.reverseComparator<String>(), GlazedLists.reverseComparator<String>())
-        assertSame(String.CASE_INSENSITIVE_ORDER, GlazedLists.caseInsensitiveComparator())
+        assertTrue(GlazedLists.caseInsensitiveComparator() === String.CASE_INSENSITIVE_ORDER)
 
         val booleans = mutableListOf(true, null, false)
         booleans.sortWith(GlazedLists.booleanComparator())
@@ -134,7 +134,7 @@ internal class GlazedListsBehaviorTest {
         comparatorList.clear()
         assertTrue(listChain.compare(FactoryBean("b", 1), FactoryBean("a", 2)) < 0)
 
-        val comparatorArray = arrayOf<Comparator<FactoryBean>>(byGroup, byName)
+        val comparatorArray = arrayOf(byGroup, byName)
         val varargChain = GlazedLists.chainComparators(*comparatorArray)
         comparatorArray[0] = byName
         assertTrue(varargChain.compare(FactoryBean("b", 1), FactoryBean("a", 2)) < 0)
@@ -250,12 +250,12 @@ internal class GlazedListsBehaviorTest {
 
     @Test
     fun eventListAndEventListOfOverloadsCreateIndependentListsAndPreserveCollaboratorIdentity() {
-        val array = arrayOf<String?>("a", null)
+        val array = arrayOf("a", null)
         val fromArray = GlazedLists.eventListOf(*array)
         array[0] = "changed"
         assertEquals(listOf("a", null), fromArray)
 
-        val collection = mutableListOf<String?>("b", null)
+        val collection = mutableListOf("b", null)
         val fromCollection = GlazedLists.eventList(collection)
         collection[0] = "changed"
         assertEquals(listOf("b", null), fromCollection)
@@ -330,8 +330,7 @@ internal class GlazedListsBehaviorTest {
         assertBeanConnectorUpdates(
             GlazedLists.beanConnector(
                 ObservableFactoryBean::class.java,
-                Matcher { event -> event.propertyName == "accepted" },
-            ),
+            ) { event -> event.propertyName == "accepted" },
             setOf("accepted"),
         )
         assertBeanConnectorUpdates(
@@ -347,8 +346,7 @@ internal class GlazedListsBehaviorTest {
                 ObservableFactoryBean::class.java,
                 "listen",
                 "unlisten",
-                Matcher { event -> event.propertyName != "ignored" },
-            ),
+            ) { event -> event.propertyName != "ignored" },
             setOf("accepted"),
         )
     }
@@ -569,12 +567,16 @@ internal class GlazedListsBehaviorTest {
             changes.firePropertyChange(property, 0, 1)
         }
 
+        @Suppress("unused") // Invoked through the bean connector.
         fun listen(listener: PropertyChangeListener) = changes.addPropertyChangeListener(listener)
 
+        @Suppress("unused") // Invoked through the bean connector.
         fun unlisten(listener: PropertyChangeListener) = changes.removePropertyChangeListener(listener)
 
+        @Suppress("unused") // Invoked through the bean connector.
         fun addPropertyChangeListener(listener: PropertyChangeListener) = changes.addPropertyChangeListener(listener)
 
+        @Suppress("unused") // Invoked through the bean connector.
         fun removePropertyChangeListener(listener: PropertyChangeListener) = changes.removePropertyChangeListener(listener)
     }
 

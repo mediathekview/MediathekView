@@ -95,7 +95,7 @@ internal class JavaMigrationBehaviorTest {
         assertTrue(hashSetOf(comparableComparator).contains(equalComparableComparator))
 
         assertTrue(booleanComparator.compare(null, false) < 0)
-        assertTrue(booleanComparator.compare(false, true) < 0)
+        assertTrue(booleanComparator.compare(alpha = false, beta = true) < 0)
         assertEquals(0, booleanComparator.compare(null, null))
         assertTrue(comparableComparator.compare(null, "a") < 0)
         assertTrue(comparableComparator.compare("a", "b") < 0)
@@ -199,7 +199,7 @@ internal class JavaMigrationBehaviorTest {
         val source = BasicEventList<Int>().apply {
             addAll(listOf(Int.MAX_VALUE, 0, Int.MIN_VALUE, -1))
         }
-        val threshold = ThresholdList(source, ThresholdList.Evaluator<Int> { it })
+        val threshold = ThresholdList(source) { it }
 
         threshold.lowerThreshold = -1
         threshold.upperThreshold = Int.MAX_VALUE

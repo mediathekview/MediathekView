@@ -53,25 +53,25 @@ internal class ArteHlsDownloadIntegrationTest {
                 directory.resolve("$size.m3u8").toString()))
         }
         val remoteUrl = "https://manifest-arte.akamaized.net/api/manifest/v1/Generate/id/de/XQ/master.m3u8"
-        for ((quality, extension) in listOf(FilmResolution.Enum.HIGH_QUALITY to "mp4", FilmResolution.Enum.LOW to "mkv")) {
+        for ([quality, extension] in listOf(FilmResolution.Enum.HIGH_QUALITY to "mp4", FilmResolution.Enum.LOW to "mkv")) {
             val mp4 = extension == "mp4"
             val codec = if (mp4) "mov_text" else "srt"
             val audioLanguage = if (mp4) "-metadata:s:a:0 language=eng " else ""
             val target = directory.resolve("film.$extension")
             val program = DatenProg("ffmpeg", ffmpeg,
                 "-i %f %arteHlsWithSubtitles -c:v copy -c:a copy -c:s $codec ${audioLanguage}**")
-            val invocation = DownloadProgramInvocationBuilder.build(
+            (val invocationAutomaticArteHlsProgramMap = automaticArteHlsProgramMap, val invocationCommandArray = commandArray) = DownloadProgramInvocationBuilder.build(
                 DownloadType.PROGRAM, program,
                 DownloadInvocationRequest(remoteUrl, "", directory.toString(), target.fileName.toString(), target.toString(), "", "", quality),
             )
             val download = DatenDownload().apply {
                 selectedResolution = quality
-                automaticArteHlsProgramMap = invocation.automaticArteHlsProgramMap
+                automaticArteHlsProgramMap = invocationAutomaticArteHlsProgramMap
                 sender = "ARTE.DE"
                 art = DownloadType.PROGRAM
                 downloadUrl = remoteUrl
                 targetPathFileName = target.toString()
-                programInvocationArray = invocation.commandArray
+                programInvocationArray = invocationCommandArray
             }
             val prepared = requireNotNull(ArteHlsDownloadPreparer.prepare(download) { ArteHlsQualitySelector.Playlist(it, master) })
             runCommand(prepared.map { if (it == remoteUrl) localMaster.toString() else it })
@@ -125,10 +125,10 @@ internal class ArteHlsDownloadIntegrationTest {
             runCommand(listOf(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=size=32x32:rate=1", "-t", "1",
                 "-c:v", "libx265", "-x265-params", "pools=1:frame-threads=1", "-f", "hls", directory.resolve("hevc.m3u8").toString()))
         }
-        listOf("low" to 16, "high" to 32).forEach { (name, size) ->
+        listOf("low" to 16, "high" to 32).forEach { [name, size] ->
             runCommand(listOf(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "color=size=${size}x$size:rate=1", "-t", "1", "-c:v", "libx264", "-f", "hls", directory.resolve("$name.m3u8").toString()))
         }
-        listOf("wrong" to 660, "de" to 440, "ad" to 880).forEach { (name, frequency) ->
+        listOf("wrong" to 660, "de" to 440, "ad" to 880).forEach { [name, frequency] ->
             runCommand(listOf(ffmpeg, "-v", "error", "-f", "lavfi", "-i", "sine=frequency=$frequency", "-t", "1", "-c:a", "aac", "-f", "hls", directory.resolve("$name.m3u8").toString()))
         }
         Files.writeString(directory.resolve("master.m3u8"), master)
@@ -144,7 +144,12 @@ internal class ArteHlsDownloadIntegrationTest {
         try {
             val remoteUrl = "https://manifest-arte.akamaized.net/api/manifest/v1/Generate/id/de/XQ/master.m3u8"
             val inputOptions = if (disableHttpSeeking) listOf("-http_seekable", "0") else emptyList()
-            val args = listOf(ffmpeg) + inputOptions + listOf("-i", remoteUrl, "-map", "p:1", "-map", "-0:s", "-c", "copy", "-bsf:a", "aac_adtstoasc", directory.resolve("a film.mp4").toString())
+            val args = buildList {
+                add(ffmpeg)
+                addAll(inputOptions)
+                addAll(listOf("-i", remoteUrl, "-map", "p:1", "-map", "-0:s", "-c", "copy", "-bsf:a", "aac_adtstoasc"))
+                add(directory.resolve("a film.mp4").toString())
+            }
             val download = DatenDownload().apply {
                 selectedResolution = FilmResolution.Enum.HIGH_QUALITY
                 automaticArteHlsProgramMap = true
@@ -160,7 +165,13 @@ internal class ArteHlsDownloadIntegrationTest {
             if (originalMapping) assertNull(prepared)
             val invocation = if (originalMapping) args else requireNotNull(prepared)
             assertEquals(args.joinToString(RuntimeExec.TRENNER_PROG_ARRAY), download.programInvocationArray)
-            assertEquals(listOf(ffmpeg) + inputOptions + listOf("-i", remoteUrl), invocation.take(3 + inputOptions.size))
+            val expectedPrefix = buildList {
+                add(ffmpeg)
+                addAll(inputOptions)
+                add("-i")
+                add(remoteUrl)
+            }
+            assertEquals(expectedPrefix, invocation.take(expectedPrefix.size))
             // Serve the same public-URL fixture locally; production preparation rejects loopback URLs.
             val remoteBase = remoteUrl.substringBeforeLast('/') + "/"
             val localBase = "http://127.0.0.1:${server.address.port}/"

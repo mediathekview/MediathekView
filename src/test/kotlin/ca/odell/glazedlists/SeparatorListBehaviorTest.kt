@@ -300,7 +300,7 @@ internal class SeparatorListBehaviorTest {
         val transaction = TransactionList(BasicEventList<String>().apply {
             addAll(listOf("A", "B", "C", "D", "DD", "DDD", "E", "F", "FF"))
         })
-        val list = separated(transaction, compareBy<String> { it.first() }, 0, Int.MAX_VALUE)
+        val list = separated(transaction, compareBy { it.first() }, 0, Int.MAX_VALUE)
         val recorder = EventRecorder(list)
 
         transaction.beginEvent()
@@ -564,6 +564,7 @@ internal class SeparatorListBehaviorTest {
         assertModelMatches(source, list, naturalOrder(), 1, Int.MAX_VALUE)
     }
 
+    @Suppress("KotlinConstantConditions") // Exercise the runtime bounds check.
     @Test
     fun writesOnSeparatorsAndBoundsUseExactBaselineMessages() {
         val source = BasicEventList<String>().apply { addAll(listOf("A", "A")) }
@@ -580,7 +581,7 @@ internal class SeparatorListBehaviorTest {
 
         assertEquals(
             "Cannot get at -1 on list of size 3",
-            assertThrows(IndexOutOfBoundsException::class.java) { list[-1] }.message
+            assertThrows(IndexOutOfBoundsException::class.java) { val _ = list[-1] }.message
         )
         assertEquals(
             "Cannot add at 4 on list of size 3",
@@ -624,7 +625,7 @@ internal class SeparatorListBehaviorTest {
         val injected = sourceField.get(list)
         val sorted = sourceField.get(injected)
 
-        assertEquals("ca.odell.glazedlists.SeparatorList${'$'}SeparatorInjectorList", injected.javaClass.name)
+        assertEquals($$"ca.odell.glazedlists.SeparatorList$SeparatorInjectorList", injected.javaClass.name)
         assertTrue(sorted is SortedList<*>)
         assertSame(original, sourceField.get(sorted))
         assertFalse(SeparatorList::class.java.methods.any { it.name == "getSource" })
@@ -677,9 +678,9 @@ internal class SeparatorListBehaviorTest {
         minimumSize: Int,
         limit: Int,
     ) {
-        val sorted = source.withIndex().sortedWith { left, right ->
-            val compared = comparator.compare(left.value, right.value)
-            if (compared != 0) compared else left.index.compareTo(right.index)
+        val sorted = source.withIndex().sortedWith { (val leftValue = value, val leftIndex = index), (val value, val index) ->
+            val compared = comparator.compare(leftValue, value)
+            if (compared != 0) compared else leftIndex.compareTo(index)
         }.map { it.value }
         val expected = mutableListOf<Any?>()
         var index = 0
@@ -799,20 +800,20 @@ internal class SeparatorListBehaviorTest {
                     assertEquals(event.beforeSize, event.afterSize)
                 } else {
                     var replayedSize = event.beforeSize
-                    event.changes.forEach { change ->
-                        when (change.type) {
+                    event.changes.forEach { (val changeType = type, val index) ->
+                        when (changeType) {
                             ListEvent.INSERT -> {
-                                assertTrue(change.index in 0..replayedSize)
+                                assertTrue(index in 0..replayedSize)
                                 replayedSize++
                             }
 
                             ListEvent.DELETE -> {
-                                assertTrue(change.index in 0 until replayedSize)
+                                assertTrue(index in 0 until replayedSize)
                                 replayedSize--
                             }
 
-                            ListEvent.UPDATE -> assertTrue(change.index in 0 until replayedSize)
-                            else -> throw AssertionError("unexpected event type ${change.type}")
+                            ListEvent.UPDATE -> assertTrue(index in 0 until replayedSize)
+                            else -> throw AssertionError("unexpected event type $changeType")
                         }
                     }
                     assertEquals(event.afterSize, replayedSize, event.toString())

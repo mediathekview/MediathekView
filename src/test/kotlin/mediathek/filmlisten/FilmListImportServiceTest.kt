@@ -41,7 +41,7 @@ class FilmListImportServiceTest {
         val films = ListeFilme().apply { add(oldFilm) }
         val service = service()
 
-        val outcome = service.importFromFile(
+        (val result, val oldFilmUrlKeys, val importedDiffList) = service.importFromFile(
             writeFilmList("replacement.json", filmEntry("New", "New title")).toString(),
             films,
             0,
@@ -49,9 +49,9 @@ class FilmListImportServiceTest {
             films.mapTo(HashSet()) { film -> film.storedNormalQualityUrl }
         }
 
-        assertEquals(FilmListImportResult.SUCCESS, outcome.result)
-        assertEquals(setOf(oldFilm.storedNormalQualityUrl), outcome.oldFilmUrlKeys)
-        assertTrue(outcome.importedDiffList.isEmpty())
+        assertEquals(FilmListImportResult.SUCCESS, result)
+        assertEquals(setOf(oldFilm.storedNormalQualityUrl), oldFilmUrlKeys)
+        assertTrue(importedDiffList.isEmpty())
         assertEquals(1, films.size)
         assertEquals("New title", films[0].title)
     }
@@ -63,18 +63,22 @@ class FilmListImportServiceTest {
         val oldFilmUrlKeys = setOf(currentFilm.storedNormalQualityUrl)
         val service = service()
 
-        val outcome = service.importAdditionalFromFile(
+        (
+            val outcomeResult = result,
+            val outcomeOldFilmUrlKeys = oldFilmUrlKeys,
+            val outcomeImportedDiffList = importedDiffList,
+        ) = service.importAdditionalFromFile(
             writeFilmList("additional.json", filmEntry("Additional", "Additional title")).toString(),
             0,
             oldFilmUrlKeys,
         )
 
-        assertEquals(FilmListImportResult.SUCCESS, outcome.result)
-        assertEquals(oldFilmUrlKeys, outcome.oldFilmUrlKeys)
+        assertEquals(FilmListImportResult.SUCCESS, outcomeResult)
+        assertEquals(oldFilmUrlKeys, outcomeOldFilmUrlKeys)
         assertEquals(1, currentFilms.size)
         assertEquals("Current title", currentFilms[0].title)
-        assertEquals(1, outcome.importedDiffList.size)
-        assertEquals("Additional title", outcome.importedDiffList[0].title)
+        assertEquals(1, outcomeImportedDiffList.size)
+        assertEquals("Additional title", outcomeImportedDiffList[0].title)
     }
 
     @Test
@@ -84,7 +88,7 @@ class FilmListImportServiceTest {
         var prepareCalled = false
         val service = service()
 
-        val outcome = service.importFromFile(
+        (val result, val oldFilmUrlKeys) = service.importFromFile(
             tempDir.resolve("missing.json").toString(),
             films,
             0,
@@ -93,9 +97,9 @@ class FilmListImportServiceTest {
             films.mapTo(HashSet()) { film -> film.storedNormalQualityUrl }
         }
 
-        assertEquals(FilmListImportResult.FAILURE, outcome.result)
+        assertEquals(FilmListImportResult.FAILURE, result)
         assertTrue(prepareCalled)
-        assertEquals(setOf(oldFilm.storedNormalQualityUrl), outcome.oldFilmUrlKeys)
+        assertEquals(setOf(oldFilm.storedNormalQualityUrl), oldFilmUrlKeys)
         assertTrue(films.isEmpty())
     }
 
@@ -119,14 +123,14 @@ class FilmListImportServiceTest {
         var prepareCalled = false
 
         withNotModifiedServer { url ->
-            val outcome = service.importFromUrl(url, films, 0, immerNeuLaden = false) {
+            (val result, val oldFilmUrlKeys, val importedDiffList) = service.importFromUrl(url, films, 0, immerNeuLaden = false) {
                 prepareCalled = true
                 emptySet()
             }
 
-            assertEquals(FilmListImportResult.NO_UPDATE, outcome.result)
-            assertTrue(outcome.oldFilmUrlKeys.isEmpty())
-            assertTrue(outcome.importedDiffList.isEmpty())
+            assertEquals(FilmListImportResult.NO_UPDATE, result)
+            assertTrue(oldFilmUrlKeys.isEmpty())
+            assertTrue(importedDiffList.isEmpty())
             assertFalse(prepareCalled)
             assertEquals(1, feedback.noUpdateCount.get())
             assertEquals(1, films.size)

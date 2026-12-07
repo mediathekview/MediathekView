@@ -12,7 +12,7 @@ internal object ArteQualityFixture {
     val variants = listOf(432 to "avc1", 1080 to "avc1", 720 to "avc1", 432 to "hev1", 1080 to "hev1", 720 to "hev1")
     fun master(variants: List<Pair<Int, String>> = this.variants): String = buildString {
         appendLine("#EXTM3U")
-        variants.forEachIndexed { index, (height, codec) ->
+        variants.forEachIndexed { index, [height, codec] ->
             appendLine("#EXT-X-STREAM-INF:BANDWIDTH=1000000,RESOLUTION=1920x$height,CODECS=\"$codec.1,mp4a.40.2\",AUDIO=\"audio_$index\"")
             appendLine("v$index.m3u8")
             appendLine("#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"audio_$index\",NAME=\"Track $index\",LANGUAGE=\"de\",CHARACTERISTICS=\"public.accessibility.describes-video\",URI=\"a$index.m3u8\"")
@@ -44,9 +44,9 @@ class ArteHlsQualitySelectorTest {
             listOf(720 to "hev1", 1080 to "avc1", 432 to "avc1") to listOf(1, 2, 2),
         )
         val qualities = listOf(FilmResolution.Enum.HIGH_QUALITY, FilmResolution.Enum.NORMAL, FilmResolution.Enum.LOW)
-        for ((variants, expected) in fixtures) {
+        for ([variants, expected] in fixtures) {
             val master = ArteQualityFixture.master(variants)
-            qualities.zip(expected).forEach { (quality, index) ->
+            qualities.zip(expected).forEach { [quality, index] ->
                 assertEquals(index, ArteHlsQualitySelector.selectProgram(master, quality))
                 assertEquals(index, DownloadQualitySupport.selectArteProgram(ArteQualityFixture.URL, quality) {
                     ArteHlsQualitySelector.Playlist(it, master)
@@ -75,7 +75,7 @@ class ArteHlsQualitySelectorTest {
 
     @Test
     fun `probe failure retains AVC default and other providers do not fetch`() {
-        for ((quality, index) in listOf(FilmResolution.Enum.HIGH_QUALITY to 1, FilmResolution.Enum.NORMAL to 2, FilmResolution.Enum.LOW to 0)) {
+        for ([quality, index] in listOf(FilmResolution.Enum.HIGH_QUALITY to 1, FilmResolution.Enum.NORMAL to 2, FilmResolution.Enum.LOW to 0)) {
             assertEquals(index, DownloadQualitySupport.selectArteProgram(ArteQualityFixture.URL, quality) { error("offline") })
         }
         assertNull(DownloadQualitySupport.selectArteProgram("https://example.org/master.m3u8", FilmResolution.Enum.HIGH_QUALITY) { fail("Unexpected fetch") })

@@ -79,9 +79,9 @@ internal class ListEventContractTest {
 
         override val type: Int = UPDATE
 
-        override val oldValue: E = ListEvent.unknownValue()
+        override val oldValue: E = unknownValue()
 
-        override val newValue: E = ListEvent.unknownValue()
+        override val newValue: E = unknownValue()
 
         override val blocksRemaining: Int = 0
 

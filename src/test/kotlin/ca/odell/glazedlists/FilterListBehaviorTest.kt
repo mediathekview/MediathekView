@@ -28,7 +28,7 @@ internal class FilterListBehaviorTest {
     @Test
     fun matcherConstructorAndSourceChangesTranslateExactVisibleEvents() {
         val source = BasicEventList<Int>().apply { addAll(listOf(1, 2, 3, 4)) }
-        val filtered = FilterList(source, Matcher<Int> { it % 2 == 0 })
+        val filtered = FilterList(source, Matcher { it % 2 == 0 })
         val events = filtered.recordEvents()
 
         assertEquals(listOf(2, 4), filtered)
@@ -110,7 +110,7 @@ internal class FilterListBehaviorTest {
     @Test
     fun sourceReorderPublishesFilteredReorderMap() {
         val source = ReorderableEventList(listOf(1, 2, 3, 4))
-        val filtered = FilterList(source, Matcher<Int> { it % 2 != 0 })
+        val filtered = FilterList(source, Matcher { it % 2 != 0 })
         val events = filtered.recordEvents()
 
         source.reorder(intArrayOf(2, 0, 3, 1))
@@ -145,7 +145,7 @@ internal class FilterListBehaviorTest {
     @Test
     fun insertionAtFilteredEndMapsAfterTrailingHiddenRowsAndNonmatchingWritesRemainHidden() {
         val source = BasicEventList<Int>().apply { addAll(listOf(1, 2, 3, 4, 5)) }
-        val filtered = FilterList(source, Matcher<Int> { it % 2 == 0 })
+        val filtered = FilterList(source, Matcher { it % 2 == 0 })
 
         filtered.add(filtered.size, 6)
         filtered.add(filtered.size, 7)

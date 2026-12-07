@@ -26,8 +26,7 @@ class SqliteExportAudioSourceTest {
         val capturedEtag = AtomicReference<String?>()
         val responseBody = createCompressedDatabaseArchive(
             databasePath = tempDir.resolve("source-v1.db"),
-            categoryTitle = "Wissen",
-            programSetTitle = "Radiowissen",
+
             itemTitle = "Radiowissen Folge 1",
             createdAtUtc = "2026-04-22T10:00:00Z",
         )
@@ -68,8 +67,7 @@ class SqliteExportAudioSourceTest {
                         code = 200,
                         body = createCompressedDatabaseArchive(
                             databasePath = tempDir.resolve("source-v1.db"),
-                            categoryTitle = "Wissen",
-                            programSetTitle = "Radiowissen",
+
                             itemTitle = "Radiowissen Folge 1",
                             createdAtUtc = "2026-04-22T10:00:00Z",
                         ),
@@ -110,8 +108,7 @@ class SqliteExportAudioSourceTest {
                             code = 200,
                             body = createCompressedDatabaseArchive(
                                 databasePath = tempDir.resolve("source-v1.db"),
-                                categoryTitle = "Wissen",
-                                programSetTitle = "Radiowissen",
+
                                 itemTitle = "Radiowissen Folge 1",
                                 createdAtUtc = "2026-04-22T10:00:00Z",
                             ),
@@ -133,8 +130,7 @@ class SqliteExportAudioSourceTest {
                             code = 200,
                             body = createCompressedDatabaseArchive(
                                 databasePath = tempDir.resolve("source-v2.db"),
-                                categoryTitle = "Wissen",
-                                programSetTitle = "Radiowissen",
+
                                 itemTitle = "Radiowissen Folge 2",
                                 createdAtUtc = "2026-04-23T10:00:00Z",
                             ),
@@ -163,8 +159,7 @@ class SqliteExportAudioSourceTest {
                             code = 200,
                             body = createCompressedDatabaseArchive(
                                 databasePath = tempDir.resolve("source-v1.db"),
-                                categoryTitle = "Wissen",
-                                programSetTitle = "Radiowissen",
+
                                 itemTitle = "Radiowissen Folge 1",
                                 createdAtUtc = "2026-04-22T10:00:00Z",
                             ),
@@ -200,12 +195,10 @@ class SqliteExportAudioSourceTest {
 
     private fun createCompressedDatabaseArchive(
         databasePath: Path,
-        categoryTitle: String,
-        programSetTitle: String,
         itemTitle: String,
         createdAtUtc: String,
     ): ByteArray {
-        createNormalizedDatabase(databasePath, categoryTitle, programSetTitle, itemTitle, createdAtUtc)
+        createNormalizedDatabase(databasePath, itemTitle, createdAtUtc)
         val output = ByteArrayOutputStream()
         XZOutputStream(output, LZMA2Options()).use { xzOutput ->
             Files.newInputStream(databasePath).use { input -> input.copyTo(xzOutput) }
@@ -215,8 +208,6 @@ class SqliteExportAudioSourceTest {
 
     private fun createNormalizedDatabase(
         databasePath: Path,
-        categoryTitle: String,
-        programSetTitle: String,
         itemTitle: String,
         createdAtUtc: String,
     ) {
@@ -258,7 +249,7 @@ class SqliteExportAudioSourceTest {
                 insert.executeUpdate()
             }
             connection.prepareStatement("INSERT INTO categories(title) VALUES(?)", Statement.RETURN_GENERATED_KEYS).use { insert ->
-                insert.setString(1, categoryTitle)
+                insert.setString(1, "Wissen")
                 insert.executeUpdate()
                 insert.generatedKeys.use { keys ->
                     assertTrue(keys.next())
@@ -268,7 +259,7 @@ class SqliteExportAudioSourceTest {
                         Statement.RETURN_GENERATED_KEYS,
                     ).use { programInsert ->
                         programInsert.setLong(1, categoryId)
-                        programInsert.setString(2, programSetTitle)
+                        programInsert.setString(2, "Radiowissen")
                         programInsert.executeUpdate()
                         programInsert.generatedKeys.use { programKeys ->
                             assertTrue(programKeys.next())

@@ -169,10 +169,10 @@ internal class FilmFilterControllerTest {
         controller.onDontShowAbosChanged(true)
         controller.onShowSubtitlesOnlyChanged(true)
 
-        val state = controller.state()
-        assertTrue(state.showNewOnly)
-        assertTrue(state.dontShowAbos)
-        assertTrue(state.showSubtitlesOnly)
+        (val showNewOnly, val dontShowAbos, val showSubtitlesOnly) = controller.state()
+        assertTrue(showNewOnly)
+        assertTrue(dontShowAbos)
+        assertTrue(showSubtitlesOnly)
         assertEquals(0, reloadRequester.tableReloadRequests)
     }
 

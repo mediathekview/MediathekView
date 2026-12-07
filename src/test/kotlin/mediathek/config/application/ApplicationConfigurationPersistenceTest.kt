@@ -127,9 +127,9 @@ class ApplicationConfigurationPersistenceTest {
         val configuration = ApplicationConfiguration(settingsPath, xml, scheduler::schedule)
         xml.setProperty("obsolete.setting", "value")
 
-        val dryRun = configuration.cleanupConfiguration(dryRun = true)
-        assertEquals(listOf("obsolete.setting"), dryRun.removedKeys)
-        assertNull(dryRun.backupPath)
+        (val removedKeys, val backupPath) = configuration.cleanupConfiguration(dryRun = true)
+        assertEquals(listOf("obsolete.setting"), removedKeys)
+        assertNull(backupPath)
         scheduler.task.run()
         val previousSettings = Files.readAllBytes(settingsPath)
         assertEquals("value", loadSettings(settingsPath).getString("obsolete.setting"))

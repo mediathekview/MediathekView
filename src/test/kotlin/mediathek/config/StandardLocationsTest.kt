@@ -3,7 +3,6 @@ package mediathek.config
 import mediathek.tool.sql.SqlDatabaseConfig
 import org.apache.commons.lang3.SystemUtils
 import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
@@ -15,6 +14,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.io.path.isDirectory
 import kotlin.io.path.relativeToOrNull
+import kotlin.test.assertEquals
 
 internal class StandardLocationsTest {
     @TempDir
@@ -48,12 +48,12 @@ internal class StandardLocationsTest {
         configurePortableModeFromCommandLine(settingsDirectory)
 
         assertTrue(StandardLocations.isPortableMode())
-        assertEquals(settingsDirectory, StandardLocations.getSettingsDirectory())
-        assertEquals(settingsDirectory.resolve(Konstanten.CONFIG_FILE), StandardLocations.getMediathekXmlFile())
-        assertEquals(settingsDirectory.resolve("MediathekView.lock"), StandardLocations.getLockFilePath())
-        assertEquals(settingsDirectory.resolve(Konstanten.JSON_DATEI_FILME).toString(), StandardLocations.getFilmlistFilePathString())
-        assertEquals(settingsDirectory.resolve("mv_index"), StandardLocations.getFilmIndexPath())
-        assertEquals(settingsDirectory.resolve("watchlist.db"), StandardLocations.getWatchlistDatabasePath())
+        assertEquals(expected = settingsDirectory, actual = StandardLocations.getSettingsDirectory())
+        assertEquals(expected = settingsDirectory.resolve(Konstanten.CONFIG_FILE), actual = StandardLocations.getMediathekXmlFile())
+        assertEquals(expected = settingsDirectory.resolve("MediathekView.lock"), actual = StandardLocations.getLockFilePath())
+        assertEquals(expected = settingsDirectory.resolve(Konstanten.JSON_DATEI_FILME).toString(), actual = StandardLocations.getFilmlistFilePathString())
+        assertEquals(expected = settingsDirectory.resolve("mv_index"), actual = StandardLocations.getFilmIndexPath())
+        assertEquals(expected = settingsDirectory.resolve("watchlist.db"), actual = StandardLocations.getWatchlistDatabasePath())
     }
 
     @Test
@@ -61,7 +61,7 @@ internal class StandardLocationsTest {
         val settingsDirectory = tempDir.resolve("Einstellungen/.mediathek3")
         configurePortableModeFromCommandLine(settingsDirectory)
 
-        assertEquals(settingsDirectory.resolve("mediathekview.log"), StandardLocations.getLogFilePath())
+        assertEquals(expected = settingsDirectory.resolve("mediathekview.log"), actual = StandardLocations.getLogFilePath())
         assertTrue(Files.isDirectory(settingsDirectory))
     }
 
@@ -111,7 +111,8 @@ internal class StandardLocationsTest {
     @Test
     @EnabledOnOs(OS.LINUX)
     fun getLinuxStandardDownloadPath() {
-        val path = StandardLocations.getXDGDownloadDirectory().orElse(Paths.get(SystemUtils.USER_HOME, Konstanten.VERZEICHNIS_DOWNLOADS))
+        val path = StandardLocations.getXDGDownloadDirectory()
+            .orElseGet { Paths.get(SystemUtils.USER_HOME, Konstanten.VERZEICHNIS_DOWNLOADS) }
         assertEquals(StandardLocations.getStandardDownloadPath(), path.toAbsolutePath().toString())
     }
 

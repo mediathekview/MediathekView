@@ -172,9 +172,9 @@ internal class ObservableElementListBehaviorTest {
         assertSame(connector.installations[1].listener, connector.uninstallations[1].listener)
 
         assertEquals(listOf(ListEvent.UPDATE, ListEvent.DELETE), events.map { it.changes.single().type })
-        events.flatMap(RecordedEvent::changes).forEach { change ->
-            assertSame(ListEvent.UNKNOWN_VALUE, change.oldValue)
-            assertSame(ListEvent.UNKNOWN_VALUE, change.newValue)
+        events.flatMap(RecordedEvent::changes).forEach { (val oldValue, val newValue) ->
+            assertSame(ListEvent.UNKNOWN_VALUE, oldValue)
+            assertSame(ListEvent.UNKNOWN_VALUE, newValue)
         }
 
         observed.dispose()
@@ -219,10 +219,10 @@ internal class ObservableElementListBehaviorTest {
 
         assertEquals(1, events.size)
         assertEquals(listOf(0, 2), events.single().changes.map(Change::index))
-        events.single().changes.forEach { change ->
-            assertEquals(ListEvent.UPDATE, change.type)
-            assertSame(duplicate, change.oldValue)
-            assertSame(ListEvent.UNKNOWN_VALUE, change.newValue)
+        events.single().changes.forEach { (val type, val oldValue, val newValue) ->
+            assertEquals(ListEvent.UPDATE, type)
+            assertSame(duplicate, oldValue)
+            assertSame(ListEvent.UNKNOWN_VALUE, newValue)
         }
 
         observed.elementChanged(Element("same"))
@@ -367,7 +367,7 @@ internal class ObservableElementListBehaviorTest {
         assertEquals(
             listOf(
                 "ca.odell.glazedlists.EventList<E>",
-                "ca.odell.glazedlists.ObservableElementList${'$'}Connector<? super E>",
+                $$"ca.odell.glazedlists.ObservableElementList$Connector<? super E>",
             ),
             constructor.genericParameterTypes.map { it.typeName },
         )

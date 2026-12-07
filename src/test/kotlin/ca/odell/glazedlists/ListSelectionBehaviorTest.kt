@@ -49,7 +49,7 @@ internal class ListSelectionBehaviorTest {
                 ListSelection.MULTIPLE_INTERVAL_SELECTION_DEFENSIVE to listOf("b", "c"),
             )
 
-        for ((mode, expectedSelected) in expectedAfterInsertion) {
+        for ([mode, expectedSelected] in expectedAfterInsertion) {
             val source = eventListOf("a", "b", "c", "d")
             val selection = ListSelection(source)
             selection.selectionMode = mode
@@ -154,7 +154,7 @@ internal class ListSelectionBehaviorTest {
 
     @Test
     fun valueAndCollectionSelectionUsesFirstEqualValueAndDeduplicatedSourceIndices() {
-        val source = eventListOf<String?>("a", "b", "a", null, "c")
+        val source = eventListOf("a", "b", "a", null, "c")
         val selection = ListSelection(source)
 
         assertEquals(0, selection.selectValue("a"))
@@ -290,7 +290,7 @@ internal class ListSelectionBehaviorTest {
     fun arraysAllInvertUpdatesAndAdjacentInsertionsBypassSelectionMatchers() {
         val source = eventListOf("allowed", "blocked", "tail")
         val selection = ListSelection(source)
-        selection.addValidSelectionMatcher(Matcher { it == "allowed" })
+        selection.addValidSelectionMatcher { it == "allowed" }
 
         selection.select(0, 2)
         assertEquals(listOf("allowed"), selection.selected)
@@ -532,10 +532,10 @@ internal class ListSelectionBehaviorTest {
         val selected = selection.selected
         val deselected = selection.deselected
         val selectedEvents = EventRecorder(selected)
-        selection.addValidSelectionMatcher(Matcher { value ->
+        selection.addValidSelectionMatcher { value ->
             if (value == "boom") throw IllegalStateException("matcher boom")
             true
-        })
+        }
 
         val thrown = assertThrows(IllegalStateException::class.java) { selection.select(0, 2) }
 

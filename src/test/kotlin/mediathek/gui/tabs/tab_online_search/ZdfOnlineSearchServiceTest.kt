@@ -32,13 +32,13 @@ class ZdfOnlineSearchServiceTest {
             )
         }
 
-        val page = service.search(OnlineSearchRequest(OnlineSearchProvider.ZDF, "test"))
+        (val nextToken, val results) = service.search(OnlineSearchRequest(OnlineSearchProvider.ZDF, "test"))
 
-        assertEquals("MjQ=", page.nextToken)
-        assertEquals(OnlineSearchProvider.ZDF, page.results.single().provider)
-        assertEquals("Testfilm - Folgentitel", page.results.single().title)
-        assertEquals("https://cdn.example/zdf.mp4", page.results.single().normalQualityUrl)
-        assertEquals("https://cdn.example/zdf.xml", page.results.single().subtitleUrl)
+        assertEquals("MjQ=", nextToken)
+        assertEquals(OnlineSearchProvider.ZDF, results.single().provider)
+        assertEquals("Testfilm - Folgentitel", results.single().title)
+        assertEquals("https://cdn.example/zdf.mp4", results.single().normalQualityUrl)
+        assertEquals("https://cdn.example/zdf.xml", results.single().subtitleUrl)
         assertEquals("Bearer token-123", http.requestedHeaders.first { it["api-auth"] != null }["api-auth"])
     }
 
@@ -466,6 +466,7 @@ private object ZdfFixtures {
         <html><body><script>window.x="{\"appToken\":{\"apiToken\":\"$token\",\"expiresAt\":\"$expiresAt\"}}";</script></body></html>
     """.trimIndent()
 
+    @Suppress("HttpUrlsUsage") // These strings are API relation identifiers.
     fun detailJson(title: String, ptmdTemplate: String) = """
         {
           "title":"$title",
@@ -480,6 +481,7 @@ private object ZdfFixtures {
         }
     """.trimIndent()
 
+    @Suppress("HttpUrlsUsage") // These strings are API relation identifiers.
     fun realisticDetailJson(title: String) = """
         {
           "title":"$title",
@@ -501,6 +503,7 @@ private object ZdfFixtures {
         }
     """.trimIndent()
 
+    @Suppress("HttpUrlsUsage") // These strings are API relation identifiers.
     fun realisticDetailJsonWithDgsStream(title: String) = """
         {
           "title":"$title",
@@ -532,6 +535,7 @@ private object ZdfFixtures {
         }
     """.trimIndent()
 
+    @Suppress("HttpUrlsUsage") // These strings are API relation identifiers.
     fun detailJsonWithNullTopicFields(title: String, ptmdTemplate: String) = """
         {
           "title":"$title",

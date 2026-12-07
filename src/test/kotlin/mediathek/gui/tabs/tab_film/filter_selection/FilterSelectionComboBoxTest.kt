@@ -27,14 +27,12 @@ internal class FilterSelectionComboBoxTest {
         val list = JList(model)
         list.font = Font(Font.DIALOG, Font.PLAIN, 19)
 
-        try {
+        model.use {
             val component = comboBox.renderer.getListCellRendererComponent(list, lockedFilter, 0, false, false) as JPanel
             val iconLabel = component.getComponent(1) as JLabel
 
             assertNotNull(iconLabel.icon)
             assertEquals(list.font.size, iconLabel.icon.iconHeight)
-        } finally {
-            model.close()
         }
     }
 
@@ -51,13 +49,11 @@ internal class FilterSelectionComboBoxTest {
         val comboBox = FilterSelectionComboBox(model)
         val list = JList(model)
 
-        try {
+        model.use {
             val component = comboBox.renderer.getListCellRendererComponent(list, filter, 0, false, false) as JPanel
             val iconLabel = component.getComponent(1) as JLabel
 
             assertNull(iconLabel.icon)
-        } finally {
-            model.close()
         }
     }
 
