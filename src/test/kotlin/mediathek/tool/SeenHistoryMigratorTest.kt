@@ -7,7 +7,6 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
-import org.sqlite.SQLiteDataSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -106,9 +105,7 @@ internal class SeenHistoryMigratorTest {
     }
 
     private fun withHistoryConnection(block: (Connection) -> Unit) {
-        val dataSource = SQLiteDataSource(SqlDatabaseConfig.config)
-        dataSource.url = "jdbc:sqlite:${dbPath.toAbsolutePath()}"
-        dataSource.connection.use(block)
+        SqlDatabaseConfig.createDataSource(dbPath).connection.use(block)
     }
 
     @Test

@@ -7,7 +7,6 @@ import mediathek.tool.FileUtils
 import mediathek.tool.sql.SqlDatabaseConfig
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.apache.logging.log4j.LogManager
-import org.sqlite.SQLiteDataSource
 import java.io.InputStreamReader
 import java.nio.file.Files
 import java.nio.file.Path
@@ -42,11 +41,7 @@ class SeenHistoryMigrator(
     }
 
     private fun writeEntries(historyEntries: List<MigratedSeenHistoryEntry>) {
-        val dataSource = SQLiteDataSource(SqlDatabaseConfig.config).also {
-            it.url = "jdbc:sqlite:${historyDbPath.toAbsolutePath()}"
-        }
-
-        dataSource.connection.use { connection ->
+        SqlDatabaseConfig.createDataSource(historyDbPath).connection.use { connection ->
             connection.transactionIsolation = Connection.TRANSACTION_SERIALIZABLE
             connection.inTransaction {
                 createStatement().use { statement ->

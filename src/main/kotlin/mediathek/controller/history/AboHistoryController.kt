@@ -25,9 +25,8 @@ import kotlinx.coroutines.withContext
 import mediathek.config.StandardLocations
 import mediathek.gui.messages.history.AboHistoryChangedEvent
 import mediathek.tool.MessageBus
+import mediathek.tool.sql.SqlDatabaseConfig
 import org.apache.logging.log4j.LogManager
-import org.sqlite.SQLiteConfig
-import org.sqlite.SQLiteDataSource
 import java.io.IOException
 import java.net.URI
 import java.net.URISyntaxException
@@ -46,7 +45,7 @@ class AboHistoryController(
     databasePath: Path = StandardLocations.getSettingsDirectory().resolve(DATABASE_FILENAME),
     private val databaseDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 ) {
-    private val dataSource = createDataSource(databasePath)
+    private val dataSource = SqlDatabaseConfig.createDataSource(databasePath, SqlDatabaseConfig.Profile.ABO_HISTORY)
     private val urlCache = ConcurrentHashMap.newKeySet<String>()
 
     init {
@@ -139,21 +138,6 @@ class AboHistoryController(
             Files.move(legacyFilePath, archivedPath, StandardCopyOption.REPLACE_EXISTING)
         } catch (e: IOException) {
             logger.warn("Could not archive migrated abo history file {}", legacyFilePath, e)
-        }
-    }
-
-    private fun createDataSource(dbPath: Path): SQLiteDataSource {
-        val config = SQLiteConfig().apply {
-            setEncoding(SQLiteConfig.Encoding.UTF8)
-            setJournalMode(SQLiteConfig.JournalMode.WAL)
-            setSynchronous(SQLiteConfig.SynchronousMode.NORMAL)
-            busyTimeout = 5_000
-            enforceForeignKeys(false)
-            enableLoadExtension(false)
-        }
-
-        return SQLiteDataSource(config).also {
-            it.url = "jdbc:sqlite:${dbPath.toAbsolutePath()}"
         }
     }
 

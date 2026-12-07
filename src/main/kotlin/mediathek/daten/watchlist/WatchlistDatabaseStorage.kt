@@ -18,8 +18,7 @@
 package mediathek.daten.watchlist
 
 import mediathek.tool.FileUtils
-import org.sqlite.SQLiteConfig
-import org.sqlite.SQLiteDataSource
+import mediathek.tool.sql.SqlDatabaseConfig
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -43,7 +42,7 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
         }
 
         rejectNewerSchemaWithoutWriting(storagePath)
-        dataSource(storagePath).connection.use { connection ->
+        openConnection(storagePath).use { connection ->
             bootstrapSchema(connection, storagePath)
             connection.inTransaction {
                 replaceSnapshot(connection, snapshot)
@@ -58,7 +57,7 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
         }
 
         rejectNewerSchemaWithoutWriting(storagePath)
-        dataSource(storagePath).connection.use { connection ->
+        openConnection(storagePath).use { connection ->
             bootstrapSchema(connection, storagePath)
             connection.inTransaction {
                 when (change) {
@@ -76,7 +75,7 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
         directory.createDirectories()
         val temporaryPath = Files.createTempFile(directory, databasePath.fileName.toString() + ".", ".tmp")
         try {
-            dataSource(temporaryPath).connection.use { connection ->
+            openConnection(temporaryPath).use { connection ->
                 connection.inTransaction {
                     createSchemaV1(connection)
                     replaceSnapshot(connection, snapshot)
@@ -102,7 +101,7 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
 
     private fun readDatabase(databasePath: Path): WatchlistSnapshot {
         rejectNewerSchemaWithoutWriting(databasePath)
-        dataSource(databasePath).connection.use { connection ->
+        openConnection(databasePath).use { connection ->
             bootstrapSchema(connection, databasePath)
             return readSnapshot(connection)
         }
@@ -110,7 +109,7 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
 
     private fun validateDatabase(databasePath: Path): WatchlistSnapshot {
         rejectNewerSchemaWithoutWriting(databasePath)
-        dataSource(databasePath).connection.use { connection ->
+        openConnection(databasePath).use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("PRAGMA quick_check").use { resultSet ->
                     check(resultSet.next() && resultSet.getString(1) == "ok") {
@@ -123,7 +122,7 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
     }
 
     private fun checkpointDatabase(databasePath: Path) {
-        dataSource(databasePath).connection.use { connection ->
+        openConnection(databasePath).use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeQuery("PRAGMA wal_checkpoint(TRUNCATE)").use { resultSet ->
                     check(resultSet.next() && resultSet.getInt(1) == 0) {
@@ -150,7 +149,8 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
     }
 
     private fun rejectNewerSchemaWithoutWriting(databasePath: Path) {
-        readOnlyDataSource(databasePath).connection.use { connection ->
+        val dataSource = SqlDatabaseConfig.createDataSource(databasePath, SqlDatabaseConfig.Profile.WATCHLIST_READ_ONLY)
+        dataSource.connection.use { connection ->
             val version = readSchemaVersion(connection)
             if (version > CURRENT_SCHEMA_VERSION) {
                 throw UnsupportedWatchlistVersionException(version, databasePath)
@@ -323,32 +323,8 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
         }
     }
 
-    private fun dataSource(databasePath: Path): SQLiteDataSource =
-        SQLiteDataSource(
-            SQLiteConfig().apply {
-                setEncoding(SQLiteConfig.Encoding.UTF8)
-                setLockingMode(SQLiteConfig.LockingMode.NORMAL)
-                setJournalMode(SQLiteConfig.JournalMode.WAL)
-                setSynchronous(SQLiteConfig.SynchronousMode.NORMAL)
-                setBusyTimeout(BUSY_TIMEOUT_MILLIS)
-                enforceForeignKeys(true)
-                setSharedCache(false)
-                enableLoadExtension(false)
-                setPageSize(DATABASE_PAGE_SIZE)
-            }
-        ).also { source -> source.url = "jdbc:sqlite:${databasePath.toAbsolutePath()}" }
-
-    private fun readOnlyDataSource(databasePath: Path): SQLiteDataSource =
-        SQLiteDataSource(
-            SQLiteConfig().apply {
-                setEncoding(SQLiteConfig.Encoding.UTF8)
-                setBusyTimeout(BUSY_TIMEOUT_MILLIS)
-                enforceForeignKeys(true)
-                setSharedCache(false)
-                enableLoadExtension(false)
-                setReadOnly(true)
-            }
-        ).also { source -> source.url = "jdbc:sqlite:${databasePath.toAbsolutePath()}" }
+    private fun openConnection(databasePath: Path): Connection =
+        SqlDatabaseConfig.createDataSource(databasePath, SqlDatabaseConfig.Profile.WATCHLIST).connection
 
     private fun <T> Connection.inTransaction(block: () -> T): T {
         val previousAutoCommit = autoCommit
@@ -377,8 +353,6 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
         }
 
     private const val CURRENT_SCHEMA_VERSION = 1
-    private const val BUSY_TIMEOUT_MILLIS = 5_000
-    private const val DATABASE_PAGE_SIZE = 4_096
 
     private const val CREATE_STATE_TABLE_SQL = """
         CREATE TABLE watchlist_state (

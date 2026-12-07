@@ -126,6 +126,41 @@ internal class WatchlistDatabaseStorageTest {
         assertEquals(withoutEntry, WatchlistDatabaseStorage.read(databasePath))
     }
 
+    @Test
+    fun removingAnEntryDeletesItsStoredSeenFilmIds() {
+        val original = completeSnapshot()
+        val (removed, retained) = original.entries
+        val removedRows = removed.seenFilmIds.map { removed.id to it }.toSet()
+        val retainedRows = retained.seenFilmIds.map { retained.id to it }.toSet()
+        WatchlistDatabaseStorage.write(databasePath, original)
+        assertEquals(removedRows + retainedRows, readStoredSeenFilmIds())
+
+        WatchlistDatabaseStorage.applyChange(
+            databasePath,
+            original.copy(
+                entries = listOf(retained),
+                notifications = original.notifications.filterNot { it.entryId == removed.id },
+            ),
+            WatchlistChange.EntriesRemoved(setOf(removed.id)),
+        )
+
+        assertEquals(listOf(retained), WatchlistDatabaseStorage.read(databasePath).entries)
+        assertEquals(retainedRows, readStoredSeenFilmIds())
+    }
+
+    private fun readStoredSeenFilmIds(): Set<Pair<String, String>> =
+        openDatabase().use { connection ->
+            connection.createStatement().use { statement ->
+                statement.executeQuery("SELECT entry_id, film_id FROM watchlist_seen_film_ids").use { rows ->
+                    buildSet {
+                        while (rows.next()) {
+                            add(rows.getString("entry_id") to rows.getString("film_id"))
+                        }
+                    }
+                }
+            }
+        }
+
     private fun completeSnapshot(): WatchlistSnapshot {
         val firstEntry = DatenWatchlistEntry(
             id = "entry-1",

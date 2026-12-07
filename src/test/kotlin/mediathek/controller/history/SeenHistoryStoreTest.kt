@@ -24,9 +24,7 @@ class SeenHistoryStoreTest {
         tempDirectory = Files.createTempDirectory("seen-history-store-test")
         databaseFile = tempDirectory.resolve("history.db")
 
-        dataSource = SQLiteDataSource(SqlDatabaseConfig.config).apply {
-            url = "jdbc:sqlite:${databaseFile.toAbsolutePath()}"
-        }
+        dataSource = SqlDatabaseConfig.createDataSource(databaseFile)
         store = SeenHistoryStore(dataSource, databaseFile)
     }
 
@@ -239,10 +237,7 @@ class SeenHistoryStoreTest {
         store?.close()
         store = null
 
-        DriverManager.getConnection(
-            "jdbc:sqlite:${databaseFile.toAbsolutePath()}",
-            SqlDatabaseConfig.config.toProperties()
-        ).use { connection ->
+        dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeUpdate("DROP INDEX IF EXISTS IDX_SEEN_HISTORY_URL")
                 statement.executeUpdate("DROP TABLE IF EXISTS seen_history")
@@ -279,10 +274,7 @@ class SeenHistoryStoreTest {
         store?.close()
         store = null
 
-        DriverManager.getConnection(
-            "jdbc:sqlite:${databaseFile.toAbsolutePath()}",
-            SqlDatabaseConfig.config.toProperties()
-        ).use { connection ->
+        dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeUpdate("DROP INDEX IF EXISTS IDX_SEEN_HISTORY_URL")
                 statement.executeUpdate("DROP TABLE IF EXISTS seen_history")
@@ -351,10 +343,7 @@ class SeenHistoryStoreTest {
         store?.close()
         store = null
 
-        DriverManager.getConnection(
-            "jdbc:sqlite:${databaseFile.toAbsolutePath()}",
-            SqlDatabaseConfig.config.toProperties()
-        ).use { connection ->
+        dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeUpdate("DROP INDEX IF EXISTS IDX_SEEN_HISTORY_URL")
                 statement.executeUpdate("DROP TABLE IF EXISTS seen_history")
@@ -407,10 +396,7 @@ class SeenHistoryStoreTest {
         store?.close()
         store = null
 
-        DriverManager.getConnection(
-            "jdbc:sqlite:${databaseFile.toAbsolutePath()}",
-            SqlDatabaseConfig.config.toProperties()
-        ).use { connection ->
+        dataSource.connection.use { connection ->
             connection.createStatement().use { statement ->
                 statement.executeUpdate("DROP INDEX IF EXISTS IDX_SEEN_HISTORY_URL")
                 statement.executeUpdate("DROP TABLE IF EXISTS seen_history")

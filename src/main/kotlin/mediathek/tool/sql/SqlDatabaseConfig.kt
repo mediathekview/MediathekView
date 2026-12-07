@@ -24,25 +24,55 @@ import org.sqlite.SQLiteDataSource
 import java.nio.file.Path
 
 object SqlDatabaseConfig {
+    internal enum class Profile {
+        DEFAULT,
+        ABO_HISTORY,
+        WATCHLIST,
+        WATCHLIST_READ_ONLY,
+    }
+
     val historyDbPath: Path
         get() = StandardLocations.getSettingsDirectory().resolve("history.db")
 
-    val config: SQLiteConfig
-        get() {
-            val conf = SQLiteConfig()
-            conf.setEncoding(SQLiteConfig.Encoding.UTF8)
-            conf.setLockingMode(SQLiteConfig.LockingMode.NORMAL)
-            conf.setSharedCache(false)
-            conf.setSynchronous(SQLiteConfig.SynchronousMode.OFF)
-            conf.enableLoadExtension(false)
-            conf.setJournalMode(SQLiteConfig.JournalMode.WAL)
-            conf.setPageSize(4096)
-            return conf
+    internal fun createDataSource(databasePath: Path, profile: Profile = Profile.DEFAULT): SQLiteDataSource =
+        SQLiteDataSource(createConfig(profile)).apply {
+            url = "jdbc:sqlite:${databasePath.toAbsolutePath()}"
         }
 
-    fun createDataSource(databasePath: Path): SQLiteDataSource {
-        return SQLiteDataSource(config).also {
-            it.url = "jdbc:sqlite:" + databasePath.toAbsolutePath()
+    private fun createConfig(profile: Profile): SQLiteConfig = SQLiteConfig().apply {
+        setEncoding(SQLiteConfig.Encoding.UTF8)
+        enableLoadExtension(false)
+        if (profile != Profile.DEFAULT) {
+            busyTimeout = 5_000
         }
+
+        when (profile) {
+            Profile.DEFAULT -> configureWalStorage(SQLiteConfig.SynchronousMode.OFF)
+            Profile.ABO_HISTORY -> {
+                enableWal(SQLiteConfig.SynchronousMode.NORMAL)
+                enforceForeignKeys(false)
+            }
+            Profile.WATCHLIST -> {
+                configureWalStorage(SQLiteConfig.SynchronousMode.NORMAL)
+                enforceForeignKeys(true)
+            }
+            Profile.WATCHLIST_READ_ONLY -> {
+                enforceForeignKeys(true)
+                setSharedCache(false)
+                setReadOnly(true)
+            }
+        }
+    }
+
+    private fun SQLiteConfig.configureWalStorage(synchronous: SQLiteConfig.SynchronousMode) {
+        setLockingMode(SQLiteConfig.LockingMode.NORMAL)
+        setSharedCache(false)
+        setPageSize(4_096)
+        enableWal(synchronous)
+    }
+
+    private fun SQLiteConfig.enableWal(synchronous: SQLiteConfig.SynchronousMode) {
+        setJournalMode(SQLiteConfig.JournalMode.WAL)
+        setSynchronous(synchronous)
     }
 }

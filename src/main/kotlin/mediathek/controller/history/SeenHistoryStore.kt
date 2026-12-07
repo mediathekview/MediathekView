@@ -204,8 +204,7 @@ internal class SeenHistoryStore(
 
     @Throws(SQLException::class)
     private fun createEmptyDatabase(dbPath: Path) {
-        val dbUrl = "jdbc:sqlite:${dbPath.toAbsolutePath()}"
-        DriverManager.getConnection(dbUrl, SqlDatabaseConfig.config.toProperties()).use { connection ->
+        SqlDatabaseConfig.createDataSource(dbPath).connection.use { connection ->
             connection.transactionIsolation = Connection.TRANSACTION_SERIALIZABLE
             connection.createStatement().use { statement ->
                 basicSqliteSettings(statement)
