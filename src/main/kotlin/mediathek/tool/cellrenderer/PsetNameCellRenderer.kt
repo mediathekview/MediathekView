@@ -18,13 +18,12 @@
 
 package mediathek.tool.cellrenderer
 
-import mediathek.daten.DatenPset
 import java.awt.Color
 import java.awt.Component
 import javax.swing.JTable
 import javax.swing.table.DefaultTableCellRenderer
 
-class PsetNameCellRenderer : DefaultTableCellRenderer() {
+internal class PsetNameCellRenderer(private val colorModelIndex: Int) : DefaultTableCellRenderer() {
     override fun getTableCellRendererComponent(
         table: JTable,
         value: Any?,
@@ -41,12 +40,7 @@ class PsetNameCellRenderer : DefaultTableCellRenderer() {
 
     private fun psetNameColor(table: JTable, row: Int): Color? {
         val modelRow = table.convertRowIndexToModel(row)
-        val datenPset = DatenPset()
-        datenPset[DatenPset.PROGRAMMSET_FARBE] = table.model
-            .getValueAt(modelRow, DatenPset.PROGRAMMSET_FARBE)
-            ?.toString()
-            .orEmpty()
-        return datenPset.farbe
+        return table.model.getValueAt(modelRow, colorModelIndex) as? Color
     }
 
     private fun defaultForeground(table: JTable, isSelected: Boolean): Color =

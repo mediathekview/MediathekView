@@ -18,7 +18,6 @@
 package mediathek.controller
 
 import mediathek.config.StandardLocations
-import mediathek.daten.DatenProg
 import mediathek.daten.DatenPset
 import mediathek.tool.ReplacementRules
 import org.apache.logging.log4j.LogManager
@@ -84,10 +83,7 @@ class IoXmlSchreiben(
         writeNewLine(writer)
         // Proggruppen schreiben, bei Konfig-Datei
         for (datenPset in configData.programSets) {
-            writeProgramSet(writer, datenPset)
-            for (datenProg in datenPset.listeProg) {
-                xmlSchreibenDaten(writer, DatenProg.TAG, DatenProg.XML_NAMES, datenProg.toArray(), true)
-            }
+            ProgramSetXml.write(writer, datenPset)
         }
     }
 
@@ -98,7 +94,7 @@ class IoXmlSchreiben(
 
         val replacementRules = configData.replacementRules
         for (values in replacementRules.valuesForXml()) {
-            xmlSchreibenDaten(writer, ReplacementRules.REPLACELIST, replacementRules.columnNames(), values, false)
+            xmlSchreibenDaten(writer, ReplacementRules.REPLACELIST, replacementRules.columnNames(), values)
         }
     }
 
@@ -114,40 +110,9 @@ class IoXmlSchreiben(
         // wird beim Export Sets verwendet
         writer.writeCharacters("\n\n")
         for (pset in psetArray) {
-            writeProgramSet(writer, pset)
-            for (datenProg in pset.listeProg) {
-                xmlSchreibenDaten(writer, DatenProg.TAG, DatenProg.XML_NAMES, datenProg.toArray(), true)
-            }
+            ProgramSetXml.write(writer, pset)
             writer.writeCharacters("\n\n")
         }
-    }
-
-    private fun writeProgramSet(writer: XMLStreamWriter, pset: DatenPset) {
-        try {
-            val values = pset.toArray()
-            writer.writeStartElement(DatenPset.TAG)
-            writeNewLine(writer)
-
-            for (i in values.indices) {
-                writeProgramSetField(writer, DatenPset.XML_NAMES[i], values[i])
-            }
-
-            writer.writeEndElement()
-            writeNewLine(writer)
-        } catch (ex: Exception) {
-            logger.error("writeProgramSet", ex)
-        }
-    }
-
-    private fun writeProgramSetField(writer: XMLStreamWriter, xmlName: String, value: String?) {
-        if (value.isNullOrEmpty()) {
-            return
-        }
-        writer.writeCharacters("\t")
-        writer.writeStartElement(xmlName)
-        writer.writeCharacters(value)
-        writer.writeEndElement()
-        writeNewLine(writer)
     }
 
     private fun xmlSchreibenDaten(
@@ -155,24 +120,14 @@ class IoXmlSchreiben(
         xmlName: String,
         xmlColumns: Array<String>,
         data: Array<String>,
-        newLine: Boolean,
     ) {
         try {
             writer.writeStartElement(xmlName)
-            if (newLine) {
-                writeNewLine(writer)
-            }
             for (i in data.indices) {
                 if (data[i].isNotEmpty()) {
-                    if (newLine) {
-                        writer.writeCharacters("\t") // Tab
-                    }
                     writer.writeStartElement(xmlColumns[i])
                     writer.writeCharacters(data[i])
                     writer.writeEndElement()
-                    if (newLine) {
-                        writeNewLine(writer)
-                    }
                 }
             }
             writer.writeEndElement()

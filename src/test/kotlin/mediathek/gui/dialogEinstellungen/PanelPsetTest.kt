@@ -1,5 +1,6 @@
 package mediathek.gui.dialogEinstellungen
 
+import mediathek.gui.dialogEinstellungen.pset.ProgramColumn
 import ca.odell.glazedlists.swing.AdvancedTableModel
 import mediathek.config.Daten
 import mediathek.config.application.ApplicationConfiguration
@@ -144,7 +145,7 @@ internal class PanelPsetTest {
                     setTable.setRowSelectionInterval(1, 1)
                     val table = panel.programTable()
                     val oldModel = table.model as AdvancedTableModel<*>
-                    val sortKeys = listOf(RowSorter.SortKey(DatenProg.PROGRAMM_NAME, SortOrder.ASCENDING))
+                    val sortKeys = listOf(RowSorter.SortKey(ProgramColumn.NAME.ordinal, SortOrder.ASCENDING))
                     table.rowSorter.sortKeys = sortKeys
 
                     dialog.dispose()
@@ -158,7 +159,7 @@ internal class PanelPsetTest {
                     assertEquals(1, setTable.selectedRow)
                     assertEquals(sortKeys, table.rowSorter.sortKeys)
                     assertEquals(2, table.rowCount)
-                    assertEquals("Player", table.model.getValueAt(table.convertRowIndexToModel(table.selectedRow), DatenProg.PROGRAMM_NAME))
+                    assertEquals("Player", table.model.getValueAt(table.convertRowIndexToModel(table.selectedRow), ProgramColumn.NAME.ordinal))
                     programSet.addProg(DatenProg())
                     assertEquals(3, table.rowCount)
                 } finally {

@@ -19,7 +19,6 @@ package mediathek.controller
 
 import mediathek.config.StandardLocations
 import mediathek.daten.DatenDownload
-import mediathek.daten.DatenProg
 import mediathek.daten.DatenPset
 import mediathek.tool.ReplacementRules
 import org.apache.logging.log4j.LogManager
@@ -62,16 +61,17 @@ class IoXmlLesen(
                                 if (parser.next() == XMLStreamConstants.START_ELEMENT) {
                                     when (parser.localName) {
                                         SYSTEM_ELEMENT -> skipElement(parser)
-                                        DatenPset.TAG -> {
-                                            datenPset = readProgramSet(parser)
+                                        ProgramSetXml.SET_TAG -> {
+                                            datenPset = ProgramSetXml.readSet(parser)
                                             val currentPset = datenPset
                                             if (currentPset != null) {
                                                 configData.programSets.add(currentPset)
                                             }
                                         }
 
-                                        DatenProg.TAG -> {
-                                            readProgramEntry(parser, datenPset)
+                                        ProgramSetXml.PROGRAM_TAG -> {
+                                            val program = ProgramSetXml.readProgram(parser)
+                                            if (program != null) datenPset?.addProg(program)
                                         }
 
                                         ReplacementRules.REPLACELIST -> readReplacementList(parser)
@@ -172,15 +172,6 @@ class IoXmlLesen(
         }
     }
 
-    private fun readProgramEntry(parser: XMLStreamReader, datenPset: DatenPset?) {
-        val datenProg = DatenProg()
-        val progValues = datenProg.toArray()
-        if (get(parser, DatenProg.TAG, DatenProg.XML_NAMES, progValues) && datenPset != null) {
-            datenProg.copyFrom(progValues)
-            datenPset.addProg(datenProg)
-        }
-    }
-
     private fun readReplacementList(parser: XMLStreamReader) {
         val replacementRules = configData.replacementRules
         val values = Array(ReplacementRules.MAX_ELEM) { "" }
@@ -273,17 +264,6 @@ class IoXmlLesen(
             BlacklistRuleStorage.write(blacklistRuleStoragePath, configData.blacklistRules)
         } catch (ex: Exception) {
             logger.error("Failed to migrate blacklist rules to {}", blacklistRuleStoragePath, ex)
-        }
-    }
-
-    private fun readProgramSet(parser: XMLStreamReader): DatenPset? {
-        val psetValues = Array(DatenPset.MAX_ELEM) { "" }
-        if (!get(parser, DatenPset.TAG, DatenPset.XML_NAMES, psetValues)) {
-            return null
-        }
-
-        return DatenPset().apply {
-            copyFrom(psetValues)
         }
     }
 

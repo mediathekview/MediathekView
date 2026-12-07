@@ -47,7 +47,7 @@ internal class ListePsetVorlagenTest {
 
         val save = liste[0]
         assertEquals("Save", save.name)
-        assertEquals("https://example.invalid/info", save[DatenPset.PROGRAMMSET_INFO_URL])
+        assertEquals("https://example.invalid/info", save.infoUrl)
         assertEquals(2, save.listeProg.size)
         assertEquals("ffmpeg", save.getProg(0).name)
         assertEquals("/usr/bin/ffmpeg", save.getProg(0).programPath)

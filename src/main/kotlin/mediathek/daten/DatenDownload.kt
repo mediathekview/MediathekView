@@ -464,7 +464,7 @@ class DatenDownload() : Comparable<DatenDownload> {
                 prog.targetFileName = prog.targetFileName.replace("%n", "").replace("%p", "")
             }
 
-            programSetName = pSet[DatenPset.PROGRAMMSET_NAME]
+            programSetName = pSet.name
 
             art = if (pSet.checkDownloadDirekt(downloadUrl) && pSet.progsContainPath()) {
                 DownloadType.DIRECT

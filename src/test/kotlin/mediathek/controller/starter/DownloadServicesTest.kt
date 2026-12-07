@@ -637,7 +637,7 @@ internal class DownloadServicesTest {
     }
 
     private fun configuredProgramSet(): DatenPset = DatenPset("Test").apply {
-        addProg(DatenProg("Save", "", "", false.toString(), false.toString()))
+        addProg(DatenProg("Save", "", ""))
     }
 
     private fun addButtonDownload(download: DatenDownload) {

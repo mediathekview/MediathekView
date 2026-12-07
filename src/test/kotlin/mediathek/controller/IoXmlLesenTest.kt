@@ -83,7 +83,7 @@ internal class IoXmlLesenTest {
             assertEquals("Save", save.name)
             assertEquals("/tmp/downloads", save.zielPfad)
             assertTrue(save.istSpeichern())
-            assertEquals("https://example.invalid/info", save[DatenPset.PROGRAMMSET_INFO_URL])
+            assertEquals("https://example.invalid/info", save.infoUrl)
             assertEquals(1, save.listeProg.size)
             assertProgram(
                 save.getProg(0),
@@ -101,6 +101,13 @@ internal class IoXmlLesenTest {
             assertTrue(play.istAbspielen())
             assertEquals(1, play.listeProg.size)
             assertEquals("vlc", play.getProg(0).name)
+            assertFalse(play.getProg(0).isRestart)
+            assertFalse(play.getProg(0).isDownloadManager)
+            val exportFile = tempDir.resolve("reexported-settings.xml")
+            IoXmlSchreiben(DatenXmlConfigDataFactory.from(daten)).exportPset(arrayOf(play), exportFile.toString())
+            val exportedXml = Files.readString(exportFile)
+            assertTrue(exportedXml.contains("<Restart>false</Restart>"))
+            assertTrue(exportedXml.contains("<Downloadmanager>false</Downloadmanager>"))
         } finally {
             listePset.clear()
             listePset.addAll(originalState)

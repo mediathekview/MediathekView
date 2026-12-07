@@ -197,10 +197,10 @@ class ProgramUpdateCheck(
 
     private fun disableImportedSets(standardPset: ListePset) {
         for (newPset in standardPset) {
-            newPset[DatenPset.PROGRAMMSET_IST_ABSPIELEN] = false.toString()
-            newPset[DatenPset.PROGRAMMSET_IST_ABO] = false.toString()
-            newPset[DatenPset.PROGRAMMSET_IST_BUTTON] = false.toString()
-            newPset[DatenPset.PROGRAMMSET_IST_SPEICHERN] = false.toString()
+            newPset.setAbspielen(false)
+            newPset.setAbo(false)
+            newPset.setButton(false)
+            newPset.setSpeichern(false)
         }
     }
 

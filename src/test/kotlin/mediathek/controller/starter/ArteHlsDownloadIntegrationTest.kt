@@ -59,7 +59,7 @@ internal class ArteHlsDownloadIntegrationTest {
             val audioLanguage = if (mp4) "-metadata:s:a:0 language=eng " else ""
             val target = directory.resolve("film.$extension")
             val program = DatenProg("ffmpeg", ffmpeg,
-                "-i %f %arteHlsWithSubtitles -c:v copy -c:a copy -c:s $codec ${audioLanguage}**", "false", "false")
+                "-i %f %arteHlsWithSubtitles -c:v copy -c:a copy -c:s $codec ${audioLanguage}**")
             val invocation = DownloadProgramInvocationBuilder.build(
                 DownloadType.PROGRAM, program,
                 DownloadInvocationRequest(remoteUrl, "", directory.toString(), target.fileName.toString(), target.toString(), "", "", quality),

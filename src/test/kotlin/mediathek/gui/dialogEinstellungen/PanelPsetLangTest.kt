@@ -1,5 +1,6 @@
 package mediathek.gui.dialogEinstellungen
 
+import mediathek.gui.dialogEinstellungen.pset.ProgramSetColumn
 import com.formdev.flatlaf.FlatDarkLaf
 import com.formdev.flatlaf.FlatLightLaf
 import mediathek.daten.DatenPset
@@ -108,7 +109,7 @@ internal class PanelPsetLangTest {
             flushEdt()
             SwingDispatch.runAndWait {
                 assertSame(model, table.model)
-                assertEquals(DatenPset.PROGRAMMSET_NAME, modelEvents.single().column)
+                assertEquals(ProgramSetColumn.NAME.ordinal, modelEvents.single().column)
                 assertEquals(table.selectedRow, modelEvents.single().firstRow)
                 assertEquals(oldName + "X", nameField.text)
                 assertEquals(oldName.length + 1, nameField.caretPosition)
@@ -120,10 +121,10 @@ internal class PanelPsetLangTest {
             SwingDispatch.runAndWait {
                 assertSame(model, table.model)
                 assertEquals(2, modelEvents.size)
-                assertTrue(modelEvents.all { it.column == DatenPset.PROGRAMMSET_NAME })
+                assertTrue(modelEvents.all { it.column == ProgramSetColumn.NAME.ordinal })
                 assertEquals(oldName, repository.list.last().name)
                 assertEquals(oldName, nameField.text)
-                assertEquals(oldName, table.model.getValueAt(table.selectedRow, DatenPset.PROGRAMMSET_NAME))
+                assertEquals(oldName, table.model.getValueAt(table.selectedRow, ProgramSetColumn.NAME.ordinal))
                 assertEquals(oldName.length, nameField.caretPosition)
                 assertEquals(beforeNotifications + 2, notifications.count)
                 panel.assertProgramHeading(oldName)
@@ -169,7 +170,7 @@ internal class PanelPsetLangTest {
                 assertEquals(1, refreshes)
                 assertEquals(1, notifications.count)
                 assertEquals(repository.list.map { it.name }, List(table.rowCount) { row ->
-                    model.getValueAt(row, DatenPset.PROGRAMMSET_NAME)
+                    model.getValueAt(row, ProgramSetColumn.NAME.ordinal)
                 })
                 val selectedRow = if (controlName == "jButtonGruppeAb") 1 else 0
                 assertArrayEquals(intArrayOf(selectedRow), table.selectedRows)
@@ -195,11 +196,11 @@ internal class PanelPsetLangTest {
                 assertEquals(JTable::class.java, table.javaClass)
                 assertNull(table.rowSorter)
                 assertEquals(
-                    listOf(DatenPset.PROGRAMMSET_NAME, DatenPset.PROGRAMMSET_IST_ABSPIELEN, DatenPset.PROGRAMMSET_IST_SPEICHERN),
+                    listOf(ProgramSetColumn.NAME.ordinal, ProgramSetColumn.PLAYBACK.ordinal, ProgramSetColumn.SAVE.ordinal),
                     table.columnModel.columns.toList().map { it.modelIndex },
                 )
-                val nameIndex = table.convertColumnIndexToView(DatenPset.PROGRAMMSET_NAME)
-                val playbackIndex = table.convertColumnIndexToView(DatenPset.PROGRAMMSET_IST_ABSPIELEN)
+                val nameIndex = table.convertColumnIndexToView(ProgramSetColumn.NAME.ordinal)
+                val playbackIndex = table.convertColumnIndexToView(ProgramSetColumn.PLAYBACK.ordinal)
                 table.moveColumn(nameIndex, playbackIndex)
                 table.model to table.columnModel.getColumn(playbackIndex).apply { width = 180 }
             }
@@ -213,9 +214,9 @@ internal class PanelPsetLangTest {
                 assertSame(model, table.model)
                 assertEquals(2, table.rowCount)
                 assertArrayEquals(intArrayOf(0), table.selectedRows)
-                val nameIndex = table.convertColumnIndexToView(DatenPset.PROGRAMMSET_NAME)
-                val playbackIndex = table.convertColumnIndexToView(DatenPset.PROGRAMMSET_IST_ABSPIELEN)
-                val saveIndex = table.convertColumnIndexToView(DatenPset.PROGRAMMSET_IST_SPEICHERN)
+                val nameIndex = table.convertColumnIndexToView(ProgramSetColumn.NAME.ordinal)
+                val playbackIndex = table.convertColumnIndexToView(ProgramSetColumn.PLAYBACK.ordinal)
+                val saveIndex = table.convertColumnIndexToView(ProgramSetColumn.SAVE.ordinal)
                 assertEquals("Extern", table.getValueAt(1, nameIndex))
                 assertEquals(Boolean::class.javaObjectType, table.getColumnClass(playbackIndex))
                 assertEquals(false, table.getValueAt(1, playbackIndex))
@@ -224,7 +225,7 @@ internal class PanelPsetLangTest {
                 assertSame(nameColumn, table.columnModel.getColumn(nameIndex))
                 assertEquals(180, nameColumn.width)
                 assertTrue(nameIndex > playbackIndex)
-                assertEquals(-1, table.convertColumnIndexToView(DatenPset.PROGRAMMSET_FARBE))
+                assertEquals(-1, table.convertColumnIndexToView(ProgramSetColumn.COLOR.ordinal))
                 val renderedName = table.prepareRenderer(table.getCellRenderer(1, nameIndex), 1, nameIndex)
                 assertEquals(Color.BLUE, renderedName.foreground)
             }

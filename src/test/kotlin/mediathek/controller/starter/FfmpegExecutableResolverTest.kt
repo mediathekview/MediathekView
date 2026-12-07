@@ -18,7 +18,7 @@ internal class FfmpegExecutableResolverTest {
     fun prefersExecutableFromDownloadProgramSet() {
         val ffmpeg = executable("ffmpeg")
         val pset = DatenPset("Set").apply {
-            addProg(DatenProg("ffmpeg", ffmpeg.toString(), "-i %f **", false.toString(), false.toString()))
+            addProg(DatenProg("ffmpeg", ffmpeg.toString(), "-i %f **"))
         }
         val download = DatenDownload().apply {
             pSet = pset

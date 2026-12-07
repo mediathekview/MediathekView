@@ -127,8 +127,6 @@ internal class DatenDownloadTest {
             "Program",
             "program",
             "--target ** --url %f --rtmp %F --path %a --name %b --web %w --subtitle \"%u\"",
-            false.toString(),
-            false.toString(),
         )
 
         val invocation = DownloadProgramInvocationBuilder.build(
@@ -174,7 +172,7 @@ internal class DatenDownloadTest {
         val programSet = DatenPset("Set").apply {
             zielDateiname = "video.mp4"
             zielPfad = "/downloads"
-            addProg(DatenProg("Program", "program", "--subtitle \"%u\" %f", "false", "false"))
+            addProg(DatenProg("Program", "program", "--subtitle \"%u\" %f"))
         }
         val download = DatenDownload(programSet, film, source, null, "", "", "", ReplacementRules())
 
@@ -189,8 +187,6 @@ internal class DatenDownloadTest {
             "ffmpeg",
             "ffmpeg",
             "-i %f -c copy -bsf:a aac_adtstoasc **",
-            false.toString(),
-            false.toString(),
         )
 
         val invocation = DownloadProgramInvocationBuilder.build(
@@ -225,7 +221,7 @@ internal class DatenDownloadTest {
     @ValueSource(booleans = [false, true])
     fun modelRetainsMappingOwnershipThroughCopyAndRestoration(explicitMapping: Boolean) {
         val switches = "-i %f " + (if (explicitMapping) "-map p:1 -map -0:s " else "") + "-c copy -bsf:a aac_adtstoasc **"
-        val program = DatenProg("ffmpeg", "ffmpeg", switches, "false", "false")
+        val program = DatenProg("ffmpeg", "ffmpeg", switches)
         val pset = DatenPset("ARTE").apply {
             zielPfad = "/tmp"
             zielDateiname = "video.mp4"
@@ -256,7 +252,7 @@ internal class DatenDownloadTest {
         val programSet = DatenPset("Set").apply {
             zielDateiname = "%s-%t-%T.%S"
             zielPfad = Path.of("/downloads", "%s").toString()
-            addProg(DatenProg("Program", "program", "--target **", false.toString(), false.toString()))
+            addProg(DatenProg("Program", "program", "--target **"))
         }
 
         val target = DownloadTargetBuilder.build(
@@ -288,7 +284,7 @@ internal class DatenDownloadTest {
         val programSet = DatenPset("Set").apply {
             zielDateiname = "%D-%d-%1-%2-%3-%4-%5-%6.%S"
             zielPfad = "/downloads"
-            addProg(DatenProg("Program", "program", "--target **", false.toString(), false.toString()))
+            addProg(DatenProg("Program", "program", "--target **"))
         }
 
         val target = DownloadTargetBuilder.build(
@@ -316,7 +312,7 @@ internal class DatenDownloadTest {
         val programSet = DatenPset("Set").apply {
             zielDateiname = "%3_2.%S"
             zielPfad = "/downloads"
-            addProg(DatenProg("Program", "program", "--target **", false.toString(), false.toString()))
+            addProg(DatenProg("Program", "program", "--target **"))
         }
 
         val target = DownloadTargetBuilder.build(
@@ -347,7 +343,7 @@ internal class DatenDownloadTest {
         val programSet = DatenPset("Set").apply {
             zielDateiname = "%S"
             zielPfad = "/downloads"
-            addProg(DatenProg("Program", "program", "--target **", false.toString(), false.toString()))
+            addProg(DatenProg("Program", "program", "--target **"))
         }
 
         val target = DownloadTargetBuilder.build(
@@ -435,7 +431,7 @@ internal class DatenDownloadTest {
         val programSet = DatenPset("Set").apply {
             zielDateiname = "%s-%t-%T.%S"
             zielPfad = "/downloads/%s"
-            addProg(DatenProg("Program", "program", "--web %w --target **", false.toString(), false.toString()))
+            addProg(DatenProg("Program", "program", "--web %w --target **"))
         }
 
         val copiedDownload = DatenDownload(
@@ -590,6 +586,6 @@ internal class DatenDownloadTest {
             aufloesung = FilmResolution.Enum.NORMAL
             zielDateiname = "%t.%S"
             zielPfad = "/downloads"
-            addProg(DatenProg("Program", "program", "--target **", false.toString(), false.toString()))
+            addProg(DatenProg("Program", "program", "--target **"))
         }
 }

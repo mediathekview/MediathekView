@@ -21,39 +21,36 @@ package mediathek.gui.dialogEinstellungen.pset
 import ca.odell.glazedlists.gui.AdvancedTableFormat
 import mediathek.daten.DatenProg
 
-class ProgramTableFormat : AdvancedTableFormat<DatenProg> {
+internal enum class ProgramColumn(
+    val title: String,
+    val value: (DatenProg) -> Any,
+    val preferredWidth: Int = 150,
+    val isFlag: Boolean = false,
+) {
+    NAME("Beschreibung", DatenProg::name),
+    TARGET_FILE_NAME("Zieldateiname", DatenProg::targetFileName),
+    PROGRAM_PATH("Programm", DatenProg::programPath),
+    SWITCHES("Schalter", DatenProg::switches),
+    PREFIX("Präfix", DatenProg::prefix, preferredWidth = 75),
+    SUFFIX("Suffix", DatenProg::suffix, preferredWidth = 75),
+    RESTART("Restart", DatenProg::isRestart, preferredWidth = 75, isFlag = true),
+    DOWNLOAD_MANAGER("Downloadmanager", DatenProg::isDownloadManager, preferredWidth = 75, isFlag = true),
+}
+
+internal class ProgramTableFormat : AdvancedTableFormat<DatenProg> {
     private val booleanComparator = Comparator<Boolean?> { first, second -> compareValues(first, second) }
     private val stringComparator = Comparator<String?> { first, second -> compareValues(first, second) }
 
-    override fun getColumnCount(): Int = DatenProg.MAX_ELEM
+    override fun getColumnCount(): Int = ProgramColumn.entries.size
 
-    override fun getColumnName(column: Int): String = DatenProg.COLUMN_NAMES[column]
+    override fun getColumnName(column: Int): String = ProgramColumn.entries[column].title
 
     override fun getColumnClass(column: Int): Class<*> =
-        when (column) {
-            DatenProg.PROGRAMM_RESTART,
-            DatenProg.PROGRAMM_DOWNLOADMANAGER,
-            -> Boolean::class.javaObjectType
+        if (ProgramColumn.entries[column].isFlag) Boolean::class.javaObjectType else Any::class.java
 
-            else -> Any::class.java
-        }
+    override fun getColumnComparator(column: Int): Comparator<*> =
+        if (ProgramColumn.entries[column].isFlag) booleanComparator else stringComparator
 
-    override fun getColumnComparator(column: Int): Comparator<*>? =
-        when (column) {
-            DatenProg.PROGRAMM_RESTART,
-            DatenProg.PROGRAMM_DOWNLOADMANAGER,
-            -> booleanComparator
-
-            else -> stringComparator
-        }
-
-    override fun getColumnValue(
-        baseObject: DatenProg,
-        column: Int,
-    ): Any =
-        when (column) {
-            DatenProg.PROGRAMM_RESTART -> baseObject.isRestart
-            DatenProg.PROGRAMM_DOWNLOADMANAGER -> baseObject.isDownloadManager
-            else -> baseObject[column]
-        }
+    override fun getColumnValue(baseObject: DatenProg, column: Int): Any =
+        ProgramColumn.entries[column].value(baseObject)
 }

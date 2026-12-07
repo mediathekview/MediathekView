@@ -15,6 +15,7 @@ import mediathek.tool.*
 import mediathek.tool.cellrenderer.PsetNameCellRenderer
 import net.engio.mbassy.listener.Handler
 import org.apache.commons.lang3.SystemUtils
+import java.awt.Color
 import java.awt.Component
 import java.awt.Container
 import java.io.File
@@ -33,6 +34,18 @@ import javax.swing.table.DefaultTableModel
 import javax.swing.table.TableColumn
 import javax.swing.table.TableModel
 import javax.swing.text.JTextComponent
+import kotlin.reflect.KMutableProperty1
+
+internal enum class ProgramSetColumn(
+    val title: String,
+    val valueClass: Class<*>,
+    val value: (DatenPset) -> Any?,
+) {
+    NAME("Setname", String::class.java, DatenPset::name),
+    PLAYBACK("Abspielen", Boolean::class.javaObjectType, DatenPset::istAbspielen),
+    SAVE("Speichern", Boolean::class.javaObjectType, DatenPset::istSpeichern),
+    COLOR("Farbe", Color::class.java, DatenPset::farbe),
+}
 
 class PanelPsetLang(
     private val parentComponent: JFrame?,
@@ -73,23 +86,14 @@ class PanelPsetLang(
 
         override fun getRowCount(): Int = rows.size
 
-        override fun getColumnCount(): Int = DatenPset.MAX_ELEM
+        override fun getColumnCount(): Int = ProgramSetColumn.entries.size
 
-        override fun getColumnName(column: Int): String = DatenPset.COLUMN_NAMES[column]
+        override fun getColumnName(column: Int): String = ProgramSetColumn.entries[column].title
 
-        override fun getColumnClass(columnIndex: Int): Class<*> = when (columnIndex) {
-            DatenPset.PROGRAMMSET_IST_ABSPIELEN, DatenPset.PROGRAMMSET_IST_SPEICHERN -> Boolean::class.javaObjectType
-            else -> String::class.java
-        }
+        override fun getColumnClass(columnIndex: Int): Class<*> = ProgramSetColumn.entries[columnIndex].valueClass
 
-        override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
-            val programSet = rows[rowIndex]
-            return when (columnIndex) {
-                DatenPset.PROGRAMMSET_IST_ABSPIELEN -> programSet.istAbspielen()
-                DatenPset.PROGRAMMSET_IST_SPEICHERN -> programSet.istSpeichern()
-                else -> programSet[columnIndex]
-            }
-        }
+        override fun getValueAt(rowIndex: Int, columnIndex: Int): Any? =
+            ProgramSetColumn.entries[columnIndex].value(rows[rowIndex])
     }
 
     init {
@@ -251,10 +255,10 @@ class PanelPsetLang(
         jButtonProgPfad.isEnabled = false
         updateProgramMoveButtons(null)
         jCheckBoxRestart.addActionListener {
-            updateSelectedProgramFlag(DatenProg.PROGRAMM_RESTART, jCheckBoxRestart.isSelected)
+            updateSelectedProgramFlag(DatenProg::isRestart, jCheckBoxRestart.isSelected)
         }
         jCheckBoxRemoteDownload.addActionListener {
-            updateSelectedProgramFlag(DatenProg.PROGRAMM_DOWNLOADMANAGER, jCheckBoxRemoteDownload.isSelected)
+            updateSelectedProgramFlag(DatenProg::isDownloadManager, jCheckBoxRemoteDownload.isSelected)
         }
     }
 
@@ -325,7 +329,7 @@ class PanelPsetLang(
         jTextAreaSetBeschreibung.document.addDocumentListener(
             BeobDoc(
                 jTextAreaSetBeschreibung,
-                DatenPset.PROGRAMMSET_BESCHREIBUNG
+                DatenPset::beschreibung
             )
         )
         installTextPopupMenus(jTextAreaSetBeschreibung)
@@ -333,28 +337,28 @@ class PanelPsetLang(
         tfGruppeDirektSuffix.document.addDocumentListener(
             BeobDoc(
                 tfGruppeDirektSuffix,
-                DatenPset.PROGRAMMSET_SUFFIX_DIREKT,
+                DatenPset::suffixDirekt,
                 false
             )
         )
         tfGruppeDirektPraefix.document.addDocumentListener(
             BeobDoc(
                 tfGruppeDirektPraefix,
-                DatenPset.PROGRAMMSET_PRAEFIX_DIREKT,
+                DatenPset::praefixDirekt,
                 false
             )
         )
         tfGruppeZielName.document.addDocumentListener(
             BeobDoc(
                 tfGruppeZielName,
-                DatenPset.PROGRAMMSET_ZIEL_DATEINAME,
+                DatenPset::zielDateiname,
                 false
             )
         )
-        tfGruppeZielPfad.document.addDocumentListener(BeobDoc(tfGruppeZielPfad, DatenPset.PROGRAMMSET_ZIEL_PFAD, false))
+        tfGruppeZielPfad.document.addDocumentListener(BeobDoc(tfGruppeZielPfad, DatenPset::zielPfad, false))
 
         jTextFieldSetName.document.addDocumentListener(DuplicatePsetNameCheckListener(jTextFieldSetName, listePset))
-        jTextFieldSetName.document.addDocumentListener(BeobDoc(jTextFieldSetName, DatenPset.PROGRAMMSET_NAME))
+        jTextFieldSetName.document.addDocumentListener(BeobDoc(jTextFieldSetName, DatenPset::name))
 
         installTextPopupMenus(
             jTextFieldSetName,
@@ -458,7 +462,7 @@ class PanelPsetLang(
         }
     }
 
-    private fun updateSelectedProgramFlag(dataIndex: Int, selected: Boolean) {
+    private fun updateSelectedProgramFlag(flag: KMutableProperty1<DatenProg, Boolean>, selected: Boolean) {
         if (stopBeob) return
 
         val rows = tabelleProgramme.selectedRow
@@ -466,11 +470,7 @@ class PanelPsetLang(
             val modelIndex = tabelleProgramme.convertRowIndexToModel(rows)
             val listeProg = getCurrentProgramList()
             val prog = listeProg[modelIndex]
-            if (dataIndex == DatenProg.PROGRAMM_RESTART) {
-                prog.isRestart = selected
-            } else if (dataIndex == DatenProg.PROGRAMM_DOWNLOADMANAGER) {
-                prog.isDownloadManager = selected
-            }
+            flag.set(prog, selected)
             listeProg.fireEntryChanged(modelIndex)
             updateProgramMoveButtons(prog)
         }
@@ -710,16 +710,16 @@ class PanelPsetLang(
     }
 
     private fun createProgramSetColumnModel() = DefaultTableColumnModel().apply {
-        addColumn(programSetColumn(DatenPset.PROGRAMMSET_NAME, 120).apply {
-            cellRenderer = PsetNameCellRenderer()
+        addColumn(programSetColumn(ProgramSetColumn.NAME, 120).apply {
+            cellRenderer = PsetNameCellRenderer(ProgramSetColumn.COLOR.ordinal)
         })
-        addColumn(programSetColumn(DatenPset.PROGRAMMSET_IST_ABSPIELEN, 80))
-        addColumn(programSetColumn(DatenPset.PROGRAMMSET_IST_SPEICHERN, 80))
+        addColumn(programSetColumn(ProgramSetColumn.PLAYBACK, 80))
+        addColumn(programSetColumn(ProgramSetColumn.SAVE, 80))
     }
 
-    private fun programSetColumn(modelIndex: Int, preferredWidth: Int): TableColumn =
-        TableColumn(modelIndex).apply {
-            headerValue = DatenPset.COLUMN_NAMES[modelIndex]
+    private fun programSetColumn(column: ProgramSetColumn, preferredWidth: Int): TableColumn =
+        TableColumn(column.ordinal).apply {
+            headerValue = column.title
             minWidth = 10
             this.preferredWidth = preferredWidth
             maxWidth = 1000
@@ -760,11 +760,11 @@ class PanelPsetLang(
                 TitledBorder.TOP
             )
             jTextFieldSetName.text = pSet.name
-            tfGruppeDirektSuffix.text = pSet.getSuffixDirekt()
-            tfGruppeDirektPraefix.text = pSet.getPraefixDirekt()
+            tfGruppeDirektSuffix.text = pSet.suffixDirekt
+            tfGruppeDirektPraefix.text = pSet.praefixDirekt
             tfGruppeZielName.text = pSet.zielDateiname
             tfGruppeZielPfad.text = pSet.zielPfad
-            jTextAreaSetBeschreibung.text = pSet.getBeschreibung()
+            jTextAreaSetBeschreibung.text = pSet.beschreibung
 
             jCheckBoxSpeichern.isSelected = pSet.istSpeichern()
             jCheckBoxButton.isSelected = pSet.istButton()
@@ -837,20 +837,12 @@ class PanelPsetLang(
     }
 
     fun spaltenSetzenProgramme() {
-        for (i in 0 until tabelleProgramme.columnCount) {
-            val column = tabelleProgramme.columnModel.getColumn(tabelleProgramme.convertColumnIndexToView(i))
-            if (i == DatenProg.PROGRAMM_PRAEFIX ||
-                i == DatenProg.PROGRAMM_RESTART ||
-                i == DatenProg.PROGRAMM_DOWNLOADMANAGER ||
-                i == DatenProg.PROGRAMM_SUFFIX
-            ) {
-                column.minWidth = 10
-                column.maxWidth = 3000
-                column.preferredWidth = 75
-            } else {
-                column.minWidth = 10
-                column.maxWidth = 3000
-                column.preferredWidth = 150
+        for (column in ProgramColumn.entries) {
+            val viewIndex = tabelleProgramme.convertColumnIndexToView(column.ordinal)
+            tabelleProgramme.columnModel.getColumn(viewIndex).apply {
+                minWidth = 10
+                maxWidth = 3000
+                preferredWidth = column.preferredWidth
             }
         }
     }
@@ -984,15 +976,10 @@ class PanelPsetLang(
         }
     }
 
-    private fun isEmptyProgramEntry(prog: DatenProg): Boolean {
-        for (i in 0 until DatenProg.PROGRAMM_RESTART) {
-            val value = prog[i]
-            if (value.isNotBlank()) {
-                return false
-            }
-        }
-        return !prog.isRestart && !prog.isDownloadManager
-    }
+    private fun isEmptyProgramEntry(prog: DatenProg): Boolean =
+        prog.name.isBlank() && prog.targetFileName.isBlank() && prog.programPath.isBlank() &&
+            prog.switches.isBlank() && prog.prefix.isBlank() && prog.suffix.isBlank() &&
+            !prog.isRestart && !prog.isDownloadManager
 
     private fun updateProgramMoveButtons(prog: DatenProg?) {
         val enabled = prog != null && !isEmptyProgramEntry(prog) && !isProgramTableSorted()
@@ -1073,7 +1060,7 @@ class PanelPsetLang(
 
     private inner class BeobDoc(
         private val textComponent: JTextComponent,
-        private val psetIndex: Int,
+        private val field: KMutableProperty1<DatenPset, String>,
         private val fireUpdate: Boolean = true
     ) : DocumentListener {
         override fun insertUpdate(e: DocumentEvent) = eingabe()
@@ -1089,9 +1076,9 @@ class PanelPsetLang(
                     stopBeob = true
                     val modelIndex = tabellePset.convertRowIndexToModel(row)
                     val datenPset = listePset[modelIndex]
-                    datenPset[psetIndex] = textComponent.text
-                    if (psetIndex == DatenPset.PROGRAMMSET_NAME) {
-                        programSetTableModel.fireTableCellUpdated(modelIndex, DatenPset.PROGRAMMSET_NAME)
+                    field.set(datenPset, textComponent.text)
+                    if (field == DatenPset::name) {
+                        programSetTableModel.fireTableCellUpdated(modelIndex, ProgramSetColumn.NAME.ordinal)
                         jTabbedPane.setTitleAt(0, "Set Name: ${datenPset.name}")
                         (jScrollPane1.border as TitledBorder).title = "Set Name: ${datenPset.name}"
                         jScrollPane1.repaint()

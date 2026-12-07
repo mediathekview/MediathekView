@@ -566,7 +566,7 @@ internal class ExternalProgramDownloadTest {
         targetFileName = "Film mit Leerzeichen.$extension"
         targetPathFileName = directory.resolve(targetFileName).toString()
         val invocation = DownloadProgramInvocationBuilder.build(
-            art, DatenProg("ffmpeg", "ffmpeg", "$inputs -c:s srt **", "false", "false"),
+            art, DatenProg("ffmpeg", "ffmpeg", "$inputs -c:s srt **"),
             DownloadInvocationRequest(downloadUrl, "", targetPath, targetFileName, targetPathFileName, "", subtitleUrl),
         )
         programInvocation = invocation.command

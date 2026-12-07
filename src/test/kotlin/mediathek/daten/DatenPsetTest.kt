@@ -20,7 +20,7 @@ internal class DatenPsetTest {
     }
 
     @Test
-    fun parsingAbspielenFlagDoesNotResetGlobalPlaybackSelection() {
+    fun editingAbspielenFlagDoesNotResetGlobalPlaybackSelection() {
         val listePset = daten.programSets.list
         val originalState = ListePset()
         originalState.addAll(listePset)
@@ -34,7 +34,7 @@ internal class DatenPsetTest {
             listePset.activateAsPlayer(active)
 
             val temporary = DatenPset()
-            temporary[DatenPset.PROGRAMMSET_IST_ABSPIELEN] = java.lang.Boolean.TRUE.toString()
+            temporary.setAbspielen(true)
 
             assertTrue(active.istAbspielen())
             assertFalse(other.istAbspielen())
@@ -84,61 +84,38 @@ internal class DatenPsetTest {
     }
 
     @Test
-    fun psetArrayKeepsLegacyInfoUrlColumn() {
-        val pset = DatenPset()
-        pset[DatenPset.PROGRAMMSET_INFO_URL] = "https://example.invalid/info"
+    fun copyPreservesMetadataAndCopiesProgramsWithoutInheritingPlayback() {
+        val source = DatenPset("Set").apply {
+            infoUrl = "https://example.invalid/info"
+            setMp4Metadata(true)
+            setAbspielen(true)
+            addProg(DatenProg("Program"))
+        }
 
-        val values = pset.toArray()
+        val copy = source.copy()
+        copy.getProg(0).name = "Edited"
 
-        assertEquals("Url Info", DatenPset.COLUMN_NAMES[DatenPset.PROGRAMMSET_INFO_URL])
-        assertEquals("Info-URL", DatenPset.XML_NAMES[DatenPset.PROGRAMMSET_INFO_URL])
-        assertEquals("https://example.invalid/info", values[DatenPset.PROGRAMMSET_INFO_URL])
+        assertEquals("Kopie-Set", copy.name)
+        assertEquals(source.infoUrl, copy.infoUrl)
+        assertTrue(copy.shouldWriteMp4Metadata())
+        assertTrue(copy.istButton())
+        assertFalse(copy.istAbspielen())
+        assertTrue(source.istAbspielen())
+        assertEquals("Program", source.getProg(0).name)
     }
 
     @Test
-    fun psetArrayKeepsMp4MetadataColumn() {
-        val pset = DatenPset()
-        pset.setMp4Metadata(true)
+    fun newProgramSetUsesLegacyDefaults() {
+        val set = DatenPset()
 
-        val values = pset.toArray()
-
-        assertEquals("MP4-Metadaten", DatenPset.COLUMN_NAMES[DatenPset.PROGRAMMSET_MP4_METADATA])
-        assertEquals("MP4-Metadaten", DatenPset.XML_NAMES[DatenPset.PROGRAMMSET_MP4_METADATA])
-        assertEquals("true", values[DatenPset.PROGRAMMSET_MP4_METADATA])
-        assertTrue(pset.shouldWriteMp4Metadata())
-    }
-
-    @Test
-    fun copyFromPreservesInfoUrlAndDefaultValues() {
-        val values = Array(DatenPset.MAX_ELEM) { "" }
-        values[DatenPset.PROGRAMMSET_NAME] = "Set"
-        values[DatenPset.PROGRAMMSET_INFO_URL] = "https://example.invalid/info"
-
-        val pset = DatenPset()
-        pset.copyFrom(values)
-
-        assertEquals("Set", pset.name)
-        assertEquals("https://example.invalid/info", pset[DatenPset.PROGRAMMSET_INFO_URL])
-        assertTrue(pset.isThemaAnlegen)
-        assertFalse(pset.istAbspielen())
-        assertFalse(pset.istSpeichern())
-        assertFalse(pset.istButton())
-        assertFalse(pset.istAbo())
-        assertFalse(pset.shouldCreateInfofile())
-        assertFalse(pset.shouldDownloadSubtitle())
-        assertFalse(pset.shouldWriteMp4Metadata())
-        assertEquals(FilmResolution.Enum.NORMAL, pset.aufloesung)
-    }
-
-    @Test
-    fun copyFromPreservesMp4Metadata() {
-        val values = Array(DatenPset.MAX_ELEM) { "" }
-        values[DatenPset.PROGRAMMSET_NAME] = "Set"
-        values[DatenPset.PROGRAMMSET_MP4_METADATA] = "true"
-
-        val pset = DatenPset()
-        pset.copyFrom(values)
-
-        assertTrue(pset.shouldWriteMp4Metadata())
+        assertTrue(set.isThemaAnlegen)
+        assertFalse(set.istAbspielen())
+        assertFalse(set.istSpeichern())
+        assertFalse(set.istButton())
+        assertFalse(set.istAbo())
+        assertFalse(set.shouldCreateInfofile())
+        assertFalse(set.shouldDownloadSubtitle())
+        assertFalse(set.shouldWriteMp4Metadata())
+        assertEquals(FilmResolution.Enum.NORMAL, set.aufloesung)
     }
 }

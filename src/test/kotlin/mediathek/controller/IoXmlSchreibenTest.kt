@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.awt.Color
 import java.nio.file.Files
 import java.nio.file.Path
 
@@ -32,20 +33,30 @@ internal class IoXmlSchreibenTest {
     @Test
     fun exportPsetWritesProgramSetAndProgramsInImportableFormat() {
         val pset = DatenPset("Save").apply {
-            this[DatenPset.PROGRAMMSET_PRAEFIX_DIREKT] = "http"
+            praefixDirekt = "http"
+            suffixDirekt = "mp4"
+            farbe = Color(12, 34, 56)
             zielPfad = "/tmp/downloads"
             zielDateiname = "%t-%T"
-            this[DatenPset.PROGRAMMSET_INFO_URL] = "https://example.invalid/info"
+            infoUrl = "https://example.invalid/info"
+            beschreibung = "Audio & <Video>"
+            addOn = "example"
             setSpeichern(true)
             isThemaAnlegen = true
+            isLaengeBeschraenken = true
+            isLaengeFieldBeschraenken = true
+            maxLaenge = 80
+            maxLaengeField = 48
             aufloesung = FilmResolution.Enum.HIGH_QUALITY
+            setInfodatei(true)
+            setSubtitle(true)
+            setMp4Metadata(true)
             addProg(
                 DatenProg(
                     "ffmpeg",
                     "/usr/bin/ffmpeg",
                     "-i %f **",
-                    true.toString(),
-                    false.toString(),
+                    isRestart = true,
                 ).apply {
                     targetFileName = "%t.mp4"
                     prefix = "http"
@@ -57,7 +68,20 @@ internal class IoXmlSchreibenTest {
 
         IoXmlSchreiben(DatenXmlConfigDataFactory.from(daten)).exportPset(arrayOf(pset), exportFile.toString())
 
-        assertTrue(Files.exists(exportFile))
+        val xml = Files.readString(exportFile)
+        assertEquals(
+            listOf(
+                "Name", "Praefix", "Suffix", "Farbe", "Zielpfad", "Zieldateiname", "Thema-anlegen",
+                "Abspielen", "Speichern", "Button", "Abo", "Laenge", "Laenge-Feld", "max-Laenge",
+                "max-Laenge-Feld", "Aufloesung", "AddOn", "Beschreibung", "Info-URL", "Infodatei",
+                "Spotlight", "Untertitel", "MP4-Metadaten",
+            ),
+            fieldNames(xml, "Programmset"),
+        )
+        assertEquals(
+            listOf("Programmname", "Zieldateiname", "Programmpfad", "Programmschalter", "Praefix", "Suffix", "Restart", "Downloadmanager"),
+            fieldNames(xml, "Programm"),
+        )
         val imported = ListePsetVorlagen.importPsetFile(exportFile.toString(), false)
 
         assertNotNull(imported)
@@ -65,12 +89,23 @@ internal class IoXmlSchreibenTest {
         assertEquals(1, imported.size)
         val importedPset = imported[0]
         assertEquals("Save", importedPset.name)
-        assertEquals("http", importedPset.getPraefixDirekt())
+        assertEquals("http", importedPset.praefixDirekt)
+        assertEquals("mp4", importedPset.suffixDirekt)
+        assertEquals(Color(12, 34, 56), importedPset.farbe)
         assertEquals("/tmp/downloads", importedPset.zielPfad)
         assertEquals("%t-%T", importedPset.zielDateiname)
-        assertEquals("https://example.invalid/info", importedPset[DatenPset.PROGRAMMSET_INFO_URL])
+        assertEquals("https://example.invalid/info", importedPset.infoUrl)
+        assertEquals("Audio & <Video>", importedPset.beschreibung)
+        assertEquals("example", importedPset.addOn)
         assertTrue(importedPset.istSpeichern())
+        assertTrue(importedPset.isLaengeBeschraenken)
+        assertTrue(importedPset.isLaengeFieldBeschraenken)
+        assertEquals(80, importedPset.maxLaenge)
+        assertEquals(48, importedPset.maxLaengeField)
         assertEquals(FilmResolution.Enum.HIGH_QUALITY, importedPset.aufloesung)
+        assertTrue(importedPset.shouldCreateInfofile())
+        assertTrue(importedPset.shouldDownloadSubtitle())
+        assertTrue(importedPset.shouldWriteMp4Metadata())
         assertEquals(1, importedPset.listeProg.size)
 
         val importedProg = importedPset.getProg(0)
@@ -82,6 +117,46 @@ internal class IoXmlSchreibenTest {
         assertEquals("m3u8", importedProg.suffix)
         assertTrue(importedProg.isRestart)
     }
+
+    @Test
+    fun reExportPreservesLegacyTemplateFlagTextAndEmptyProgramSet() {
+        val imported = requireNotNull(ListePsetVorlagen.importPsetText(
+            """
+            <Mediathek>
+                <Programmset><Name>Save</Name><Aufloesung/></Programmset>
+                <Programm><Programmname>ffmpeg</Programmname><Restart>TRUE</Restart></Programm>
+                <Programmset/>
+            </Mediathek>
+            """.trimIndent(),
+            false,
+        ))
+        assertTrue(imported[0].isThemaAnlegen)
+        assertEquals(FilmResolution.Enum.NORMAL, imported[0].aufloesung)
+        val program = imported[0].getProg(0)
+        assertTrue(program.isRestart)
+        assertFalse(program.isDownloadManager)
+        assertTrue(imported[1].isFreeLine)
+
+        val writer = IoXmlSchreiben(DatenXmlConfigDataFactory.from(daten))
+        val exportFile = tempDir.resolve("legacy-template.xml")
+        writer.exportPset(arrayOf(imported[0].copy(), imported[1]), exportFile.toString())
+        val xml = Files.readString(exportFile)
+        assertEquals(listOf("Programmname", "Restart"), fieldNames(xml, "Programm"))
+        assertTrue(xml.contains("<Restart>TRUE</Restart>"))
+
+        program.isRestart = false
+        program.isDownloadManager = true
+        writer.exportPset(arrayOf(imported[0]), exportFile.toString())
+        val updatedXml = Files.readString(exportFile)
+        assertTrue(updatedXml.contains("<Restart>false</Restart>"))
+        assertTrue(updatedXml.contains("<Downloadmanager>true</Downloadmanager>"))
+    }
+
+    private fun fieldNames(xml: String, record: String): List<String> =
+        Regex("<([A-Za-z][A-Za-z0-9-]*)>")
+            .findAll(xml.substringAfter("<$record>").substringBefore("</$record>"))
+            .map { it.groupValues[1] }
+            .toList()
 
     @Test
     fun writeConfigurationFileWritesDownloadsToJsonOnly() {

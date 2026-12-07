@@ -19,6 +19,7 @@
 package mediathek.daten
 
 import mediathek.config.Konstanten
+import mediathek.controller.ProgramSetXml
 import mediathek.tool.NetUtils
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.models.NonEditableTableModel
@@ -232,29 +233,13 @@ class ListePsetVorlagen : ArrayList<Array<String>>() {
                     while (parser.hasNext()) {
                         if (parser.next() == XMLStreamConstants.START_ELEMENT) {
                             when (parser.localName) {
-                                DatenPset.TAG -> {
-                                    datenPset = DatenPset()
-                                    val psetValues = Array(DatenPset.MAX_ELEM) { "" }
-                                    if (!get(parser, DatenPset.TAG, DatenPset.XML_NAMES, psetValues)) {
-                                        datenPset = null
-                                    } else {
-                                        datenPset.copyFrom(psetValues)
-                                        if (!datenPset.isEmpty()) {
-                                            // kann beim Einlesen der Konfigdatei vorkommen
-                                            liste.add(datenPset)
-                                        }
-                                    }
+                                ProgramSetXml.SET_TAG -> {
+                                    datenPset = ProgramSetXml.readSet(parser)?.also(liste::add)
                                 }
 
-                                DatenProg.TAG -> {
-                                    val currentPset = datenPset
-                                    if (currentPset != null) {
-                                        val datenProg = DatenProg()
-                                        val progValues = datenProg.toArray()
-                                        if (get(parser, DatenProg.TAG, DatenProg.XML_NAMES, progValues)) {
-                                            datenProg.copyFrom(progValues)
-                                            currentPset.addProg(datenProg)
-                                        }
+                                ProgramSetXml.PROGRAM_TAG -> {
+                                    datenPset?.let { set ->
+                                        ProgramSetXml.readProgram(parser, fromTemplate = true)?.let(set::addProg)
                                     }
                                 }
                             }

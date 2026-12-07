@@ -21,90 +21,54 @@ package mediathek.daten
 import mediathek.controller.starter.RuntimeExec
 import mediathek.tool.GuiFunktionenProgramme
 
-class DatenProg() {
-    private var arr: Array<String> = defaultValues()
+class DatenProg(
+    var name: String = "",
+    var programPath: String = "",
+    var switches: String = "",
+    isRestart: Boolean = false,
+    isDownloadManager: Boolean = false,
+) {
+    var targetFileName: String = ""
+    var prefix: String = ""
+    var suffix: String = ""
 
-    constructor(
-        name: String,
-        programmpfad: String,
-        schalter: String,
-        restart: String,
-        downloadmanager: String,
-    ) : this() {
-        this.name = name
-        programPath = programmpfad
-        switches = schalter
-        arr[PROGRAMM_RESTART] = restart.ifEmpty { false.toString() }
-        arr[PROGRAMM_DOWNLOADMANAGER] = downloadmanager.ifEmpty { false.toString() }
-    }
-
-    fun copy(): DatenProg {
-        val ret = DatenProg()
-        arr.copyInto(ret.arr)
-        return ret
-    }
-
-    fun toArray(): Array<String> =
-        arr.clone()
-
-    fun copyFrom(values: Array<String>) {
-        arr = defaultValues()
-        values.copyInto(arr, endIndex = minOf(values.size, arr.size))
-    }
-
-    operator fun get(index: Int): String =
-        arr[index]
-
-    operator fun set(index: Int, value: String) {
-        arr[index] = value
-    }
-
-    var name: String
-        get() = arr[PROGRAMM_NAME]
+    var isRestart: Boolean = isRestart
         set(value) {
-            arr[PROGRAMM_NAME] = value
+            field = value
+            legacyRestartText = null
         }
 
-    var targetFileName: String
-        get() = arr[PROGRAMM_ZIEL_DATEINAME]
+    var isDownloadManager: Boolean = isDownloadManager
         set(value) {
-            arr[PROGRAMM_ZIEL_DATEINAME] = value
+            field = value
+            legacyDownloadManagerText = null
         }
 
-    var programPath: String
-        get() = arr[PROGRAMM_PROGRAMMPFAD]
+    // Keep imported flag spelling (including empty template flags) until the flag is edited.
+    private var legacyRestartText: String? = null
+    private var legacyDownloadManagerText: String? = null
+
+    internal var restartXmlValue: String
+        get() = legacyRestartText ?: isRestart.toString()
         set(value) {
-            arr[PROGRAMM_PROGRAMMPFAD] = value
+            isRestart = value.toBoolean()
+            legacyRestartText = value
         }
 
-    var switches: String
-        get() = arr[PROGRAMM_SCHALTER]
+    internal var downloadManagerXmlValue: String
+        get() = legacyDownloadManagerText ?: isDownloadManager.toString()
         set(value) {
-            arr[PROGRAMM_SCHALTER] = value
+            isDownloadManager = value.toBoolean()
+            legacyDownloadManagerText = value
         }
 
-    var prefix: String
-        get() = arr[PROGRAMM_PRAEFIX]
-        set(value) {
-            arr[PROGRAMM_PRAEFIX] = value
-        }
-
-    var suffix: String
-        get() = arr[PROGRAMM_SUFFIX]
-        set(value) {
-            arr[PROGRAMM_SUFFIX] = value
-        }
-
-    var isRestart: Boolean
-        get() = arr[PROGRAMM_RESTART].isNotEmpty() && arr[PROGRAMM_RESTART].toBoolean()
-        set(value) {
-            arr[PROGRAMM_RESTART] = value.toString()
-        }
-
-    var isDownloadManager: Boolean
-        get() = arr[PROGRAMM_DOWNLOADMANAGER].isNotEmpty() && arr[PROGRAMM_DOWNLOADMANAGER].toBoolean()
-        set(value) {
-            arr[PROGRAMM_DOWNLOADMANAGER] = value.toString()
+    fun copy(): DatenProg =
+        DatenProg(name, programPath, switches, isRestart, isDownloadManager).also {
+            it.targetFileName = targetFileName
+            it.prefix = prefix
+            it.suffix = suffix
+            it.legacyRestartText = legacyRestartText
+            it.legacyDownloadManagerText = legacyDownloadManagerText
         }
 
     fun urlTesten(url: String?): Boolean =
@@ -125,64 +89,21 @@ class DatenProg() {
         }
 
     override fun toString(): String =
-        buildString {
-            for (i in 0 until MAX_ELEM) {
-                if (i == 0) {
-                    append("| ***|")
-                } else {
-                    append("|    |")
-                }
-                append(COLUMN_NAMES[i])
-                append(": ")
-                append(arr[i])
-                append(System.lineSeparator())
-            }
-        }
+        listOf(
+            "| ***|Beschreibung: $name",
+            "|    |Zieldateiname: $targetFileName",
+            "|    |Programm: $programPath",
+            "|    |Schalter: $switches",
+            "|    |Präfix: $prefix",
+            "|    |Suffix: $suffix",
+            "|    |Restart: $restartXmlValue",
+            "|    |Downloadmanager: $downloadManagerXmlValue",
+        ).joinToString(System.lineSeparator(), postfix = System.lineSeparator())
 
     companion object {
-        const val PROGRAMM_NAME = 0
-        const val PROGRAMM_ZIEL_DATEINAME = 1
-        const val PROGRAMM_PROGRAMMPFAD = 2
-        const val PROGRAMM_SCHALTER = 3
-        const val PROGRAMM_PRAEFIX = 4
-        const val PROGRAMM_SUFFIX = 5
-        const val PROGRAMM_RESTART = 6
-        const val PROGRAMM_DOWNLOADMANAGER = 7
-
-        const val MAX_ELEM = 8
-        const val TAG = "Programm"
-
-        val COLUMN_NAMES: Array<String> = arrayOf(
-            "Beschreibung",
-            "Zieldateiname",
-            "Programm",
-            "Schalter",
-            "Präfix",
-            "Suffix",
-            "Restart",
-            "Downloadmanager",
-        )
-
-        val XML_NAMES: Array<String> = arrayOf(
-            "Programmname",
-            "Zieldateiname",
-            "Programmpfad",
-            "Programmschalter",
-            "Praefix",
-            "Suffix",
-            "Restart",
-            "Downloadmanager",
-        )
-
         fun makeProgAufrufArray(pArray: String): String =
             pArray.split(RuntimeExec.TRENNER_PROG_ARRAY)
                 .joinToString(separator = " ")
                 .trim()
-
-        private fun defaultValues(): Array<String> =
-            Array(MAX_ELEM) { "" }.apply {
-                this[PROGRAMM_RESTART] = false.toString()
-                this[PROGRAMM_DOWNLOADMANAGER] = false.toString()
-            }
     }
 }

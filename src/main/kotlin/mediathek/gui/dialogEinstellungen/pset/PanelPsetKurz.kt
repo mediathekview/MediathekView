@@ -116,7 +116,7 @@ class PanelPsetKurz(
 
     private fun showProgramSet(programSet: DatenPset) {
         jTextFieldName.text = programSet.name
-        jTextArea1.text = programSet.getBeschreibung()
+        jTextArea1.text = programSet.beschreibung
         configureTargetPathControls(programSet)
         jTextFieldZiel.text = programSet.zielPfad
         rebuildProgramPathFields(programSet)
@@ -252,13 +252,13 @@ class PanelPsetKurz(
 
     private fun updateCurrentProgramSetTargetPath(value: String) {
         if (!isUpdatingUi) {
-            currentProgramSet?.set(DatenPset.PROGRAMMSET_ZIEL_PFAD, value)
+            currentProgramSet?.zielPfad = value
         }
     }
 
     private fun updateProgramPath(program: DatenProg, value: String) {
         if (!isUpdatingUi) {
-            program[DatenProg.PROGRAMM_PROGRAMMPFAD] = value
+            program.programPath = value
         }
     }
 

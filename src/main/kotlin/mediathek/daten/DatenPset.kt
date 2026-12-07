@@ -21,73 +21,38 @@ package mediathek.daten
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.MVMessageDialog
 import org.apache.commons.lang3.SystemUtils
-import org.apache.logging.log4j.LogManager
 import java.awt.Color
 import javax.swing.JOptionPane
 
 class DatenPset() {
     val listeProg = ListeProg()
-    private var praefixDirekt = ""
-    private var suffixDirekt = ""
-    private var themaAnlegen: Boolean? = null
-    private var istAbspielen: Boolean? = null
-    private var istSpeichern: Boolean? = null
-    private var istButton: Boolean? = null
-    private var istAbo: Boolean? = null
-    private var laengeBeschraenken: Boolean? = null
-    private var laengeFieldBeschraenken: Boolean? = null
-    private var aufloesungValue: FilmResolution.Enum? = null
-    private var beschreibung = ""
-    private var infoUrl = ""
-    private var infodatei: Boolean? = null
-    private var spotlight: Boolean? = null
-    private var subtitle: Boolean? = null
-    private var mp4Metadata: Boolean? = null
-
-    var name: String = ""
-
+    var name = ""
+    var praefixDirekt = ""
+    var suffixDirekt = ""
     var farbe: Color? = null
-
-    var zielPfad: String = ""
-
-    var zielDateiname: String = ""
-
+    var zielPfad = ""
+    var zielDateiname = ""
+    var isThemaAnlegen = true
+    private var istAbspielen = false
+    private var istSpeichern = false
+    private var istButton = false
+    private var istAbo = false
+    var isLaengeBeschraenken = false
+    var isLaengeFieldBeschraenken = false
     var maxLaenge: Int? = null
-
     var maxLaengeField: Int? = null
-
-    var addOn: String = ""
-        private set
-
-    var isThemaAnlegen: Boolean
-        get() = themaAnlegen == true
+    var aufloesung: FilmResolution.Enum? = FilmResolution.Enum.NORMAL
         set(value) {
-            themaAnlegen = value
+            field = value ?: FilmResolution.Enum.NORMAL
         }
-
-    var isLaengeBeschraenken: Boolean
-        get() = laengeBeschraenken == true
-        set(value) {
-            laengeBeschraenken = value
-        }
-
-    var isLaengeFieldBeschraenken: Boolean
-        get() = laengeFieldBeschraenken == true
-        set(value) {
-            laengeFieldBeschraenken = value
-        }
-
-    var isSpotlight: Boolean
-        get() = spotlight == true
-        set(value) {
-            spotlight = value
-        }
-
-    var aufloesung: FilmResolution.Enum?
-        get() = aufloesungValue
-        set(value) {
-            aufloesungValue = value ?: FilmResolution.Enum.NORMAL
-        }
+    var addOn = ""
+        internal set
+    var beschreibung = ""
+    var infoUrl = ""
+    private var infodatei = false
+    var isSpotlight = SystemUtils.IS_OS_MAC_OSX
+    private var subtitle = false
+    private var mp4Metadata = false
 
     val isLabel: Boolean
         get() = listeProg.isEmpty() && name.isNotEmpty()
@@ -102,35 +67,25 @@ class DatenPset() {
     val foregroundColor: Color?
         get() = farbe
 
-    init {
-        initialize()
-    }
-
     constructor(name: String?) : this() {
         // neue Pset sind immer gleich Button
         this.name = name.orEmpty()
-        this[PROGRAMMSET_IST_BUTTON] = true.toString()
+        istButton = true
     }
 
     /**
      * Indicate whether a subtitle file should be downloaded.
      * @return true if download, otherwise false.
      */
-    fun shouldDownloadSubtitle(): Boolean = subtitle == true
+    fun shouldDownloadSubtitle(): Boolean = subtitle
 
     /**
      * Indicate wheter an Infofile should be created.
      * @return true for creation, false otherwise
      */
-    fun shouldCreateInfofile(): Boolean = infodatei == true
+    fun shouldCreateInfofile(): Boolean = infodatei
 
-    fun shouldWriteMp4Metadata(): Boolean = mp4Metadata == true
-
-    fun getPraefixDirekt(): String = praefixDirekt
-
-    fun getSuffixDirekt(): String = suffixDirekt
-
-    fun getBeschreibung(): String = beschreibung
+    fun shouldWriteMp4Metadata(): Boolean = mp4Metadata
 
     fun setInfodatei(infodatei: Boolean) {
         this.infodatei = infodatei
@@ -148,105 +103,6 @@ class DatenPset() {
         farbe = null
     }
 
-    operator fun get(index: Int): String =
-        when (index) {
-            PROGRAMMSET_NAME -> name
-            PROGRAMMSET_PRAEFIX_DIREKT -> praefixDirekt
-            PROGRAMMSET_SUFFIX_DIREKT -> suffixDirekt
-            PROGRAMMSET_FARBE -> colorToString(farbe)
-            PROGRAMMSET_ZIEL_PFAD -> zielPfad
-            PROGRAMMSET_ZIEL_DATEINAME -> zielDateiname
-            PROGRAMMSET_THEMA_ANLEGEN -> boolToString(themaAnlegen)
-            PROGRAMMSET_IST_ABSPIELEN -> boolToString(istAbspielen)
-            PROGRAMMSET_IST_SPEICHERN -> boolToString(istSpeichern)
-            PROGRAMMSET_IST_BUTTON -> boolToString(istButton)
-            PROGRAMMSET_IST_ABO -> boolToString(istAbo)
-            PROGRAMMSET_LAENGE_BESCHRAENKEN -> boolToString(laengeBeschraenken)
-            PROGRAMMSET_LAENGE_FIELD_BESCHRAENKEN -> boolToString(laengeFieldBeschraenken)
-            PROGRAMMSET_MAX_LAENGE -> intToString(maxLaenge)
-            PROGRAMMSET_MAX_LAENGE_FIELD -> intToString(maxLaengeField)
-            PROGRAMMSET_AUFLOESUNG -> aufloesungValue?.toString().orEmpty()
-            PROGRAMMSET_ADD_ON -> addOn
-            PROGRAMMSET_BESCHREIBUNG -> beschreibung
-            PROGRAMMSET_INFO_URL -> infoUrl
-            PROGRAMMSET_INFODATEI -> boolToString(infodatei)
-            PROGRAMMSET_SPOTLIGHT -> boolToString(spotlight)
-            PROGRAMMSET_SUBTITLE -> boolToString(subtitle)
-            PROGRAMMSET_MP4_METADATA -> boolToString(mp4Metadata)
-            else -> throw ArrayIndexOutOfBoundsException(index)
-        }
-
-    operator fun set(index: Int, value: String?) {
-        val normalizedValue = value.orEmpty()
-
-        when (index) {
-            PROGRAMMSET_NAME -> name = normalizedValue
-            PROGRAMMSET_PRAEFIX_DIREKT -> praefixDirekt = normalizedValue
-            PROGRAMMSET_SUFFIX_DIREKT -> suffixDirekt = normalizedValue
-            PROGRAMMSET_FARBE -> farbe = parseColor(normalizedValue)
-            PROGRAMMSET_ZIEL_PFAD -> zielPfad = normalizedValue
-            PROGRAMMSET_ZIEL_DATEINAME -> zielDateiname = normalizedValue
-            PROGRAMMSET_THEMA_ANLEGEN -> themaAnlegen = parseBoolean(normalizedValue)
-            PROGRAMMSET_IST_ABSPIELEN -> istAbspielen = parseBoolean(normalizedValue)
-            PROGRAMMSET_IST_SPEICHERN -> istSpeichern = parseBoolean(normalizedValue)
-            PROGRAMMSET_IST_BUTTON -> istButton = parseBoolean(normalizedValue)
-            PROGRAMMSET_IST_ABO -> istAbo = parseBoolean(normalizedValue)
-            PROGRAMMSET_LAENGE_BESCHRAENKEN -> laengeBeschraenken = parseBoolean(normalizedValue)
-            PROGRAMMSET_LAENGE_FIELD_BESCHRAENKEN -> laengeFieldBeschraenken = parseBoolean(normalizedValue)
-            PROGRAMMSET_MAX_LAENGE -> maxLaenge = parseInteger(normalizedValue)
-            PROGRAMMSET_MAX_LAENGE_FIELD -> maxLaengeField = parseInteger(normalizedValue)
-            PROGRAMMSET_AUFLOESUNG -> aufloesungValue = normalizedValue.ifEmpty { null }?.let(FilmResolution.Enum::fromLegacyString)
-            PROGRAMMSET_ADD_ON -> addOn = normalizedValue
-            PROGRAMMSET_BESCHREIBUNG -> beschreibung = normalizedValue
-            PROGRAMMSET_INFO_URL -> infoUrl = normalizedValue
-            PROGRAMMSET_INFODATEI -> infodatei = parseBoolean(normalizedValue)
-            PROGRAMMSET_SPOTLIGHT -> spotlight = parseBoolean(normalizedValue)
-            PROGRAMMSET_SUBTITLE -> subtitle = parseBoolean(normalizedValue)
-            PROGRAMMSET_MP4_METADATA -> mp4Metadata = parseBoolean(normalizedValue)
-            else -> throw ArrayIndexOutOfBoundsException(index)
-        }
-    }
-
-    fun toArray(): Array<String> =
-        arrayOf(
-            name,
-            praefixDirekt,
-            suffixDirekt,
-            colorToString(farbe),
-            zielPfad,
-            zielDateiname,
-            boolToString(themaAnlegen),
-            boolToString(istAbspielen),
-            boolToString(istSpeichern),
-            boolToString(istButton),
-            boolToString(istAbo),
-            boolToString(laengeBeschraenken),
-            boolToString(laengeFieldBeschraenken),
-            intToString(maxLaenge),
-            intToString(maxLaengeField),
-            aufloesungValue?.toString().orEmpty(),
-            addOn,
-            beschreibung,
-            infoUrl,
-            boolToString(infodatei),
-            boolToString(spotlight),
-            boolToString(subtitle),
-            boolToString(mp4Metadata),
-        )
-
-    fun copyFrom(values: Array<out String?>?) {
-        clearFields()
-        if (values == null) {
-            initializeDefaults()
-            return
-        }
-
-        for (index in 0 until minOf(values.size, MAX_ELEM)) {
-            this[index] = values[index]
-        }
-        initializeDefaults()
-    }
-
     fun addProg(prog: DatenProg) {
         listeProg.addEntry(prog)
     }
@@ -260,31 +116,28 @@ class DatenPset() {
                 prog.switches.contains("%b")
         }
 
-    fun isEmpty(): Boolean =
-        toArray().all { it.isEmpty() } && listeProg.isEmpty()
-
-    fun istAbspielen(): Boolean = istAbspielen == true
+    fun istAbspielen(): Boolean = istAbspielen
 
     fun setAbspielen(value: Boolean) {
         istAbspielen = value
     }
 
-    fun istSpeichern(): Boolean = istSpeichern == true
+    fun istSpeichern(): Boolean = istSpeichern
 
-    fun istButton(): Boolean = istButton == true
+    fun istButton(): Boolean = istButton
 
-    fun istAbo(): Boolean = istAbo == true
+    fun istAbo(): Boolean = istAbo
 
     fun setSpeichern(set: Boolean) {
-        this[PROGRAMMSET_IST_SPEICHERN] = set.toString()
+        istSpeichern = set
     }
 
     fun setButton(set: Boolean) {
-        this[PROGRAMMSET_IST_BUTTON] = set.toString()
+        istButton = set
     }
 
     fun setAbo(set: Boolean) {
-        this[PROGRAMMSET_IST_ABO] = set.toString()
+        istAbo = set
     }
 
     fun getProgUrl(url: String): DatenProg? {
@@ -302,24 +155,41 @@ class DatenPset() {
 
     fun getZielDateiname(url: String): String {
         val prog = getProgUrl(url)
-        var ret = this[PROGRAMMSET_ZIEL_DATEINAME]
+        var ret = zielDateiname
         if (!checkDownloadDirekt(url) && prog != null && prog.targetFileName.isNotEmpty()) {
             ret = prog.targetFileName
         }
         return ret
     }
 
-    fun copy(): DatenPset {
-        val ret = DatenPset()
-        ret.copyFrom(toArray())
-        // es darf nur einen geben!
-        ret.name = "Kopie-$name"
-        ret[PROGRAMMSET_IST_ABSPIELEN] = false.toString()
-        for (prog in listeProg) {
-            ret.addProg(prog.copy())
+    fun copy(): DatenPset =
+        DatenPset().also { copy ->
+            copy.name = "Kopie-$name"
+            copy.praefixDirekt = praefixDirekt
+            copy.suffixDirekt = suffixDirekt
+            copy.farbe = farbe
+            copy.zielPfad = zielPfad
+            copy.zielDateiname = zielDateiname
+            copy.isThemaAnlegen = isThemaAnlegen
+            copy.istSpeichern = istSpeichern
+            copy.istButton = istButton
+            copy.istAbo = istAbo
+            copy.isLaengeBeschraenken = isLaengeBeschraenken
+            copy.isLaengeFieldBeschraenken = isLaengeFieldBeschraenken
+            copy.maxLaenge = maxLaenge
+            copy.maxLaengeField = maxLaengeField
+            copy.aufloesung = aufloesung
+            copy.addOn = addOn
+            copy.beschreibung = beschreibung
+            copy.infoUrl = infoUrl
+            copy.infodatei = infodatei
+            copy.isSpotlight = isSpotlight
+            copy.subtitle = subtitle
+            copy.mp4Metadata = mp4Metadata
+            for (prog in listeProg) {
+                copy.addProg(prog.copy())
+            }
         }
-        return ret
-    }
 
     fun checkDownloadDirekt(url: String): Boolean =
         (praefixDirekt.isNotEmpty() || suffixDirekt.isNotEmpty()) &&
@@ -332,13 +202,29 @@ class DatenPset() {
             appendLine()
             append("| Programmset")
             appendLine()
-            for (i in 0 until MAX_ELEM) {
-                append("| ")
-                append(COLUMN_NAMES[i])
-                append(": ")
-                append(this@DatenPset[i])
-                appendLine()
-            }
+            appendLine("| Setname: $name")
+            appendLine("| Präfix: $praefixDirekt")
+            appendLine("| Suffix: $suffixDirekt")
+            appendLine("| Farbe: ${farbe?.let { "${it.red},${it.green},${it.blue}" }.orEmpty()}")
+            appendLine("| Zielpfad: $zielPfad")
+            appendLine("| Zieldateiname: $zielDateiname")
+            appendLine("| Thema anlegen: $isThemaAnlegen")
+            appendLine("| Abspielen: $istAbspielen")
+            appendLine("| Speichern: $istSpeichern")
+            appendLine("| Button: $istButton")
+            appendLine("| Abo: $istAbo")
+            appendLine("| Länge: $isLaengeBeschraenken")
+            appendLine("| Länge Feld: $isLaengeFieldBeschraenken")
+            appendLine("| max Länge: ${maxLaenge?.toString().orEmpty()}")
+            appendLine("| max Länge Feld: ${maxLaengeField?.toString().orEmpty()}")
+            appendLine("| Auflösung: $aufloesung")
+            appendLine("| AddOn: $addOn")
+            appendLine("| Beschreibung: $beschreibung")
+            appendLine("| Url Info: $infoUrl")
+            appendLine("| Infodatei: $infodatei")
+            appendLine("| Spotlight: $isSpotlight")
+            appendLine("| Untertitel: $subtitle")
+            appendLine("| MP4-Metadaten: $mp4Metadata")
             for (prog in listeProg) {
                 append("|")
                 appendLine()
@@ -347,182 +233,4 @@ class DatenPset() {
             append("|_______________________________________________")
             appendLine()
         }
-
-    private fun initialize() {
-        clearFields()
-        initializeDefaults()
-    }
-
-    private fun clearFields() {
-        name = ""
-        praefixDirekt = ""
-        suffixDirekt = ""
-        farbe = null
-        zielPfad = ""
-        zielDateiname = ""
-        themaAnlegen = null
-        istAbspielen = null
-        istSpeichern = null
-        istButton = null
-        istAbo = null
-        laengeBeschraenken = null
-        laengeFieldBeschraenken = null
-        maxLaenge = null
-        maxLaengeField = null
-        aufloesungValue = null
-        addOn = ""
-        beschreibung = ""
-        infoUrl = ""
-        infodatei = null
-        spotlight = null
-        subtitle = null
-        mp4Metadata = null
-    }
-
-    private fun initializeDefaults() {
-        if (this[PROGRAMMSET_THEMA_ANLEGEN].isEmpty()) {
-            themaAnlegen = true
-        }
-        if (this[PROGRAMMSET_IST_ABSPIELEN].isEmpty()) {
-            istAbspielen = false
-        }
-        if (this[PROGRAMMSET_IST_SPEICHERN].isEmpty()) {
-            istSpeichern = false
-        }
-        if (this[PROGRAMMSET_IST_BUTTON].isEmpty()) {
-            istButton = false
-        }
-        if (this[PROGRAMMSET_IST_ABO].isEmpty()) {
-            istAbo = false
-        }
-        if (this[PROGRAMMSET_LAENGE_BESCHRAENKEN].isEmpty()) {
-            laengeBeschraenken = false
-        }
-        if (this[PROGRAMMSET_LAENGE_FIELD_BESCHRAENKEN].isEmpty()) {
-            laengeFieldBeschraenken = false
-        }
-        if (this[PROGRAMMSET_INFODATEI].isEmpty()) {
-            infodatei = false
-        }
-        if (this[PROGRAMMSET_SPOTLIGHT].isEmpty()) {
-            spotlight = SystemUtils.IS_OS_MAC_OSX
-        }
-        if (this[PROGRAMMSET_SUBTITLE].isEmpty()) {
-            subtitle = false
-        }
-        if (this[PROGRAMMSET_MP4_METADATA].isEmpty()) {
-            mp4Metadata = false
-        }
-        if (this[PROGRAMMSET_AUFLOESUNG].isEmpty()) {
-            aufloesungValue = FilmResolution.Enum.NORMAL
-        }
-    }
-
-    private fun parseColor(value: String): Color? {
-        if (value.isEmpty()) {
-            return null
-        }
-        return try {
-            val rgb = value.split(",", limit = 3)
-            require(rgb.size == 3) { "Invalid RGB color: $value" }
-            Color(rgb[0].toInt(), rgb[1].toInt(), rgb[2].toInt())
-        } catch (ex: Exception) {
-            logger.error("getFarbe()", ex)
-            null
-        }
-    }
-
-    companion object {
-        const val PROGRAMMSET_NAME = 0
-        const val PROGRAMMSET_PRAEFIX_DIREKT = 1
-        const val PROGRAMMSET_SUFFIX_DIREKT = 2
-        const val PROGRAMMSET_FARBE = 3
-        const val PROGRAMMSET_ZIEL_PFAD = 4
-        const val PROGRAMMSET_ZIEL_DATEINAME = 5
-        const val PROGRAMMSET_THEMA_ANLEGEN = 6
-        const val PROGRAMMSET_IST_ABSPIELEN = 7
-        const val PROGRAMMSET_IST_SPEICHERN = 8
-        const val PROGRAMMSET_IST_BUTTON = 9
-        const val PROGRAMMSET_IST_ABO = 10
-        const val PROGRAMMSET_LAENGE_BESCHRAENKEN = 11
-        const val PROGRAMMSET_LAENGE_FIELD_BESCHRAENKEN = 12
-        const val PROGRAMMSET_MAX_LAENGE = 13
-        const val PROGRAMMSET_MAX_LAENGE_FIELD = 14
-        const val PROGRAMMSET_AUFLOESUNG = 15
-        const val PROGRAMMSET_ADD_ON = 16
-        const val PROGRAMMSET_BESCHREIBUNG = 17
-        const val PROGRAMMSET_INFO_URL = 18
-        const val PROGRAMMSET_INFODATEI = 19
-        const val PROGRAMMSET_SPOTLIGHT = 20
-        const val PROGRAMMSET_SUBTITLE = 21
-        const val PROGRAMMSET_MP4_METADATA = 22
-
-        const val TAG = "Programmset"
-        const val MAX_ELEM = 23
-
-        val COLUMN_NAMES: Array<String> = arrayOf(
-            "Setname",
-            "Präfix",
-            "Suffix",
-            "Farbe",
-            "Zielpfad",
-            "Zieldateiname",
-            "Thema anlegen",
-            "Abspielen",
-            "Speichern",
-            "Button",
-            "Abo",
-            "Länge",
-            "Länge Feld",
-            "max Länge",
-            "max Länge Feld",
-            "Auflösung",
-            "AddOn",
-            "Beschreibung",
-            "Url Info",
-            "Infodatei",
-            "Spotlight",
-            "Untertitel",
-            "MP4-Metadaten",
-        )
-
-        val XML_NAMES: Array<String> = arrayOf(
-            "Name",
-            "Praefix",
-            "Suffix",
-            "Farbe",
-            "Zielpfad",
-            "Zieldateiname",
-            "Thema-anlegen",
-            "Abspielen",
-            "Speichern",
-            "Button",
-            "Abo",
-            "Laenge",
-            "Laenge-Feld",
-            "max-Laenge",
-            "max-Laenge-Feld",
-            "Aufloesung",
-            "AddOn",
-            "Beschreibung",
-            "Info-URL",
-            "Infodatei",
-            "Spotlight",
-            "Untertitel",
-            "MP4-Metadaten",
-        )
-
-        private val logger = LogManager.getLogger(DatenPset::class.java)
-
-        private fun boolToString(value: Boolean?): String = value?.toString().orEmpty()
-
-        private fun parseBoolean(value: String): Boolean? = value.ifEmpty { null }?.toBoolean()
-
-        private fun intToString(value: Int?): String = value?.toString().orEmpty()
-
-        private fun parseInteger(value: String): Int? = value.ifEmpty { null }?.toInt()
-
-        private fun colorToString(value: Color?): String =
-            value?.let { "${it.red},${it.green},${it.blue}" }.orEmpty()
-    }
 }

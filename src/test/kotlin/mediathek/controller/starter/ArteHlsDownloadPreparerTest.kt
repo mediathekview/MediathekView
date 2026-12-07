@@ -69,7 +69,7 @@ internal class ArteHlsDownloadPreparerTest {
 
     @Test
     fun `saved Pset and both persisted commands remain unchanged across retries`() {
-        val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **", "false", "false")
+        val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **")
         val pset = DatenPset().apply { listeProg.add(program) }
         val download = download().apply { pSet = pset }
         val originalSwitches = program.switches
@@ -92,7 +92,7 @@ internal class ArteHlsDownloadPreparerTest {
             "bin/ffmpeg", "-http_seekable", "0", "-i", streamUrl,
             "-map", "p:1", "-map", "-0:s", "-c", "copy", "-bsf:a", "aac_adtstoasc", target,
         )
-        val program = DatenProg("ffmpeg", "bin/ffmpeg", "-http_seekable 0 -i %f -c copy -bsf:a aac_adtstoasc **", "false", "false")
+        val program = DatenProg("ffmpeg", "bin/ffmpeg", "-http_seekable 0 -i %f -c copy -bsf:a aac_adtstoasc **")
         val pset = DatenPset("Mac Speichern mod").apply { listeProg.add(program) }
         val download = download(args).apply {
             downloadUrl = streamUrl
@@ -163,7 +163,7 @@ internal class ArteHlsDownloadPreparerTest {
     @Test
     fun `special character preparation preserves raw labels Pset and persisted commands`() {
         val name = " Français: version d'origine\\original <> ? "
-        val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **", "false", "false")
+        val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **")
         val download = download().apply { pSet = DatenPset().apply { listeProg.add(program) } }
         val beforeSwitches = program.switches
         val beforeCommand = download.programInvocation
@@ -349,7 +349,7 @@ internal class ArteHlsDownloadPreparerTest {
             qualities.zip(indexes).forEach { (quality, index) ->
                 val fallback = requireNotNull(ArteHlsQualitySelector.fallbackProgramId(url, quality))
                 val args = baseArgs.toMutableList().apply { this[4] = "p:$fallback" }
-                val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **", "false", "false")
+                val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", "-i %f -c copy -bsf:a aac_adtstoasc **")
                 val download = download(args).apply {
                     selectedResolution = quality
                     pSet = DatenPset().apply { listeProg.add(program) }
@@ -379,7 +379,7 @@ internal class ArteHlsDownloadPreparerTest {
     }
 
     private fun builtDownload(switches: String, quality: FilmResolution.Enum): Pair<DatenDownload, DatenProg> {
-        val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", switches, "false", "false")
+        val program = DatenProg("ffmpeg", "/opt/bin/ffmpeg", switches)
         val invocation = DownloadProgramInvocationBuilder.build(
             DownloadType.PROGRAM, program,
             DownloadInvocationRequest(url, "", "/tmp", "a film.mp4", "/tmp/a film.mp4", "", "", quality),
