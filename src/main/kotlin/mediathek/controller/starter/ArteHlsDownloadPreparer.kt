@@ -4,6 +4,7 @@ import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadType
 import mediathek.daten.FilmResolution
 import mediathek.tool.ArteHlsQualitySelector
+import mediathek.tool.ArteSender
 import mediathek.tool.HlsEgressPolicy
 import mediathek.tool.ProcessCommandUtils
 import okhttp3.HttpUrl
@@ -15,7 +16,6 @@ import java.util.concurrent.TimeUnit
 /** Prepares a run-local command; neither the Pset nor persisted download invocations are modified. */
 internal object ArteHlsDownloadPreparer {
     private val logger = LogManager.getLogger(ArteHlsDownloadPreparer::class.java)
-    private val senderPattern = Regex("arte(?:[.](?:de|en|es|fr|it|pl))?", RegexOption.IGNORE_CASE)
     private val attributePattern = Regex("([A-Z0-9-]+)=(\"[^\"]*\"|[^,\"]+)(?:,|$)")
     private val programIdPattern = Regex("p:[0-9]+")
     private val subtitleProgramPattern = Regex("0:p:[0-9]+")
@@ -30,7 +30,7 @@ internal object ArteHlsDownloadPreparer {
         load: (HttpUrl) -> ArteHlsQualitySelector.Playlist = ArteHlsQualitySelector::loadPlaylist,
     ): List<String>? {
         if (download.art != DownloadType.PROGRAM || download.isDownloadManager ||
-            !senderPattern.matches(download.sender) ||
+            !ArteSender.matchesSupported(download.sender) ||
             !ArteHlsQualitySelector.isArteManifest(download.downloadUrl)
         ) return null
 

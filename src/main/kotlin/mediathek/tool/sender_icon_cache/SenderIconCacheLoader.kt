@@ -19,6 +19,7 @@
 package mediathek.tool.sender_icon_cache
 
 import com.formdev.flatlaf.extras.FlatSVGIcon
+import mediathek.tool.ArteSender
 import org.apache.logging.log4j.LogManager
 import java.util.*
 import java.util.concurrent.atomic.AtomicBoolean
@@ -27,13 +28,12 @@ import javax.swing.ImageIcon
 internal class SenderIconCacheLoader(
     private val useLocalIcons: AtomicBoolean,
 ) {
-    private fun getSvgResource(sender: String): String? = when (normalizeSenderLookupKey(sender)) {
+    private fun getSvgResource(sender: String): String? = when (sender) {
         "1live" -> "/icons/audiothek/1live.svg"
         "3sat" -> "/icons/sender/3sat.svg"
         "antenne brandenburg" -> "/icons/audiothek/antenne-brandenburg.svg"
         "ard", "das erste", "ard kultur" -> "/icons/sender/ard.svg"
         "ard-alpha" -> "/icons/sender/ard-alpha.svg"
-        "arte.de", "arte.en", "arte.es", "arte.fr", "arte.it", "arte.pl", "arte" -> "/icons/sender/arte.svg"
         "br" -> "/icons/sender/br.svg"
         "br heimat" -> "/icons/audiothek/br-heimat.svg"
         "bayern 1" -> "/icons/audiothek/br1.svg"
@@ -121,15 +121,9 @@ internal class SenderIconCacheLoader(
         else -> null
     }
 
-    private fun getPngResource(sender: String): String? = when (normalizeSenderLookupKey(sender)) {
+    private fun getPngResource(sender: String): String? = when (sender) {
         "3sat" -> "/mediathek/res/sender/3sat.png"
         "ard", "das erste" -> "/mediathek/res/sender/ard.png"
-        "arte.de" -> "/mediathek/res/sender/arte-de.png"
-        "arte.en" -> "/mediathek/res/sender/arte-en.png"
-        "arte.es" -> "/mediathek/res/sender/arte-es.png"
-        "arte.fr" -> "/mediathek/res/sender/arte-fr.png"
-        "arte.it" -> "/mediathek/res/sender/arte-it.png"
-        "arte.pl" -> "/mediathek/res/sender/arte-pl.png"
         "br" -> "/mediathek/res/sender/br.png"
         "dw" -> "/mediathek/res/sender/dw.png"
         "funk.net", "funk" -> "/mediathek/res/sender/funk_net.png"
@@ -171,8 +165,14 @@ internal class SenderIconCacheLoader(
     }
 
     fun load(sender: String): Optional<ImageIcon> {
-        val svgResource = getSvgResource(sender)
-        val pngResource = getPngResource(sender)
+        val senderKey = normalizeSenderLookupKey(sender)
+        val arteLocale = ArteSender.supportedLocaleCode(senderKey)
+        val svgResource = if (ArteSender.isBaseName(senderKey) || arteLocale != null) {
+            "/icons/sender/arte.svg"
+        } else {
+            getSvgResource(senderKey)
+        }
+        val pngResource = arteLocale?.let { "/mediathek/res/sender/arte-$it.png" } ?: getPngResource(senderKey)
 
         val icon = if (useLocalIcons.get()) {
             // local mode: prefer PNG sender icons

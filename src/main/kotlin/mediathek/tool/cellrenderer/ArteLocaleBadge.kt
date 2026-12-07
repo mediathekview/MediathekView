@@ -18,8 +18,9 @@
 
 package mediathek.tool.cellrenderer
 
+import mediathek.tool.ArteSender
 import java.awt.*
-import java.util.*
+import java.util.Locale
 import javax.swing.UIManager
 import kotlin.math.min
 
@@ -32,13 +33,7 @@ internal object ArteLocaleBadge {
     private const val ARC_SIZE = 4
     private val BADGE_BACKGROUND = Color(255, 255, 255, 245)
     private val BADGE_BORDER = Color(0, 0, 0, 210)
-    private val LOCALIZED_ARTE_SENDER = Regex("^arte[.]([a-z]{2})$")
-
-    fun localeCode(sender: String): String? = LOCALIZED_ARTE_SENDER
-        .matchEntire(sender.lowercase(Locale.ROOT))
-        ?.groupValues
-        ?.get(1)
-        ?.uppercase(Locale.ROOT)
+    fun localeCode(sender: String): String? = ArteSender.localeCode(sender)?.uppercase(Locale.ROOT)
 
     fun visibleIconBounds(iconBounds: Rectangle, cellBounds: Rectangle): Rectangle =
         iconBounds.intersection(cellBounds)

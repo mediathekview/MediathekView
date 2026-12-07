@@ -8,6 +8,7 @@ import com.github.kokorin.jaffree.process.JaffreeAbnormalExitException
 import mediathek.daten.DatenFilm
 import mediathek.daten.FilmResolution
 import mediathek.tool.ArteHlsQualitySelector
+import mediathek.tool.ArteSender
 import mediathek.tool.FileSize
 import mediathek.tool.FileUtils
 import mediathek.tool.GuiFunktionenProgramme
@@ -45,10 +46,9 @@ data class DownloadQualityResolutionSizeLoadResult(
 object DownloadQualitySupport {
     private val logger = LogManager.getLogger()
     private const val NO_DATA_AVAILABLE = "Keine Daten verfügbar."
-    private val ARTE_SENDER = Regex("arte(?:[.][a-z]{2})?", RegexOption.IGNORE_CASE)
 
     internal fun prepareFilmForQualitySelection(film: DatenFilm): DatenFilm {
-        if (!ARTE_SENDER.matches(film.sender) ||
+        if (!ArteSender.matches(film.sender) ||
             (film.isHighQuality && film.hasLowQuality())
         ) {
             return film

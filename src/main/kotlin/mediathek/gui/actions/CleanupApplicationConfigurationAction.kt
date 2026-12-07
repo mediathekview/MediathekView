@@ -18,19 +18,29 @@
 
 package mediathek.gui.actions
 
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.config.application.ApplicationConfigurationCleanupStatistics
+import mediathek.swing.swingCoroutineScope
 import org.apache.logging.log4j.LogManager
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
 import javax.swing.JFrame
 import javax.swing.JOptionPane
-import javax.swing.SwingWorker
 
-class CleanupApplicationConfigurationAction(
+class CleanupApplicationConfigurationAction internal constructor(
     private val owner: JFrame,
+    private val cleanupConfiguration: (Boolean) -> ApplicationConfigurationCleanupStatistics,
 ) : AbstractAction("Konfiguration bereinigen...") {
+    constructor(owner: JFrame) : this(owner, { dryRun ->
+        ApplicationConfiguration.getInstance().cleanupConfiguration(dryRun)
+    })
+
+    private val uiScope = swingCoroutineScope()
+
     init {
         putValue(
             SHORT_DESCRIPTION,
@@ -62,25 +72,32 @@ class CleanupApplicationConfigurationAction(
         }
 
         isEnabled = false
-        object : SwingWorker<ApplicationConfigurationCleanupStatistics, Unit>() {
-            override fun doInBackground(): ApplicationConfigurationCleanupStatistics =
-                ApplicationConfiguration.getInstance().cleanupConfiguration(dryRun)
-
-            override fun done() {
+        uiScope.launch {
+            val result = try {
+                withContext(Dispatchers.IO) { runCatching { cleanupConfiguration(dryRun) } }
+            } finally {
                 isEnabled = true
-                try {
-                    ConfigurationCleanupStatisticsDialog(owner, get()).isVisible = true
-                } catch (ex: Exception) {
-                    logger.error("Unable to cleanup application configuration", ex)
-                    JOptionPane.showMessageDialog(
-                        owner,
-                        "Die Anwendungskonfiguration konnte nicht bereinigt werden:\n${ex.message}",
-                        Konstanten.PROGRAMMNAME,
-                        JOptionPane.ERROR_MESSAGE,
-                    )
-                }
             }
-        }.execute()
+            val statistics = result.getOrElse { failure ->
+                showFailure(failure, failure.toString())
+                return@launch
+            }
+            try {
+                ConfigurationCleanupStatisticsDialog(owner, statistics).isVisible = true
+            } catch (ex: Exception) {
+                showFailure(ex, ex.message)
+            }
+        }
+    }
+
+    private fun showFailure(failure: Throwable, message: String?) {
+        logger.error("Unable to cleanup application configuration", failure)
+        JOptionPane.showMessageDialog(
+            owner,
+            "Die Anwendungskonfiguration konnte nicht bereinigt werden:\n$message",
+            Konstanten.PROGRAMMNAME,
+            JOptionPane.ERROR_MESSAGE,
+        )
     }
 
     private companion object {

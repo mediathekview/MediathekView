@@ -27,8 +27,6 @@ import mediathek.tool.*
 import mediathek.tool.datum.Datum
 import org.apache.commons.lang3.time.FastDateFormat
 import org.apache.logging.log4j.LogManager
-import java.net.URI
-import java.net.URISyntaxException
 import javax.xml.stream.XMLStreamException
 import javax.xml.stream.XMLStreamReader
 
@@ -83,11 +81,7 @@ class DatenDownload() : Comparable<DatenDownload> {
         } else {
             FilmResolution.Enum.fromLegacyString(aufloesung)
         }
-        downloadUrl = film.getUrlFuerAufloesung(selectedResolution)
-
-        if (downloadUrl.contains("?")) {
-            downloadUrl = getUrlWithoutParameters(downloadUrl)
-        }
+        downloadUrl = film.getUrlFuerAufloesung(selectedResolution).withoutUrlQuery()
 
         isInfoFile = pSet.shouldCreateInfofile()
         isSubtitle = pSet.shouldDownloadSubtitle()
@@ -208,26 +202,11 @@ class DatenDownload() : Comparable<DatenDownload> {
         targetPathFileName = GuiFunktionen.addsPfad(fileSpecifier.path, fileSpecifier.fileName)
     }
 
-    private fun getUrlWithoutParameters(url: String): String =
-        try {
-            val uri = URI(url)
-            URI(
-                uri.scheme,
-                uri.authority,
-                uri.path,
-                null,
-                uri.fragment,
-            ).toString()
-        } catch (e: URISyntaxException) {
-            logger.error("Failed to parse url, returning unmodified", e)
-            url
-        }
-
     fun setGroesseFromFilm() {
         val currentFilm = film ?: return
         val normalQualityUrl = currentFilm.urlNormalQuality
-        val normalizedNormalQualityUrl = normalQualityUrl.withoutParameters()
-        val normalizedDownloadUrl = downloadUrl.withoutParameters()
+        val normalizedNormalQualityUrl = normalQualityUrl.withoutUrlQuery()
+        val normalizedDownloadUrl = downloadUrl.withoutUrlQuery()
         if (
             normalQualityUrl.equals(downloadUrl, ignoreCase = true) ||
             normalizedNormalQualityUrl.equals(downloadUrl, ignoreCase = true) ||
@@ -238,9 +217,6 @@ class DatenDownload() : Comparable<DatenDownload> {
             runtime.filmSize.size = 0
         }
     }
-
-    private fun String.withoutParameters(): String =
-        if (contains("?")) getUrlWithoutParameters(this) else this
 
     fun setGroesse(groesse: String) {
         if (film != null && groesse.isNotEmpty()) {

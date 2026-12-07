@@ -1,9 +1,12 @@
 package mediathek.tool
 
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.apache.logging.log4j.LogManager
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.URI
+import java.net.URISyntaxException
 import kotlin.time.Duration
 
 class NetUtils {
@@ -34,5 +37,19 @@ class NetUtils {
          * @return true if string is an URL, otherwise false
          */
         fun isUrl(str: String): Boolean = str.toHttpUrlOrNull() != null
+    }
+}
+
+private val urlLogger = LogManager.getLogger(NetUtils::class.java)
+
+/** Removes the query using the legacy download URL normalization and preserves the fragment. */
+internal fun String.withoutUrlQuery(): String {
+    if ('?' !in this) return this
+    return try {
+        val uri = URI(this)
+        URI(uri.scheme, uri.authority, uri.path, null, uri.fragment).toString()
+    } catch (ex: URISyntaxException) {
+        urlLogger.error("Failed to parse url, returning unmodified", ex)
+        this
     }
 }
