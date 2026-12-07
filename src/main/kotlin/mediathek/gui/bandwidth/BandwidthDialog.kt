@@ -56,7 +56,7 @@ class BandwidthDialog(
     owner: Window,
     private val menuAction: ShowBandwidthUsageAction,
 ) : JDialog(owner) {
-    private val applicationConfiguration = ApplicationConfiguration.getInstance()
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val bandwidthSeries = TimeSeries("Bandwidth")
     private val timeAxis = DateAxis()
     private val bandwidthAxis = NumberAxis()
@@ -101,7 +101,7 @@ class BandwidthDialog(
     }
 
     fun storeVisibilityState(visible: Boolean) {
-        applicationConfiguration.bandwidthMonitorVisible = visible
+        windowState.bandwidthMonitorVisible = visible
     }
 
     private fun initDialog() {
@@ -268,8 +268,8 @@ class BandwidthDialog(
 
     private fun restoreSizeFromConfig() {
         try {
-            val state = applicationConfiguration.bandwidthMonitorDialogState
-            if (state.hasStoredBounds()) {
+            val state = windowState.bandwidthMonitorDialogBounds
+            if (state.hasBoundsAtLeast(1)) {
                 setSize(state.width, state.height)
                 setLocation(state.x, state.y)
             } else {
@@ -291,7 +291,7 @@ class BandwidthDialog(
 
     private fun storeBounds() {
         val bounds = bounds
-        applicationConfiguration.setBandwidthMonitorDialogBounds(bounds.x, bounds.y, bounds.width, bounds.height)
+        windowState.setBandwidthMonitorDialogBounds(bounds.x, bounds.y, bounds.width, bounds.height)
     }
 
     private fun moveToDefaultHudPosition() {

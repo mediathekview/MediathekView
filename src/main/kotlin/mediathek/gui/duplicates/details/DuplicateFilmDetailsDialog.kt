@@ -25,7 +25,7 @@ class DuplicateFilmDetailsDialog(
     private val filmCatalog: FilmCatalog,
     private val film: DatenFilm,
 ) : DuplicateFilmDetailsDialogBase(owner) {
-    private val applicationConfiguration = ApplicationConfiguration.getInstance()
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val dialogScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     private val duplicateList = BasicEventList<DatenFilm>()
     private val sortedList = SortedList(duplicateList)
@@ -95,8 +95,8 @@ class DuplicateFilmDetailsDialog(
 
     private fun restorePosition() {
         try {
-            val state = applicationConfiguration.duplicateFilmDetailsDialogState
-            if (state.hasStoredBounds()) {
+            val state = windowState.duplicateFilmDetailsDialogBounds
+            if (state.hasStoredBounds) {
                 setSize(state.width, state.height)
                 setLocation(state.x, state.y)
             } else {
@@ -111,7 +111,7 @@ class DuplicateFilmDetailsDialog(
     private fun savePosition() {
         val currentSize = size
         val currentLocation = location
-        applicationConfiguration.setDuplicateFilmDetailsDialogBounds(
+        windowState.setDuplicateFilmDetailsDialogBounds(
             currentLocation.x,
             currentLocation.y,
             currentSize.width,

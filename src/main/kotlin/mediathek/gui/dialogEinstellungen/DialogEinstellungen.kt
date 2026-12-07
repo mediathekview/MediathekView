@@ -36,6 +36,7 @@ class DialogEinstellungen(
     private val configurationPersistence: DatenConfigurationPersistence,
     private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
 ) : DialogEinstellungenBase() {
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     init {
         initTree()
         restoreSizeFromConfig()
@@ -48,14 +49,14 @@ class DialogEinstellungen(
     }
 
     private fun restoreSizeFromConfig() {
-        val state = ApplicationConfiguration.getInstance().settingsDialogState
+        val state = windowState.settingsDialogBounds
 
-        if (state.hasStoredSize()) {
-            setSize(state.width(), state.height())
+        if (state.hasSizeAtLeast(1)) {
+            setSize(state.width, state.height)
         }
 
-        if (state.x() > 0 && state.y() > 0) {
-            setLocation(state.x(), state.y())
+        if (state.x > 0 && state.y > 0) {
+            setLocation(state.x, state.y)
         } else {
             val parentFrame = host.ownerFrame()
             setLocationRelativeTo(parentFrame)
@@ -193,7 +194,7 @@ class DialogEinstellungen(
     private fun storeSizeInConfig() {
         val size = size
         val location = location
-        ApplicationConfiguration.getInstance()
+        windowState
             .setSettingsDialogBounds(location.x, location.y, size.width, size.height)
     }
 

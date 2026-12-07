@@ -24,7 +24,7 @@ class DuplicateStatisticsDialog(
     private val filmCatalog: FilmCatalog,
     private val action: AbstractAction,
 ) : DuplicateStatisticsDialogBase(owner) {
-    private val applicationConfiguration = ApplicationConfiguration.getInstance()
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val tableFormat = DuplicateStatisticsTableFormat()
     private val commonStats = SortedList(filmCatalog.commonStatistics, compareBy(FilmStatistics::sender))
     private val duplicateStats = SortedList(filmCatalog.duplicateStatistics, compareBy(FilmStatistics::sender))
@@ -113,8 +113,8 @@ class DuplicateStatisticsDialog(
 
     private fun restorePosition() {
         try {
-            val state = applicationConfiguration.duplicateStatisticsDialogState
-            if (state.hasStoredBounds()) {
+            val state = windowState.duplicateStatisticsDialogBounds
+            if (state.hasStoredBounds) {
                 setSize(state.width, state.height)
                 setLocation(state.x, state.y)
             } else {
@@ -129,7 +129,7 @@ class DuplicateStatisticsDialog(
     private fun savePosition() {
         val currentSize = size
         val currentLocation = location
-        applicationConfiguration.setDuplicateStatisticsDialogBounds(
+        windowState.setDuplicateStatisticsDialogBounds(
             currentLocation.x,
             currentLocation.y,
             currentSize.width,

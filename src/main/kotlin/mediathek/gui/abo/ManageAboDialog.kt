@@ -23,7 +23,7 @@ class ManageAboDialog(
     filmListLoader: FilmListLoadCoordinator,
     programSetExporter: BiConsumer<Array<DatenPset>, String>,
 ) : JDialog(owner) {
-    private val applicationConfiguration = ApplicationConfiguration.getInstance()
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val aboPanel: ManageAboPanel
     private var disposed = false
 
@@ -41,15 +41,15 @@ class ManageAboDialog(
     }
 
     private fun restoreFromConfig() {
-        val state = applicationConfiguration.manageAboDialogState
-        if (state.hasStoredBounds()) {
+        val state = windowState.manageAboDialogBounds
+        if (state.hasStoredBounds) {
             setSize(state.width, state.height)
             setLocation(state.x, state.y)
         }
     }
 
     private fun saveToConfig() {
-        applicationConfiguration.setManageAboDialogBounds(
+        windowState.setManageAboDialogBounds(
             location.x,
             location.y,
             size.width,

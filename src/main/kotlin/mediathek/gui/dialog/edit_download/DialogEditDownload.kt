@@ -61,6 +61,7 @@ class DialogEditDownload(
     private val gestartet: Boolean,
     private val replacementRules: ReplacementRules,
 ) : DialogEditDownloadBase(parent) {
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     private val logger = LogManager.getLogger(javaClass)
     private val jCheckBoxRestart = JCheckBox()
@@ -815,14 +816,14 @@ class DialogEditDownload(
     }
 
     private fun restoreLocation() {
-        val state = ApplicationConfiguration.getInstance().editDownloadDialogState
-        if (!state.hasStoredLocation()) {
+        val state = windowState.editDownloadDialogBounds
+        if (!state.hasStoredLocation) {
             return
         }
 
         location = Point(state.x, state.y)
 
-        if (state.hasStoredSize()) {
+        if (state.hasStoredSize) {
             size = Dimension(state.width, state.height)
         }
     }
@@ -833,7 +834,7 @@ class DialogEditDownload(
         }
 
         val location = locationOnScreen
-        ApplicationConfiguration.getInstance()
+        windowState
             .setEditDownloadDialogBounds(location.x, location.y, width, height)
     }
 

@@ -24,6 +24,7 @@ import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.config.application.ApplicationConfiguration
+import mediathek.config.application.WindowPosition
 import mediathek.controller.starter.DownloadServices
 import mediathek.controller.starter.DownloadStartActions
 import mediathek.daten.*
@@ -57,6 +58,7 @@ class DialogAddDownload(
     film: DatenFilm,
     private var activeProgramSet: DatenPset,
 ) : DialogAddDownloadBase(ownerFrame) {
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val film = DownloadQualitySupport.prepareFilmForQualitySelection(film)
 
     private sealed interface LiveInfoCommand {
@@ -148,7 +150,7 @@ class DialogAddDownload(
     private fun initializeDialogSize(parent: Frame) {
         updateMinimumSizeFromPackedLayout()
         constrainPackedSizeToScreen()
-        removeStoredWindowSizeFromConfig()
+        windowState.clearAddDownloadDialogSize()
         restoreWindowPositionFromConfig(parent)
     }
 
@@ -158,7 +160,7 @@ class DialogAddDownload(
                 if (e == null) return@addDelayedComponentListener
 
                 val location = e.component.location
-                ApplicationConfiguration.getInstance().setAddDownloadDialogPosition(location.x, location.y)
+                windowState.setAddDownloadDialogPosition(location.x, location.y)
             }
         )
     }
@@ -241,23 +243,15 @@ class DialogAddDownload(
     }
 
     private fun restoreWindowPositionFromConfig(parent: Frame) {
-        val storedPosition = readStoredDialogPosition()
-        if (!storedPosition.hasStoredPosition()) {
+        val storedPosition = windowState.addDownloadDialogPosition
+        if (!storedPosition.isStored) {
             setLocationRelativeTo(parent)
         } else {
             applyStoredPosition(storedPosition)
         }
     }
 
-    private fun removeStoredWindowSizeFromConfig() {
-        ApplicationConfiguration.getInstance().clearAddDownloadDialogSize()
-    }
-
-    private fun readStoredDialogPosition(): ApplicationConfiguration.AddDownloadDialogPosition {
-        return ApplicationConfiguration.getInstance().addDownloadDialogPosition
-    }
-
-    private fun applyStoredPosition(position: ApplicationConfiguration.AddDownloadDialogPosition) {
+    private fun applyStoredPosition(position: WindowPosition) {
         val usableBounds = getUsableScreenBounds()
         val boundedWidth = width.coerceAtMost(usableBounds.width)
         val boundedHeight = height.coerceAtMost(usableBounds.height)

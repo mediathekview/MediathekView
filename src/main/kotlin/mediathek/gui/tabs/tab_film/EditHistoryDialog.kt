@@ -23,7 +23,7 @@ class EditHistoryDialog(
     private val eventList: EventList<String>,
     useLru: Boolean,
 ) : EditHistoryDialogBase(owner) {
-    private val applicationConfiguration = ApplicationConfiguration.getInstance()
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val keyAdapter = DeleteKeyAdapter()
     private var keyAdapterInstalled = false
     private val eventListModel: DefaultEventListModel<String> =
@@ -98,8 +98,8 @@ class EditHistoryDialog(
 
     private fun restorePosition() {
         try {
-            val state = applicationConfiguration.editHistoryDialogState
-            if (state.hasStoredBounds()) {
+            val state = windowState.editHistoryDialogBounds
+            if (state.hasStoredBounds) {
                 setSize(state.width, state.height)
                 setLocation(state.x, state.y)
             }
@@ -111,7 +111,7 @@ class EditHistoryDialog(
     private fun savePosition() {
         val size = size
         val location = location
-        applicationConfiguration.setEditHistoryDialogBounds(
+        windowState.setEditHistoryDialogBounds(
             location.x,
             location.y,
             size.width,

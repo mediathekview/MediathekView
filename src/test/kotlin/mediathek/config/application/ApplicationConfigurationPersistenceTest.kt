@@ -46,7 +46,7 @@ class ApplicationConfigurationPersistenceTest {
             xml.withLock(LockMode.WRITE) {
                 Thread.ofVirtual().name("test-autosave").start(originalAutosave)
                 assertTrue(autosaveWaiting.await(5, SECONDS), "Autosave did not attempt to lock configuration")
-                configuration.setSettingsDialogBounds(10, 20, 640, 480)
+                configuration.windowStateConfiguration.setSettingsDialogBounds(10, 20, 640, 480)
             }
         }
         // Virtual threads allow the test to time out even if the two workers deadlock.

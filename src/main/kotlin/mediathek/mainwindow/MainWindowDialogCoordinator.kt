@@ -60,21 +60,21 @@ class MainWindowDialogCoordinator(
     }
 
     fun createMemoryMonitorIfConfigured() {
-        if (ApplicationConfiguration.getInstance().memoryMonitorDialogVisible) {
+        if (ApplicationConfiguration.getInstance().windowStateConfiguration.memoryMonitorDialogVisible) {
             showMemoryMonitorAction.showMemoryMonitor()
         }
     }
 
     fun loadBandwidthMonitorIfConfigured() {
         logger.trace("Loading bandwidth monitor")
-        if (ApplicationConfiguration.getInstance().bandwidthMonitorVisible) {
+        if (ApplicationConfiguration.getInstance().windowStateConfiguration.bandwidthMonitorVisible) {
             showBandwidthUsageAction.actionPerformed(null)
         }
         logger.trace("Finished loading bandwidth monitor")
     }
 
     fun setupFilmInfoDialog() {
-        if (ApplicationConfiguration.getInstance().filmInfoDialogVisible) {
+        if (ApplicationConfiguration.getInstance().windowStateConfiguration.filmInfoDialogVisible) {
             getFilmInfoDialog()
         }
     }
@@ -112,21 +112,21 @@ class MainWindowDialogCoordinator(
         }
 
     fun closeMemoryMonitor() {
-        val config = ApplicationConfiguration.getInstance()
-        val wasVisible = config.memoryMonitorDialogVisible
+        val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
+        val wasVisible = windowState.memoryMonitorDialogVisible
         if (wasVisible) {
             showMemoryMonitorAction.closeMemoryMonitorForShutdown()
         } else {
             showMemoryMonitorAction.closeMemoryMonitor()
         }
         if (wasVisible) {
-            config.memoryMonitorDialogVisible = true
+            windowState.memoryMonitorDialogVisible = true
         }
     }
 
     fun closeBandwidthMonitor() {
-        val config = ApplicationConfiguration.getInstance()
-        val wasVisible = config.bandwidthMonitorVisible
+        val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
+        val wasVisible = windowState.bandwidthMonitorVisible
         if (wasVisible) {
             showBandwidthUsageAction.closeBandwidthMonitorForShutdown()
         } else {
@@ -135,7 +135,7 @@ class MainWindowDialogCoordinator(
             }
         }
         if (wasVisible) {
-            config.bandwidthMonitorVisible = true
+            windowState.bandwidthMonitorVisible = true
         }
     }
 

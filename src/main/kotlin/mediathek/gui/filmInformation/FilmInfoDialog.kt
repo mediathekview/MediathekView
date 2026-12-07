@@ -45,6 +45,7 @@ import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
 
 class FilmInfoDialog(owner: Window) : JDialog(owner) {
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val form = FilmInfoFormPanel()
     private val popupMenu = JPopupMenu()
     private var dialogJob = SupervisorJob()
@@ -68,7 +69,7 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
         updateTextFields()
         restoreLocation()
 
-        isVisible = ApplicationConfiguration.getInstance().filmInfoDialogVisible
+        isVisible = windowState.filmInfoDialogVisible
         setupListeners()
     }
 
@@ -93,8 +94,8 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
 
     private fun setupListeners() {
         addDelayedWindowListener(
-            onWindowOpened = { ApplicationConfiguration.getInstance().filmInfoDialogVisible = true },
-            onWindowClosed = { ApplicationConfiguration.getInstance().filmInfoDialogVisible = false }
+            onWindowOpened = { windowState.filmInfoDialogVisible = true },
+            onWindowClosed = { windowState.filmInfoDialogVisible = false }
         )
         addDelayedComponentListener(
             onComponentMoved = {
@@ -107,8 +108,8 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
     }
 
     private fun restoreLocation() {
-        val state = ApplicationConfiguration.getInstance().filmInfoDialogState
-        if (state.hasStoredBounds()) {
+        val state = windowState.filmInfoDialogState.bounds
+        if (state.hasBoundsAtLeast(51)) {
             location = Point(state.x, state.y)
             size = Dimension(state.width, state.height)
         }
@@ -119,7 +120,7 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
             return
         }
         val location = locationOnScreen
-        ApplicationConfiguration.getInstance().setFilmInfoDialogBounds(location.x, location.y, width, height)
+        windowState.setFilmInfoDialogBounds(location.x, location.y, width, height)
     }
 
     private fun setupHyperlink() {

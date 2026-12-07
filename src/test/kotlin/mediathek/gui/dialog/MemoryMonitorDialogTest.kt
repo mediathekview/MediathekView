@@ -34,7 +34,9 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.mockito.Mockito.mock
+import java.awt.Dimension
 import java.awt.GraphicsEnvironment
+import java.awt.Rectangle
 import java.nio.file.Path
 import java.time.Instant
 import java.util.concurrent.ScheduledFuture
@@ -152,6 +154,35 @@ internal class MemoryMonitorDialogTest {
         }
     }
 
+    @Test
+    fun `memory monitor restores stored window bounds and falls back when size is absent`(@TempDir directory: Path) {
+        assumeFalse(GraphicsEnvironment.isHeadless(), "Swing dialog test requires a display")
+        val windowState = testConfiguration(directory).windowStateConfiguration
+        val stored = Rectangle(82, 105, 520, 285)
+        windowState.setMemoryMonitorDialogBounds(stored.x, stored.y, stored.width, stored.height)
+        SwingUtilities.invokeAndWait {
+            val owner = JFrame()
+            try {
+                val restored = MemoryMonitorDialog(owner, windowState = windowState) {}
+                try {
+                    assertEquals(stored, restored.bounds)
+                } finally {
+                    restored.dispose()
+                }
+
+                windowState.setMemoryMonitorDialogBounds(stored.x, stored.y, -1, -1)
+                val defaulted = MemoryMonitorDialog(owner, windowState = windowState) {}
+                try {
+                    assertEquals(Dimension(480, 240), defaulted.size)
+                } finally {
+                    defaulted.dispose()
+                }
+            } finally {
+                owner.dispose()
+            }
+        }
+    }
+
     private fun assertTimeWindow(plot: XYPlot, wallTime: Long) {
         val range = plot.domainAxis.range
         assertEquals((wallTime - 2.minutes.inWholeMilliseconds).toDouble(), range.lowerBound)
@@ -246,7 +277,7 @@ internal class MemoryMonitorDialogTest {
             verify: (XYPlot) -> Unit,
         ) {
             val panel = MemoryUsagePanel(history::snapshot)
-            val dialog = MemoryMonitorDialog(owner, panel, configuration) {}
+            val dialog = MemoryMonitorDialog(owner, panel, configuration.windowStateConfiguration) {}
             try {
                 dialog.isVisible = true
                 assertTrue(dialog.isShowing)

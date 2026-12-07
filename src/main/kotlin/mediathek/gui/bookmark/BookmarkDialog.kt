@@ -68,7 +68,7 @@ class BookmarkDialog(
     private val repaintFilmTab: Runnable,
 ) : JDialog(owner) {
     private val ownerFrame = owner
-    private val applicationConfiguration = ApplicationConfiguration.getInstance()
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val filmDescriptionPanel = FilmDescriptionPanel({ ownerFrame }, editFilmDescription)
     private val noteArea = JTextArea()
     private val table = JTable()
@@ -199,7 +199,7 @@ class BookmarkDialog(
 
     private fun saveBounds() {
         val bounds = bounds
-        applicationConfiguration.setBookmarkDialogBounds(
+        windowState.setBookmarkDialogBounds(
             bounds.x,
             bounds.y,
             bounds.width,
@@ -208,7 +208,7 @@ class BookmarkDialog(
     }
 
     private fun restoreBounds() {
-        val bounds = applicationConfiguration.bookmarkDialogBounds
+        val bounds = windowState.bookmarkDialogBounds
         setBounds(bounds.x, bounds.y, bounds.width, bounds.height)
     }
 

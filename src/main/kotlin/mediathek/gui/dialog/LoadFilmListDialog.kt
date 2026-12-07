@@ -25,6 +25,7 @@ class LoadFilmListDialog(
     filmCatalog: FilmCatalog,
     private val filmListLoader: FilmListLoadCoordinator,
 ) : JDialog(owner, "Filmliste laden", true) {
+    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val contentPanel: PanelFilmlisteLaden
     private val logger: Logger = LogManager.getLogger()
     private val btnContentPanel = ButtonPanel()
@@ -75,8 +76,8 @@ class LoadFilmListDialog(
     }
 
     private fun restoreWindowSizeFromConfig() {
-        val state = ApplicationConfiguration.getInstance().loadFilmListDialogState
-        if (state.hasStoredBounds()) {
+        val state = windowState.loadFilmListDialogBounds
+        if (state.hasBoundsAtLeast(100)) {
             setBounds(state.x, state.y, state.width, state.height)
         } else {
             pack()
@@ -93,7 +94,7 @@ class LoadFilmListDialog(
         val component = e.component
         val dims = component.size
         val loc = component.location
-        ApplicationConfiguration.getInstance()
+        windowState
             .setLoadFilmListDialogBounds(loc.x, loc.y, dims.width, dims.height)
     }
 

@@ -88,7 +88,7 @@ class FilmToolBar(
 
     class FilterVisibilityToggleButton(action: Action) : IconOnlyToggleButton(action) {
         init {
-            isSelected = ApplicationConfiguration.getInstance().filterDialogVisible
+            isSelected = ApplicationConfiguration.getInstance().windowStateConfiguration.filterDialogVisible
         }
     }
 }

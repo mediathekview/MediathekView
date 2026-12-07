@@ -57,11 +57,11 @@ internal class WindowLocationConfigSaverListener : ComponentAdapter() {
     }
 
     private fun saveResizedState(state: ResizedState) {
-        ApplicationConfiguration.getInstance().setMainWindowResizedState(state.isMaximized, state.width, state.height)
+        ApplicationConfiguration.getInstance().windowStateConfiguration.setMainWindowResizedState(state.isMaximized, state.width, state.height)
     }
 
     private fun saveMovedState(state: MovedState) {
-        ApplicationConfiguration.getInstance()
+        ApplicationConfiguration.getInstance().windowStateConfiguration
             .setMainWindowMovedState(state.isMaximized, state.location.x, state.location.y)
     }
 

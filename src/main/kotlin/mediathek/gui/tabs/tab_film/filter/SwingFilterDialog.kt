@@ -290,12 +290,12 @@ class SwingFilterDialog internal constructor(
         val component: Component = event.component
         val dims = component.size
         val loc = component.location
-        ApplicationConfiguration.getInstance()
+        ApplicationConfiguration.getInstance().windowStateConfiguration
             .setFilterDialogBounds(loc.x, loc.y, dims.width, dims.height)
     }
 
     private fun setFilterToggleButtonState(selected: Boolean) {
-        ApplicationConfiguration.getInstance().filterDialogVisible = isVisible
+        ApplicationConfiguration.getInstance().windowStateConfiguration.filterDialogVisible = isVisible
         filterToggleButton.isSelected = selected
     }
 
@@ -606,12 +606,12 @@ class SwingFilterDialog internal constructor(
     }
 
     private fun restoreDialogVisibility() {
-        isVisible = ApplicationConfiguration.getInstance().filterDialogVisible
+        isVisible = ApplicationConfiguration.getInstance().windowStateConfiguration.filterDialogVisible
     }
 
     private fun restoreWindowSizeFromConfig() {
-        val state = ApplicationConfiguration.getInstance().filterDialogState
-        if (state.hasStoredBounds()) {
+        val state = ApplicationConfiguration.getInstance().windowStateConfiguration.filterDialogBounds
+        if (state.hasStoredBounds) {
             setBounds(state.x, state.y, state.width, state.height)
         }
     }

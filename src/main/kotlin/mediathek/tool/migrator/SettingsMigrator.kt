@@ -282,7 +282,7 @@ class SettingsMigrator(
 
     private fun migrateSettingsDialogSize(element: Element) {
         val size = element.textValue()?.let(::parseSettingsDialogSize) ?: return
-        ApplicationConfiguration.getInstance()
+        ApplicationConfiguration.getInstance().windowStateConfiguration
             .setSettingsDialogBounds(size.x, size.y, size.width, size.height)
         logger.debug("migrateSettingsDialogSize")
     }
@@ -321,7 +321,7 @@ class SettingsMigrator(
 
     private fun migrateBandwidthMonitorVisibility(element: Element) {
         val result = element.textValue()?.toBoolean() ?: return
-        ApplicationConfiguration.getInstance().bandwidthMonitorVisible = result
+        ApplicationConfiguration.getInstance().windowStateConfiguration.bandwidthMonitorVisible = result
         logger.debug("migrateBandwidthMonitorVisibility")
     }
 

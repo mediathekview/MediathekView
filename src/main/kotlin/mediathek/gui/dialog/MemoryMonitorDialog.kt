@@ -19,6 +19,7 @@
 package mediathek.gui.dialog
 
 import mediathek.config.application.ApplicationConfiguration
+import mediathek.config.application.ApplicationWindowStateConfiguration
 import mediathek.mainwindow.MemoryUsagePanel
 import org.pushingpixels.radiance.swing.ktx.addDelayedComponentListener
 import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
@@ -30,7 +31,7 @@ import javax.swing.JFrame
 internal class MemoryMonitorDialog(
     parent: JFrame,
     memoryUsagePanel: MemoryUsagePanel = MemoryUsagePanel(),
-    private val configuration: ApplicationConfiguration = ApplicationConfiguration.getInstance(),
+    private val windowState: ApplicationWindowStateConfiguration = ApplicationConfiguration.getInstance().windowStateConfiguration,
     private val onClose: Runnable,
 ) : JDialog(parent, "Speicherverbrauch", false) {
 
@@ -68,20 +69,12 @@ internal class MemoryMonitorDialog(
     }
 
     private fun restoreBounds() {
-        readStoredBounds()?.let(::applyBounds) ?: applyDefaultBounds()
-    }
-
-    private fun readStoredBounds(): DialogBounds? {
-        val state = configuration.memoryMonitorDialogState
-        return if (state.hasStoredBounds()) {
-            DialogBounds(state.x, state.y, state.width, state.height)
+        val bounds = windowState.memoryMonitorDialogState.bounds
+        if (bounds.hasBoundsAtLeast(1)) {
+            setBounds(bounds.x, bounds.y, bounds.width, bounds.height)
         } else {
-            null
+            applyDefaultBounds()
         }
-    }
-
-    private fun applyBounds(bounds: DialogBounds) {
-        setBounds(bounds.x, bounds.y, bounds.width, bounds.height)
     }
 
     private fun applyDefaultBounds() {
@@ -95,23 +88,16 @@ internal class MemoryMonitorDialog(
         }
 
         val bounds = bounds
-        configuration.setMemoryMonitorDialogBounds(bounds.x, bounds.y, bounds.width, bounds.height)
+        windowState.setMemoryMonitorDialogBounds(bounds.x, bounds.y, bounds.width, bounds.height)
     }
 
     private fun storeVisibility(visible: Boolean) {
-        configuration.memoryMonitorDialogVisible = visible
+        windowState.memoryMonitorDialogVisible = visible
     }
 
     private fun notifyClosed() {
         onClose.run()
     }
-
-    private data class DialogBounds(
-        val x: Int,
-        val y: Int,
-        val width: Int,
-        val height: Int,
-    )
 
     companion object {
         private val DEFAULT_SIZE = Dimension(480, 240)

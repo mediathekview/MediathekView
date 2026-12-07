@@ -54,7 +54,7 @@ class ApplicationConfiguration internal constructor(
 ) {
     private val settingsPath = settingsPath.toAbsolutePath()
     private val handler = createFileHandler()
-    private val windowStateConfiguration = ApplicationWindowStateConfiguration(config)
+    val windowStateConfiguration = ApplicationWindowStateConfiguration(config)
     private val downloadConfiguration = ApplicationDownloadConfiguration(config)
     private val filmListConfiguration = ApplicationFilmListConfiguration(config)
     private val networkConfiguration = ApplicationNetworkConfiguration(config)
@@ -658,121 +658,6 @@ class ApplicationConfiguration internal constructor(
             mainWindowConfiguration.standardProgramSetVersion = value
         }
 
-    var bandwidthMonitorVisible: Boolean
-        get() = windowStateConfiguration.bandwidthMonitorVisible
-        set(value) {
-            windowStateConfiguration.bandwidthMonitorVisible = value
-        }
-
-    val bandwidthMonitorDialogState: BandwidthMonitorDialogState
-        get() = windowStateConfiguration.bandwidthMonitorDialogState
-
-    fun setBandwidthMonitorDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setBandwidthMonitorDialogBounds(x, y, width, height)
-    }
-
-    val memoryMonitorDialogState: MemoryMonitorDialogState
-        get() = windowStateConfiguration.memoryMonitorDialogState
-
-    var memoryMonitorDialogVisible: Boolean
-        get() = windowStateConfiguration.memoryMonitorDialogVisible
-        set(value) {
-            windowStateConfiguration.memoryMonitorDialogVisible = value
-        }
-
-    fun setMemoryMonitorDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setMemoryMonitorDialogBounds(x, y, width, height)
-    }
-
-    val filmInfoDialogState: FilmInfoDialogState
-        get() = windowStateConfiguration.filmInfoDialogState
-
-    var filmInfoDialogVisible: Boolean
-        get() = windowStateConfiguration.filmInfoDialogVisible
-        set(value) {
-            windowStateConfiguration.filmInfoDialogVisible = value
-        }
-
-    fun setFilmInfoDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setFilmInfoDialogBounds(x, y, width, height)
-    }
-
-    val loadFilmListDialogState: LoadFilmListDialogState
-        get() = windowStateConfiguration.loadFilmListDialogState
-
-    fun setLoadFilmListDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setLoadFilmListDialogBounds(x, y, width, height)
-    }
-
-    val settingsDialogState: SettingsDialogState
-        get() = windowStateConfiguration.settingsDialogState
-
-    fun setSettingsDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setSettingsDialogBounds(x, y, width, height)
-    }
-
-    var filterDialogVisible: Boolean
-        get() = windowStateConfiguration.filterDialogVisible
-        set(value) {
-            windowStateConfiguration.filterDialogVisible = value
-        }
-
-    val filterDialogState: FilterDialogState
-        get() = windowStateConfiguration.filterDialogState
-
-    fun setFilterDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setFilterDialogBounds(x, y, width, height)
-    }
-
-    val editDownloadDialogState: EditDownloadDialogState
-        get() = windowStateConfiguration.editDownloadDialogState
-
-    fun setEditDownloadDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setEditDownloadDialogBounds(x, y, width, height)
-    }
-
-    val addDownloadDialogPosition: AddDownloadDialogPosition
-        get() = windowStateConfiguration.addDownloadDialogPosition
-
-    fun setAddDownloadDialogPosition(x: Int, y: Int) {
-        windowStateConfiguration.setAddDownloadDialogPosition(x, y)
-    }
-
-    val manageAboDialogState: ManageAboDialogState
-        get() = windowStateConfiguration.manageAboDialogState
-
-    fun setManageAboDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setManageAboDialogBounds(x, y, width, height)
-    }
-
-    val duplicateFilmDetailsDialogState: DuplicateFilmDetailsDialogState
-        get() = windowStateConfiguration.duplicateFilmDetailsDialogState
-
-    fun setDuplicateFilmDetailsDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setDuplicateFilmDetailsDialogBounds(x, y, width, height)
-    }
-
-    val duplicateStatisticsDialogState: DuplicateStatisticsDialogState
-        get() = windowStateConfiguration.duplicateStatisticsDialogState
-
-    fun setDuplicateStatisticsDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setDuplicateStatisticsDialogBounds(x, y, width, height)
-    }
-
-    val editHistoryDialogState: EditHistoryDialogState
-        get() = windowStateConfiguration.editHistoryDialogState
-
-    fun setEditHistoryDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setEditHistoryDialogBounds(x, y, width, height)
-    }
-
-    val bookmarkDialogBounds: BookmarkDialogBounds
-        get() = windowStateConfiguration.bookmarkDialogBounds
-
-    fun setBookmarkDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        windowStateConfiguration.setBookmarkDialogBounds(x, y, width, height)
-    }
-
     fun getDownloadToolbarState(toolbarId: String, defaultOrientation: Int): DownloadToolbarState =
         downloadConfiguration.getDownloadToolbarState(toolbarId, defaultOrientation)
 
@@ -789,10 +674,6 @@ class ApplicationConfiguration internal constructor(
 
     fun clearDefaultFontState() {
         mainWindowConfiguration.clearDefaultFontState()
-    }
-
-    fun clearAddDownloadDialogSize() {
-        windowStateConfiguration.clearAddDownloadDialogSize()
     }
 
     var useTray: Boolean
@@ -884,20 +765,6 @@ class ApplicationConfiguration internal constructor(
         set(value) {
             onlineSearchConfiguration.arteRequestDelayMillis = value
         }
-
-    val mainWindowMaximized: Boolean
-        get() = windowStateConfiguration.mainWindowMaximized
-
-    fun getMainWindowBounds(minimumWidth: Int, minimumHeight: Int): MainWindowBounds =
-        windowStateConfiguration.getMainWindowBounds(minimumWidth, minimumHeight)
-
-    fun setMainWindowResizedState(maximized: Boolean, width: Int, height: Int) {
-        windowStateConfiguration.setMainWindowResizedState(maximized, width, height)
-    }
-
-    fun setMainWindowMovedState(maximized: Boolean, x: Int, y: Int) {
-        windowStateConfiguration.setMainWindowMovedState(maximized, x, y)
-    }
 
     var buttonsPanelVisible: Boolean
         get() = mainWindowConfiguration.buttonsPanelVisible
@@ -1076,179 +943,6 @@ class ApplicationConfiguration internal constructor(
                 }
             }
         }
-    }
-
-    data class MainWindowBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-    }
-
-    data class BandwidthMonitorDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean = width > 0 && height > 0 && x != Int.MIN_VALUE && y != Int.MIN_VALUE
-
-        companion object {
-            fun empty(): BandwidthMonitorDialogState =
-                BandwidthMonitorDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class MemoryMonitorDialogState(
-        val visible: Boolean,
-        val x: Int,
-        val y: Int,
-        val width: Int,
-        val height: Int,
-    ) {
-        fun visible(): Boolean = visible
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean = width > 0 && height > 0 && x != Int.MIN_VALUE && y != Int.MIN_VALUE
-    }
-
-    data class FilmInfoDialogState(
-        val visible: Boolean,
-        val x: Int,
-        val y: Int,
-        val width: Int,
-        val height: Int,
-    ) {
-        fun visible(): Boolean = visible
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean = width > 50 && height > 50 && x != Int.MIN_VALUE && y != Int.MIN_VALUE
-    }
-
-    data class LoadFilmListDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean = width >= 100 && height >= 100 && x != Int.MIN_VALUE && y != Int.MIN_VALUE
-
-        companion object {
-            fun empty(): LoadFilmListDialogState =
-                LoadFilmListDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class SettingsDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredSize(): Boolean = width > 0 && height > 0
-
-        companion object {
-            fun empty(): SettingsDialogState = SettingsDialogState(0, 0, 0, 0)
-        }
-    }
-
-    data class FilterDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean =
-            x != Int.MIN_VALUE && y != Int.MIN_VALUE && width != -1 && height != -1
-
-        companion object {
-            fun empty(): FilterDialogState = FilterDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class EditDownloadDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredLocation(): Boolean = x != Int.MIN_VALUE && y != Int.MIN_VALUE
-        fun hasStoredSize(): Boolean = width != -1 && height != -1
-
-        companion object {
-            fun empty(): EditDownloadDialogState =
-                EditDownloadDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class AddDownloadDialogPosition(val x: Int, val y: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun hasStoredPosition(): Boolean = x != Int.MIN_VALUE && y != Int.MIN_VALUE
-
-        companion object {
-            fun empty(): AddDownloadDialogPosition = AddDownloadDialogPosition(Int.MIN_VALUE, Int.MIN_VALUE)
-        }
-    }
-
-    data class ManageAboDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean =
-            x != Int.MIN_VALUE && y != Int.MIN_VALUE && width != -1 && height != -1
-
-        companion object {
-            fun empty(): ManageAboDialogState = ManageAboDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class DuplicateFilmDetailsDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean =
-            x != Int.MIN_VALUE && y != Int.MIN_VALUE && width != -1 && height != -1
-
-        companion object {
-            fun empty(): DuplicateFilmDetailsDialogState =
-                DuplicateFilmDetailsDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class DuplicateStatisticsDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean =
-            x != Int.MIN_VALUE && y != Int.MIN_VALUE && width != -1 && height != -1
-
-        companion object {
-            fun empty(): DuplicateStatisticsDialogState =
-                DuplicateStatisticsDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class EditHistoryDialogState(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
-        fun hasStoredBounds(): Boolean =
-            x != Int.MIN_VALUE && y != Int.MIN_VALUE && width != -1 && height != -1
-
-        companion object {
-            fun empty(): EditHistoryDialogState = EditHistoryDialogState(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
-        }
-    }
-
-    data class BookmarkDialogBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
-        fun x(): Int = x
-        fun y(): Int = y
-        fun width(): Int = width
-        fun height(): Int = height
     }
 
     data class DownloadToolbarState(

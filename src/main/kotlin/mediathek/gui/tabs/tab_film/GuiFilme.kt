@@ -601,7 +601,7 @@ class GuiFilme(
     private fun existingSwingFilterDialog(): SwingFilterDialog? = swingFilterDialog
 
     private fun restoreStartupFilterDialogVisibility() {
-        if (ApplicationConfiguration.getInstance().filterDialogVisible) {
+        if (ApplicationConfiguration.getInstance().windowStateConfiguration.filterDialogVisible) {
             swingFilterDialog()
         }
     }

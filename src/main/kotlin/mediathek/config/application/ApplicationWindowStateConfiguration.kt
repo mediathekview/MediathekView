@@ -18,239 +18,107 @@
 
 package mediathek.config.application
 
+import org.apache.commons.configuration2.Configuration
 import org.apache.commons.configuration2.XMLConfiguration
 import org.apache.commons.configuration2.sync.LockMode
 import kotlin.math.max
 
-class ApplicationWindowStateConfiguration(
+data class WindowPosition(val x: Int, val y: Int) {
+    val isStored: Boolean get() = x != Int.MIN_VALUE && y != Int.MIN_VALUE
+}
+
+data class WindowBounds(val x: Int, val y: Int, val width: Int, val height: Int) {
+    val hasStoredLocation: Boolean get() = x != Int.MIN_VALUE && y != Int.MIN_VALUE
+    val hasStoredSize: Boolean get() = width != -1 && height != -1
+    val hasStoredBounds: Boolean get() = hasStoredLocation && hasStoredSize
+
+    fun hasSizeAtLeast(minimum: Int): Boolean = width >= minimum && height >= minimum
+
+    fun hasBoundsAtLeast(minimum: Int): Boolean = hasStoredLocation && hasSizeAtLeast(minimum)
+}
+
+data class VisibleWindowState(val visible: Boolean, val bounds: WindowBounds)
+
+class ApplicationWindowStateConfiguration internal constructor(
     private val config: XMLConfiguration,
 ) {
     var bandwidthMonitorVisible: Boolean
         get() = config.getBoolean(APPLICATION_UI_BANDWIDTH_MONITOR_VISIBLE, false)
-        set(newValue) {
-            config.setProperty(APPLICATION_UI_BANDWIDTH_MONITOR_VISIBLE, newValue)
-        }
+        set(value) = config.setProperty(APPLICATION_UI_BANDWIDTH_MONITOR_VISIBLE, value)
 
-    val bandwidthMonitorDialogState: ApplicationConfiguration.BandwidthMonitorDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.BandwidthMonitorDialogState(
-                        getInt(APPLICATION_UI_BANDWIDTH_MONITOR_X),
-                        getInt(APPLICATION_UI_BANDWIDTH_MONITOR_Y),
-                        getInt(APPLICATION_UI_BANDWIDTH_MONITOR_WIDTH),
-                        getInt(APPLICATION_UI_BANDWIDTH_MONITOR_HEIGHT),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.BandwidthMonitorDialogState.empty()
-                }
-            }
+    val bandwidthMonitorDialogBounds: WindowBounds
+        get() = readCompleteBounds(bandwidthMonitorKeys)
 
-    fun setBandwidthMonitorDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_BANDWIDTH_MONITOR_X,
-            yKey = APPLICATION_UI_BANDWIDTH_MONITOR_Y,
-            widthKey = APPLICATION_UI_BANDWIDTH_MONITOR_WIDTH,
-            heightKey = APPLICATION_UI_BANDWIDTH_MONITOR_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setBandwidthMonitorDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(bandwidthMonitorKeys, x, y, width, height)
 
-    val memoryMonitorDialogState: ApplicationConfiguration.MemoryMonitorDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                ApplicationConfiguration.MemoryMonitorDialogState(
-                    getBoolean(APPLICATION_UI_MEMORY_MONITOR_VISIBLE, false),
-                    getInt(APPLICATION_UI_MEMORY_MONITOR_X, Int.MIN_VALUE),
-                    getInt(APPLICATION_UI_MEMORY_MONITOR_Y, Int.MIN_VALUE),
-                    getInt(APPLICATION_UI_MEMORY_MONITOR_WIDTH, -1),
-                    getInt(APPLICATION_UI_MEMORY_MONITOR_HEIGHT, -1),
-                )
-            }
+    val memoryMonitorDialogState: VisibleWindowState
+        get() = readVisibleBounds(APPLICATION_UI_MEMORY_MONITOR_VISIBLE, memoryMonitorKeys)
 
     var memoryMonitorDialogVisible: Boolean
         get() = config.getBoolean(APPLICATION_UI_MEMORY_MONITOR_VISIBLE, false)
-        set(newValue) {
-            config.setProperty(APPLICATION_UI_MEMORY_MONITOR_VISIBLE, newValue)
-        }
+        set(value) = config.setProperty(APPLICATION_UI_MEMORY_MONITOR_VISIBLE, value)
 
-    fun setMemoryMonitorDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_MEMORY_MONITOR_X,
-            yKey = APPLICATION_UI_MEMORY_MONITOR_Y,
-            widthKey = APPLICATION_UI_MEMORY_MONITOR_WIDTH,
-            heightKey = APPLICATION_UI_MEMORY_MONITOR_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setMemoryMonitorDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(memoryMonitorKeys, x, y, width, height)
 
-    val filmInfoDialogState: ApplicationConfiguration.FilmInfoDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                ApplicationConfiguration.FilmInfoDialogState(
-                    getBoolean(APPLICATION_UI_FILM_INFO_VISIBLE, false),
-                    getInt(APPLICATION_UI_FILM_INFO_X, Int.MIN_VALUE),
-                    getInt(APPLICATION_UI_FILM_INFO_Y, Int.MIN_VALUE),
-                    getInt(APPLICATION_UI_FILM_INFO_WIDTH, -1),
-                    getInt(APPLICATION_UI_FILM_INFO_HEIGHT, -1),
-                )
-            }
+    val filmInfoDialogState: VisibleWindowState
+        get() = readVisibleBounds(APPLICATION_UI_FILM_INFO_VISIBLE, filmInfoKeys)
 
     var filmInfoDialogVisible: Boolean
         get() = config.getBoolean(APPLICATION_UI_FILM_INFO_VISIBLE, false)
-        set(newValue) {
-            config.setProperty(APPLICATION_UI_FILM_INFO_VISIBLE, newValue)
+        set(value) = config.setProperty(APPLICATION_UI_FILM_INFO_VISIBLE, value)
+
+    fun setFilmInfoDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(filmInfoKeys, x, y, width, height)
+
+    val loadFilmListDialogBounds: WindowBounds
+        get() = readBounds(loadFilmListDialogKeys, unsetBounds)
+
+    fun setLoadFilmListDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(loadFilmListDialogKeys, x, y, width, height)
+
+    val settingsDialogBounds: WindowBounds
+        get() = try {
+            readBounds(settingsDialogKeys, unsetBounds)
+        } catch (_: Exception) {
+            WindowBounds(0, 0, 0, 0)
         }
 
-    fun setFilmInfoDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_FILM_INFO_X,
-            yKey = APPLICATION_UI_FILM_INFO_Y,
-            widthKey = APPLICATION_UI_FILM_INFO_WIDTH,
-            heightKey = APPLICATION_UI_FILM_INFO_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
-
-    val loadFilmListDialogState: ApplicationConfiguration.LoadFilmListDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.LoadFilmListDialogState(
-                        getInt(APPLICATION_UI_LOAD_FILM_LIST_DIALOG_X, Int.MIN_VALUE),
-                        getInt(APPLICATION_UI_LOAD_FILM_LIST_DIALOG_Y, Int.MIN_VALUE),
-                        getInt(APPLICATION_UI_LOAD_FILM_LIST_DIALOG_WIDTH, -1),
-                        getInt(APPLICATION_UI_LOAD_FILM_LIST_DIALOG_HEIGHT, -1),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.LoadFilmListDialogState.empty()
-                }
-            }
-
-    fun setLoadFilmListDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_LOAD_FILM_LIST_DIALOG_X,
-            yKey = APPLICATION_UI_LOAD_FILM_LIST_DIALOG_Y,
-            widthKey = APPLICATION_UI_LOAD_FILM_LIST_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_LOAD_FILM_LIST_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
-
-    val settingsDialogState: ApplicationConfiguration.SettingsDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.SettingsDialogState(
-                        getInt(APPLICATION_UI_SETTINGS_DIALOG_X, Int.MIN_VALUE),
-                        getInt(APPLICATION_UI_SETTINGS_DIALOG_Y, Int.MIN_VALUE),
-                        getInt(APPLICATION_UI_SETTINGS_DIALOG_WIDTH, -1),
-                        getInt(APPLICATION_UI_SETTINGS_DIALOG_HEIGHT, -1),
-                    )
-                } catch (_: Exception) {
-                    ApplicationConfiguration.SettingsDialogState.empty()
-                }
-            }
-
-    fun setSettingsDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_SETTINGS_DIALOG_X,
-            yKey = APPLICATION_UI_SETTINGS_DIALOG_Y,
-            widthKey = APPLICATION_UI_SETTINGS_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_SETTINGS_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setSettingsDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(settingsDialogKeys, x, y, width, height)
 
     var filterDialogVisible: Boolean
         get() = config.getBoolean(APPLICATION_UI_FILTER_DIALOG_VISIBLE, false)
-        set(visible) {
-            config.setProperty(APPLICATION_UI_FILTER_DIALOG_VISIBLE, visible)
+        set(value) = config.setProperty(APPLICATION_UI_FILTER_DIALOG_VISIBLE, value)
+
+    val filterDialogBounds: WindowBounds
+        get() = readCompleteBounds(filterDialogKeys)
+
+    fun setFilterDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(filterDialogKeys, x, y, width, height)
+
+    val editDownloadDialogBounds: WindowBounds
+        get() = try {
+            readBounds(editDownloadDialogKeys, unsetBounds, requireLocation = true)
+        } catch (_: NoSuchElementException) {
+            unsetBounds
         }
 
-    val filterDialogState: ApplicationConfiguration.FilterDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.FilterDialogState(
-                        getInt(APPLICATION_UI_FILTER_DIALOG_X),
-                        getInt(APPLICATION_UI_FILTER_DIALOG_Y),
-                        getInt(APPLICATION_UI_FILTER_DIALOG_WIDTH),
-                        getInt(APPLICATION_UI_FILTER_DIALOG_HEIGHT),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.FilterDialogState.empty()
-                }
+    fun setEditDownloadDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(editDownloadDialogKeys, x, y, width, height)
+
+    val addDownloadDialogPosition: WindowPosition
+        get() = config.withLock(LockMode.READ) {
+            try {
+                WindowPosition(
+                    getInt(APPLICATION_UI_ADD_DOWNLOAD_DIALOG_X),
+                    getInt(APPLICATION_UI_ADD_DOWNLOAD_DIALOG_Y),
+                )
+            } catch (_: NoSuchElementException) {
+                WindowPosition(Int.MIN_VALUE, Int.MIN_VALUE)
             }
-
-    fun setFilterDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_FILTER_DIALOG_X,
-            yKey = APPLICATION_UI_FILTER_DIALOG_Y,
-            widthKey = APPLICATION_UI_FILTER_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_FILTER_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
-
-    val editDownloadDialogState: ApplicationConfiguration.EditDownloadDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.EditDownloadDialogState(
-                        getInt(APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_X),
-                        getInt(APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_Y),
-                        getInt(APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_WIDTH, -1),
-                        getInt(APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_HEIGHT, -1),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.EditDownloadDialogState.empty()
-                }
-            }
-
-    fun setEditDownloadDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_X,
-            yKey = APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_Y,
-            widthKey = APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
-
-    val addDownloadDialogPosition: ApplicationConfiguration.AddDownloadDialogPosition
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.AddDownloadDialogPosition(
-                        getInt(APPLICATION_UI_ADD_DOWNLOAD_DIALOG_X),
-                        getInt(APPLICATION_UI_ADD_DOWNLOAD_DIALOG_Y),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.AddDownloadDialogPosition.empty()
-                }
-            }
+        }
 
     fun setAddDownloadDialogPosition(x: Int, y: Int) {
         config.withLock(LockMode.WRITE) {
@@ -266,154 +134,44 @@ class ApplicationWindowStateConfiguration(
         }
     }
 
-    val manageAboDialogState: ApplicationConfiguration.ManageAboDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.ManageAboDialogState(
-                        getInt(APPLICATION_UI_MANAGE_ABO_DIALOG_X),
-                        getInt(APPLICATION_UI_MANAGE_ABO_DIALOG_Y),
-                        getInt(APPLICATION_UI_MANAGE_ABO_DIALOG_WIDTH),
-                        getInt(APPLICATION_UI_MANAGE_ABO_DIALOG_HEIGHT),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.ManageAboDialogState.empty()
-                }
-            }
+    val manageAboDialogBounds: WindowBounds
+        get() = readCompleteBounds(manageAboDialogKeys)
 
-    fun setManageAboDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_MANAGE_ABO_DIALOG_X,
-            yKey = APPLICATION_UI_MANAGE_ABO_DIALOG_Y,
-            widthKey = APPLICATION_UI_MANAGE_ABO_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_MANAGE_ABO_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setManageAboDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(manageAboDialogKeys, x, y, width, height)
 
-    val duplicateFilmDetailsDialogState: ApplicationConfiguration.DuplicateFilmDetailsDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.DuplicateFilmDetailsDialogState(
-                        getInt(APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_X),
-                        getInt(APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_Y),
-                        getInt(APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_WIDTH),
-                        getInt(APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_HEIGHT),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.DuplicateFilmDetailsDialogState.empty()
-                }
-            }
+    val duplicateFilmDetailsDialogBounds: WindowBounds
+        get() = readCompleteBounds(duplicateFilmDetailsDialogKeys)
 
-    fun setDuplicateFilmDetailsDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_X,
-            yKey = APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_Y,
-            widthKey = APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setDuplicateFilmDetailsDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(duplicateFilmDetailsDialogKeys, x, y, width, height)
 
-    val duplicateStatisticsDialogState: ApplicationConfiguration.DuplicateStatisticsDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.DuplicateStatisticsDialogState(
-                        getInt(APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_X),
-                        getInt(APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_Y),
-                        getInt(APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_WIDTH),
-                        getInt(APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_HEIGHT),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.DuplicateStatisticsDialogState.empty()
-                }
-            }
+    val duplicateStatisticsDialogBounds: WindowBounds
+        get() = readCompleteBounds(duplicateStatisticsDialogKeys)
 
-    fun setDuplicateStatisticsDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_X,
-            yKey = APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_Y,
-            widthKey = APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setDuplicateStatisticsDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(duplicateStatisticsDialogKeys, x, y, width, height)
 
-    val editHistoryDialogState: ApplicationConfiguration.EditHistoryDialogState
-        get() =
-            config.withLock(LockMode.READ) {
-                try {
-                    ApplicationConfiguration.EditHistoryDialogState(
-                        getInt(APPLICATION_UI_EDIT_HISTORY_DIALOG_X),
-                        getInt(APPLICATION_UI_EDIT_HISTORY_DIALOG_Y),
-                        getInt(APPLICATION_UI_EDIT_HISTORY_DIALOG_WIDTH),
-                        getInt(APPLICATION_UI_EDIT_HISTORY_DIALOG_HEIGHT),
-                    )
-                } catch (_: NoSuchElementException) {
-                    ApplicationConfiguration.EditHistoryDialogState.empty()
-                }
-            }
+    val editHistoryDialogBounds: WindowBounds
+        get() = readCompleteBounds(editHistoryDialogKeys)
 
-    fun setEditHistoryDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_EDIT_HISTORY_DIALOG_X,
-            yKey = APPLICATION_UI_EDIT_HISTORY_DIALOG_Y,
-            widthKey = APPLICATION_UI_EDIT_HISTORY_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_EDIT_HISTORY_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setEditHistoryDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(editHistoryDialogKeys, x, y, width, height)
 
-    val bookmarkDialogBounds: ApplicationConfiguration.BookmarkDialogBounds
-        get() =
-            config.withLock(LockMode.READ) {
-                ApplicationConfiguration.BookmarkDialogBounds(
-                    getInt(APPLICATION_UI_BOOKMARK_DIALOG_X, 100),
-                    getInt(APPLICATION_UI_BOOKMARK_DIALOG_Y, 100),
-                    getInt(APPLICATION_UI_BOOKMARK_DIALOG_WIDTH, 800),
-                    getInt(APPLICATION_UI_BOOKMARK_DIALOG_HEIGHT, 600),
-                )
-            }
+    val bookmarkDialogBounds: WindowBounds
+        get() = readBounds(bookmarkDialogKeys, bookmarkDefaults)
 
-    fun setBookmarkDialogBounds(x: Int, y: Int, width: Int, height: Int) {
-        config.setBounds(
-            xKey = APPLICATION_UI_BOOKMARK_DIALOG_X,
-            yKey = APPLICATION_UI_BOOKMARK_DIALOG_Y,
-            widthKey = APPLICATION_UI_BOOKMARK_DIALOG_WIDTH,
-            heightKey = APPLICATION_UI_BOOKMARK_DIALOG_HEIGHT,
-            x = x,
-            y = y,
-            width = width,
-            height = height,
-        )
-    }
+    fun setBookmarkDialogBounds(x: Int, y: Int, width: Int, height: Int) =
+        writeBounds(bookmarkDialogKeys, x, y, width, height)
 
     val mainWindowMaximized: Boolean
         get() = config.getBoolean(APPLICATION_UI_MAINWINDOW_MAXIMIZED, true)
 
-    fun getMainWindowBounds(minimumWidth: Int, minimumHeight: Int): ApplicationConfiguration.MainWindowBounds =
-        config.withLock(LockMode.READ) {
-            ApplicationConfiguration.MainWindowBounds(
-                getInt(APPLICATION_UI_MAINWINDOW_LOCATION_X),
-                getInt(APPLICATION_UI_MAINWINDOW_LOCATION_Y),
-                max(getInt(APPLICATION_UI_MAINWINDOW_WIDTH, minimumWidth), minimumWidth),
-                max(getInt(APPLICATION_UI_MAINWINDOW_HEIGHT, minimumHeight), minimumHeight),
-            )
-        }
+    fun getMainWindowBounds(minimumWidth: Int, minimumHeight: Int): WindowBounds {
+        val defaults = WindowBounds(Int.MIN_VALUE, Int.MIN_VALUE, minimumWidth, minimumHeight)
+        val bounds = readBounds(mainWindowKeys, defaults, requireLocation = true)
+        return bounds.copy(width = max(bounds.width, minimumWidth), height = max(bounds.height, minimumHeight))
+    }
 
     fun setMainWindowResizedState(maximized: Boolean, width: Int, height: Int) {
         config.withLock(LockMode.WRITE) {
@@ -431,23 +189,45 @@ class ApplicationWindowStateConfiguration(
         }
     }
 
-    private fun XMLConfiguration.setBounds(
-        xKey: String,
-        yKey: String,
-        widthKey: String,
-        heightKey: String,
-        x: Int,
-        y: Int,
-        width: Int,
-        height: Int,
-    ) {
-        withLock(LockMode.WRITE) {
-            setProperty(xKey, x)
-            setProperty(yKey, y)
-            setProperty(widthKey, width)
-            setProperty(heightKey, height)
+    private fun readCompleteBounds(keys: BoundsKeys): WindowBounds = try {
+        config.withLock(LockMode.READ) {
+            WindowBounds(getInt(keys.x), getInt(keys.y), getInt(keys.width), getInt(keys.height))
+        }
+    } catch (_: NoSuchElementException) {
+        unsetBounds
+    }
+
+    private fun readVisibleBounds(visibleKey: String, keys: BoundsKeys): VisibleWindowState =
+        config.withLock(LockMode.READ) {
+            VisibleWindowState(getBoolean(visibleKey, false), readBoundsValues(keys, unsetBounds))
+        }
+
+    private fun readBounds(keys: BoundsKeys, defaults: WindowBounds, requireLocation: Boolean = false): WindowBounds =
+        config.withLock(LockMode.READ) {
+            readBoundsValues(keys, defaults, requireLocation)
+        }
+
+    private fun Configuration.readBoundsValues(
+        keys: BoundsKeys,
+        defaults: WindowBounds,
+        requireLocation: Boolean = false,
+    ): WindowBounds = WindowBounds(
+        if (requireLocation) getInt(keys.x) else getInt(keys.x, defaults.x),
+        if (requireLocation) getInt(keys.y) else getInt(keys.y, defaults.y),
+        getInt(keys.width, defaults.width),
+        getInt(keys.height, defaults.height),
+    )
+
+    private fun writeBounds(keys: BoundsKeys, x: Int, y: Int, width: Int, height: Int) {
+        config.withLock(LockMode.WRITE) {
+            setProperty(keys.x, x)
+            setProperty(keys.y, y)
+            setProperty(keys.width, width)
+            setProperty(keys.height, height)
         }
     }
+
+    private data class BoundsKeys(val x: String, val y: String, val width: String, val height: String)
 
     private companion object {
         @field:ApplicationConfigKey
@@ -586,5 +366,73 @@ class ApplicationWindowStateConfiguration(
         const val APPLICATION_UI_BOOKMARK_DIALOG_WIDTH = "$APPLICATION_UI_BOOKMARK_DIALOG_PREFIX.width"
         @field:ApplicationConfigKey
         const val APPLICATION_UI_BOOKMARK_DIALOG_HEIGHT = "$APPLICATION_UI_BOOKMARK_DIALOG_PREFIX.height"
+
+        private val unsetBounds = WindowBounds(Int.MIN_VALUE, Int.MIN_VALUE, -1, -1)
+        private val bookmarkDefaults = WindowBounds(100, 100, 800, 600)
+
+        private val bandwidthMonitorKeys = BoundsKeys(
+            APPLICATION_UI_BANDWIDTH_MONITOR_X, APPLICATION_UI_BANDWIDTH_MONITOR_Y,
+            APPLICATION_UI_BANDWIDTH_MONITOR_WIDTH, APPLICATION_UI_BANDWIDTH_MONITOR_HEIGHT,
+        )
+
+        private val memoryMonitorKeys = BoundsKeys(
+            APPLICATION_UI_MEMORY_MONITOR_X, APPLICATION_UI_MEMORY_MONITOR_Y,
+            APPLICATION_UI_MEMORY_MONITOR_WIDTH, APPLICATION_UI_MEMORY_MONITOR_HEIGHT,
+        )
+
+        private val filmInfoKeys = BoundsKeys(
+            APPLICATION_UI_FILM_INFO_X, APPLICATION_UI_FILM_INFO_Y,
+            APPLICATION_UI_FILM_INFO_WIDTH, APPLICATION_UI_FILM_INFO_HEIGHT,
+        )
+
+        private val loadFilmListDialogKeys = BoundsKeys(
+            APPLICATION_UI_LOAD_FILM_LIST_DIALOG_X, APPLICATION_UI_LOAD_FILM_LIST_DIALOG_Y,
+            APPLICATION_UI_LOAD_FILM_LIST_DIALOG_WIDTH, APPLICATION_UI_LOAD_FILM_LIST_DIALOG_HEIGHT,
+        )
+
+        private val settingsDialogKeys = BoundsKeys(
+            APPLICATION_UI_SETTINGS_DIALOG_X, APPLICATION_UI_SETTINGS_DIALOG_Y,
+            APPLICATION_UI_SETTINGS_DIALOG_WIDTH, APPLICATION_UI_SETTINGS_DIALOG_HEIGHT,
+        )
+
+        private val filterDialogKeys = BoundsKeys(
+            APPLICATION_UI_FILTER_DIALOG_X, APPLICATION_UI_FILTER_DIALOG_Y,
+            APPLICATION_UI_FILTER_DIALOG_WIDTH, APPLICATION_UI_FILTER_DIALOG_HEIGHT,
+        )
+
+        private val editDownloadDialogKeys = BoundsKeys(
+            APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_X, APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_Y,
+            APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_WIDTH, APPLICATION_UI_EDIT_DOWNLOAD_DIALOG_HEIGHT,
+        )
+
+        private val manageAboDialogKeys = BoundsKeys(
+            APPLICATION_UI_MANAGE_ABO_DIALOG_X, APPLICATION_UI_MANAGE_ABO_DIALOG_Y,
+            APPLICATION_UI_MANAGE_ABO_DIALOG_WIDTH, APPLICATION_UI_MANAGE_ABO_DIALOG_HEIGHT,
+        )
+
+        private val duplicateFilmDetailsDialogKeys = BoundsKeys(
+            APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_X, APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_Y,
+            APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_WIDTH, APPLICATION_UI_DUPLICATE_FILM_DETAILS_DIALOG_HEIGHT,
+        )
+
+        private val duplicateStatisticsDialogKeys = BoundsKeys(
+            APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_X, APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_Y,
+            APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_WIDTH, APPLICATION_UI_DUPLICATE_STATISTICS_DIALOG_HEIGHT,
+        )
+
+        private val editHistoryDialogKeys = BoundsKeys(
+            APPLICATION_UI_EDIT_HISTORY_DIALOG_X, APPLICATION_UI_EDIT_HISTORY_DIALOG_Y,
+            APPLICATION_UI_EDIT_HISTORY_DIALOG_WIDTH, APPLICATION_UI_EDIT_HISTORY_DIALOG_HEIGHT,
+        )
+
+        private val bookmarkDialogKeys = BoundsKeys(
+            APPLICATION_UI_BOOKMARK_DIALOG_X, APPLICATION_UI_BOOKMARK_DIALOG_Y,
+            APPLICATION_UI_BOOKMARK_DIALOG_WIDTH, APPLICATION_UI_BOOKMARK_DIALOG_HEIGHT,
+        )
+
+        private val mainWindowKeys = BoundsKeys(
+            APPLICATION_UI_MAINWINDOW_LOCATION_X, APPLICATION_UI_MAINWINDOW_LOCATION_Y,
+            APPLICATION_UI_MAINWINDOW_WIDTH, APPLICATION_UI_MAINWINDOW_HEIGHT,
+        )
     }
 }
