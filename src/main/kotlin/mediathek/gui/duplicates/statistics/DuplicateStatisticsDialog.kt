@@ -9,11 +9,12 @@ import ca.odell.glazedlists.SortedList
 import ca.odell.glazedlists.swing.AdvancedTableModel
 import ca.odell.glazedlists.swing.eventTableModelWithThreadProxyList
 import mediathek.config.application.ApplicationConfiguration
+import mediathek.config.application.ApplicationWindowStateConfiguration
 import mediathek.filmlisten.FilmCatalog
 import mediathek.gui.duplicates.FilmStatistics
+import mediathek.swing.bindPackedBoundsOnClose
 import mediathek.tool.withReadLock
 import org.apache.logging.log4j.LogManager
-import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import java.awt.Window
 import javax.swing.AbstractAction
 import javax.swing.JTable
@@ -23,8 +24,8 @@ class DuplicateStatisticsDialog(
     owner: Window,
     private val filmCatalog: FilmCatalog,
     private val action: AbstractAction,
+    windowState: ApplicationWindowStateConfiguration = ApplicationConfiguration.getInstance().windowStateConfiguration,
 ) : DuplicateStatisticsDialogBase(owner) {
-    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val tableFormat = DuplicateStatisticsTableFormat()
     private val commonStats = SortedList(filmCatalog.commonStatistics, compareBy(FilmStatistics::sender))
     private val duplicateStats = SortedList(filmCatalog.duplicateStatistics, compareBy(FilmStatistics::sender))
@@ -46,8 +47,10 @@ class DuplicateStatisticsDialog(
 
         action.isEnabled = false
 
-        restorePosition()
-        addDelayedWindowListener(onWindowClosed = { savePosition() })
+        bindPackedBoundsOnClose(
+            readBounds = { windowState.duplicateStatisticsDialogBounds },
+            writeBounds = windowState::setDuplicateStatisticsDialogBounds,
+        )
     }
 
     override fun dispose() {
@@ -109,32 +112,6 @@ class DuplicateStatisticsDialog(
         val statisticsList = filmCatalog.duplicateStatistics
         val total = statisticsList.sumCounts()
         lblTotalDuplicates.text = "Gesamtanzahl Duplikate: $total"
-    }
-
-    private fun restorePosition() {
-        try {
-            val state = windowState.duplicateStatisticsDialogBounds
-            if (state.hasStoredBounds) {
-                setSize(state.width, state.height)
-                setLocation(state.x, state.y)
-            } else {
-                pack()
-            }
-        } catch (ex: Exception) {
-            logger.error("Unhandled Exception", ex)
-            pack()
-        }
-    }
-
-    private fun savePosition() {
-        val currentSize = size
-        val currentLocation = location
-        windowState.setDuplicateStatisticsDialogBounds(
-            currentLocation.x,
-            currentLocation.y,
-            currentSize.width,
-            currentSize.height,
-        )
     }
 
     private fun EventList<FilmStatistics>.sumCounts(): Long =

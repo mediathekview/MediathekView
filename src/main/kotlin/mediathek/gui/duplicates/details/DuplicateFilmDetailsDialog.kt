@@ -13,10 +13,11 @@ import ca.odell.glazedlists.swing.eventTableModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.config.application.ApplicationConfiguration
+import mediathek.config.application.ApplicationWindowStateConfiguration
 import mediathek.daten.DatenFilm
 import mediathek.filmlisten.FilmCatalog
+import mediathek.swing.bindPackedBoundsOnClose
 import org.apache.logging.log4j.LogManager
-import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import java.awt.Window
 import javax.swing.table.DefaultTableModel
 
@@ -24,8 +25,8 @@ class DuplicateFilmDetailsDialog(
     owner: Window,
     private val filmCatalog: FilmCatalog,
     private val film: DatenFilm,
+    windowState: ApplicationWindowStateConfiguration = ApplicationConfiguration.getInstance().windowStateConfiguration,
 ) : DuplicateFilmDetailsDialogBase(owner) {
-    private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val dialogScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     private val duplicateList = BasicEventList<DatenFilm>()
     private val sortedList = SortedList(duplicateList)
@@ -36,8 +37,10 @@ class DuplicateFilmDetailsDialog(
     init {
         okButton.addActionListener { dispose() }
         setupTable()
-        restorePosition()
-        addDelayedWindowListener(onWindowClosed = { savePosition()})
+        bindPackedBoundsOnClose(
+            readBounds = { windowState.duplicateFilmDetailsDialogBounds },
+            writeBounds = windowState::setDuplicateFilmDetailsDialogBounds,
+        )
         loadDuplicates()
     }
 
@@ -91,32 +94,6 @@ class DuplicateFilmDetailsDialog(
             duplicateList.clear()
             duplicateList.addAll(duplicates)
         }
-    }
-
-    private fun restorePosition() {
-        try {
-            val state = windowState.duplicateFilmDetailsDialogBounds
-            if (state.hasStoredBounds) {
-                setSize(state.width, state.height)
-                setLocation(state.x, state.y)
-            } else {
-                pack()
-            }
-        } catch (ex: Exception) {
-            logger.error("Unhandled Exception", ex)
-            pack()
-        }
-    }
-
-    private fun savePosition() {
-        val currentSize = size
-        val currentLocation = location
-        windowState.setDuplicateFilmDetailsDialogBounds(
-            currentLocation.x,
-            currentLocation.y,
-            currentSize.width,
-            currentSize.height,
-        )
     }
 
     private companion object {
