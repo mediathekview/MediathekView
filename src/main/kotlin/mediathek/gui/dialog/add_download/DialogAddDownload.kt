@@ -18,22 +18,20 @@
 
 package mediathek.gui.dialog.add_download
 
-import com.github.kokorin.jaffree.process.JaffreeAbnormalExitException
 import kotlinx.coroutines.*
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.swing.Swing
-import mediathek.config.Konstanten
-import mediathek.config.MVColor
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.starter.DownloadServices
 import mediathek.controller.starter.DownloadStartActions
 import mediathek.daten.*
-import mediathek.gui.dialog.download.DownloadQualityLiveInfoText
+import mediathek.gui.dialog.download.DownloadQualityControl
 import mediathek.gui.dialog.download.DownloadQualityResolutionSizeLoadResult
-import mediathek.gui.dialog.download.DownloadQualityResolutionSizes
 import mediathek.gui.dialog.download.DownloadQualitySupport
+import mediathek.gui.dialog.download.DownloadTargetPathControl
+import mediathek.gui.dialog.download.showDownloadTargetValidation
 import mediathek.gui.messages.DownloadListChangedEvent
 import mediathek.tool.*
 import mediathek.tool.MessageBus.messageBus
@@ -66,12 +64,6 @@ class DialogAddDownload(
         data class Fetch(val resolution: FilmResolution.Enum) : LiveInfoCommand
     }
 
-    private data class ResolutionButtonLabels(
-        val high: String,
-        val normal: String,
-        val low: String
-    )
-
     private val uiScopeDelegate = lazy(LazyThreadSafetyMode.NONE) {
         CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     }
@@ -89,74 +81,17 @@ class DialogAddDownload(
     private var ffprobePath: Path? = null
     private var orgPfad = ""
     private val listeSpeichern: ListePset = programSets.list.listeSpeichern
-    private lateinit var resolutionButtonLabels: ResolutionButtonLabels
-    private lateinit var cbPathTextComponent: JTextComponent
     private lateinit var datenDownload: DatenDownload
-    private var resolutionSizes = DownloadQualityResolutionSizes()
+    private val targetPathControl = DownloadTargetPathControl(jComboBoxPfad)
+    private val quality = DownloadQualityControl(
+        jPanelSize, jRadioButtonAufloesungHd, jRadioButtonAufloesungHoch, jRadioButtonAufloesungKlein,
+        lblBusyIndicator, lblStatus, lblAudioInfo,
+    )
 
     companion object {
         private val logger = LogManager.getLogger()
         private const val MINIMUM_DIALOG_WIDTH = 720
-        private const val TITLED_BORDER_STRING = "Download-Qualität"
-        private const val KEY_LABEL_FOREGROUND: String = "Label.foreground"
-        private const val KEY_TEXTFIELD_BACKGROUND: String = "TextField.background"
         private val INITIAL_SIZE_LOOKUP_TIMEOUT = 20.seconds
-        private val LIVE_INFO_PLACEHOLDER = DownloadQualityLiveInfoText(
-            video = "Video: 1920x1080, 2220 kBit/s, 50 fps (avg), H.264",
-            audio = "Audio: 48000 Hz, 128 kBit/s, AAC (Advanced Audio Coding)"
-        )
-
-        fun saveComboPfad(jcb: JComboBox<String>, orgPath: String) {
-            val pfade = mutableListOf<String>()
-            val s = jcb.selectedItem?.toString().orEmpty()
-
-            if (s != orgPath || ApplicationConfiguration.getInstance().showLastUsedDownloadPath) {
-                pfade.add(s)
-            }
-
-            for (i in 0 until jcb.itemCount) {
-                val item = jcb.getItemAt(i)
-                if (item != orgPath && item !in pfade) {
-                    pfade.add(item)
-                }
-            }
-
-            if (pfade.isNotEmpty()) {
-                val joined = pfade
-                    .filter { it.isNotEmpty() }
-                    .take(Konstanten.MAX_PFADE_DIALOG_DOWNLOAD)
-                    .joinToString("<>")
-                ApplicationConfiguration.getInstance().savedDownloadTargetPaths = joined
-            }
-        }
-
-        fun setModelPfad(pfad: String, jcb: JComboBox<String>) {
-            val pfade = mutableListOf<String>()
-            val showLastUsedPath = ApplicationConfiguration.getInstance().showLastUsedDownloadPath
-
-            // Wenn gewünscht, den letzten verwendeten Pfad an den Anfang setzen
-            if (!showLastUsedPath && pfad.isNotEmpty()) {
-                pfade.add(pfad)
-            }
-
-            val gespeichertePfade = ApplicationConfiguration.getInstance().savedDownloadTargetPaths
-            if (gespeichertePfade.isNotEmpty()) {
-                val p = gespeichertePfade.split("<>")
-                for (s in p) {
-                    if (s !in pfade) {
-                        pfade.add(s)
-                    }
-                }
-            }
-
-            // aktueller Pfad ans Ende setzen
-            if (showLastUsedPath && pfad.isNotEmpty() && pfad !in pfade) {
-                pfade.add(pfad)
-            }
-
-            jcb.model = DefaultComboBoxModel(pfade.toTypedArray())
-        }
-
     }
 
     init {
@@ -183,23 +118,20 @@ class DialogAddDownload(
 
     private fun initializeUi() {
         jCheckBoxSubtitle.configureDownloadSubtitleCheckBox()
-        setupBusyIndicator()
-        stabilizeLiveInfoArea()
-        detectFfprobeExecutable()
-        setupZielButton()
+        ffprobePath = quality.initialize(btnRequestLiveInfo, reservePreferredSize = true)
+        jButtonZiel.text = ""
+        targetPathControl.bindDirectoryChooser(jButtonZiel, deferSelection = true) { initialPath ->
+            FileDialogs.chooseDirectoryLocation(ownerFrame, "Film speichern", initialPath)
+        }
         setupPSetComboBox()
-        resolutionButtonLabels = ResolutionButtonLabels(
-            high = jRadioButtonAufloesungHd.text,
-            normal = jRadioButtonAufloesungHoch.text,
-            low = jRadioButtonAufloesungKlein.text
-        )
         setupFilmHeader()
         setupFilmQualityRadioButtons()
-        setupDeleteHistoryButton()
-        setupPfadSpeichernCheckBox()
+        jButtonDelHistory.text = ""
+        targetPathControl.bindClearHistory(jButtonDelHistory) { orgPfad }
+        targetPathControl.bindShowLastUsedPath(jCheckBoxPfadSpeichern)
         applySelectedProgramSet()
         resetNameFieldValidationColor()
-        setupPathEditor()
+        targetPathControl.editor.isOpaque = true
         constrainEditableFieldWidthsForPacking()
         nameGeaendert = false
     }
@@ -263,7 +195,7 @@ class DialogAddDownload(
                 if (sizeLoadResult == null) {
                     showInitialSizeLookupMessage("Dateigröße konnte nicht rechtzeitig ermittelt werden.")
                 } else {
-                    applyResolutionSizes(sizeLoadResult.sizes)
+                    quality.applyResolutionSizes(sizeLoadResult.sizes)
                     if (sizeLoadResult.sizes.high.isEmpty() &&
                         sizeLoadResult.sizes.normal.isEmpty() &&
                         sizeLoadResult.sizes.low.isEmpty()
@@ -285,18 +217,6 @@ class DialogAddDownload(
                 btnRequestLiveInfo.isEnabled = ffprobePath != null
             }
         }
-    }
-
-    private fun stabilizeLiveInfoArea() {
-        val originalText = DownloadQualityLiveInfoText(lblStatus.text, lblAudioInfo.text)
-        showLiveInfo(LIVE_INFO_PLACEHOLDER)
-
-        lblStatus.preferredSize = lblStatus.preferredSize
-        lblStatus.minimumSize = lblStatus.preferredSize
-        lblAudioInfo.preferredSize = lblAudioInfo.preferredSize
-        lblAudioInfo.minimumSize = lblAudioInfo.preferredSize
-
-        showLiveInfo(originalText)
     }
 
     private fun updateMinimumSizeFromPackedLayout() {
@@ -355,7 +275,7 @@ class DialogAddDownload(
 
     private fun prepareDownload(startAutomatically: Boolean) {
         if (check()) {
-            saveComboPfad(jComboBoxPfad, orgPfad)
+            targetPathControl.saveHistory(orgPfad)
             saveDownload(startAutomatically)
         }
     }
@@ -479,7 +399,7 @@ class DialogAddDownload(
 
         setTargetInputsEnabled(true)
         val targetPath = download.targetPath
-        setModelPfad(targetPath, jComboBoxPfad)
+        targetPathControl.loadHistory(targetPath)
         orgPfad = targetPath
         if (!nameGeaendert) {
             jTextFieldName.text = generatedName
@@ -502,7 +422,7 @@ class DialogAddDownload(
     }
 
     private fun getFilmSize(): String {
-        return resolutionSizes.forResolution(getFilmResolution())
+        return quality.sizes.forResolution(getFilmResolution())
     }
 
 
@@ -606,102 +526,42 @@ class DialogAddDownload(
         label.preferredSize = constrainedSize
     }
 
-    private fun setupDeleteHistoryButton() {
-        jButtonDelHistory.apply {
-            text = ""
-            icon = SVGIconUtilities.createSVGIcon("icons/fontawesome/trash-can.svg")
-            addActionListener {
-                ApplicationConfiguration.getInstance().savedDownloadTargetPaths = ""
-                jComboBoxPfad.model = DefaultComboBoxModel(arrayOf<String?>(orgPfad))
-            }
-        }
-    }
-
-    private fun setupPfadSpeichernCheckBox() {
-        jCheckBoxPfadSpeichern.apply {
-            isSelected = ApplicationConfiguration.getInstance().showLastUsedDownloadPath
-            addActionListener {
-                ApplicationConfiguration.getInstance().showLastUsedDownloadPath = jCheckBoxPfadSpeichern.isSelected
-            }
-        }
-    }
-
-    private fun detectFfprobeExecutable() {
-        ffprobePath = DownloadQualitySupport.findFfprobeExecutableDirectory()
-        if (ffprobePath == null) {
-            lblBusyIndicator.apply {
-                isVisible = true
-                isBusy = false
-                text = "Hilfsprogramm nicht gefunden!"
-                foreground = Color.RED
-            }
-            btnRequestLiveInfo.isEnabled = false
-        }
-    }
-
-    private fun setupBusyIndicator() {
-        lblBusyIndicator.apply {
-            text = ""
-            isBusy = false
-            isVisible = false
-        }
-        restoreStatusArea()
-    }
-
     private suspend fun fetchLiveFilmInfo(resolution: FilmResolution.Enum) {
         val executablePath = ffprobePath ?: return
 
         isLiveInfoLookupRunning = true
         btnRequestLiveInfo.isEnabled = false
         updateBusyIndicator()
-        showLiveInfo(DownloadQualityLiveInfoText())
+        quality.showLiveInfo()
 
         try {
-            val result = runInterruptible(Dispatchers.IO) {
-                DownloadQualitySupport.fetchLiveInfo(executablePath, film, resolution)
-            }
-
-            showLiveInfo(result)
-        } catch (_: CancellationException) {
-            showLiveInfo(DownloadQualityLiveInfoText())
-        } catch (ex: JaffreeAbnormalExitException) {
-            showLiveInfoError(DownloadQualitySupport.getLiveInfoErrorString(ex))
-        } catch (_: Exception) {
-            showLiveInfoError("Unbekannter Fehler aufgetreten.")
+            quality.loadInlineLiveInfo { DownloadQualitySupport.fetchLiveInfo(executablePath, film, resolution) }
         } finally {
             isLiveInfoLookupRunning = false
             if (isInitialSizeLookupRunning) {
                 updateBusyIndicator()
             } else {
-                hideBusyIndicator()
+                quality.setBusy(false, clearText = true)
             }
             btnRequestLiveInfo.isEnabled = ffprobePath != null && !isInitialSizeLookupRunning
         }
     }
 
     private fun updateBusyIndicator() {
-        lblBusyIndicator.apply {
-            when {
-                isLiveInfoLookupRunning -> {
-                    isVisible = true
-                    isBusy = true
-                    text = ""
-                    showBusyStatusMessage("Codec-Details werden geladen...")
-                }
+        when {
+            isLiveInfoLookupRunning -> {
+                quality.setBusy(true, clearText = true)
+                quality.showStatus("Codec-Details werden geladen...")
+            }
 
-                isInitialSizeLookupRunning -> {
-                    isVisible = true
-                    isBusy = true
-                    text = ""
-                    showBusyStatusMessage("Dateigrößen werden geladen...")
-                }
+            isInitialSizeLookupRunning -> {
+                quality.setBusy(true, clearText = true)
+                quality.showStatus("Dateigrößen werden geladen...")
+            }
 
-                else -> {
-                    text = ""
-                    isVisible = false
-                    isBusy = false
-                    restoreStatusArea()
-                }
+            else -> {
+                quality.setBusy(false, clearText = true)
+                restoreStatusArea()
             }
         }
     }
@@ -711,30 +571,7 @@ class DialogAddDownload(
             isLiveInfoLookupRunning = false
         }
         updateBusyIndicator()
-        showLiveInfo(DownloadQualityLiveInfoText())
-    }
-
-    private fun hideBusyIndicator() {
-        lblBusyIndicator.apply {
-            text = ""
-            isVisible = false
-            isBusy = false
-        }
-    }
-
-    private fun showLiveInfo(liveInfoText: DownloadQualityLiveInfoText) {
-        val labelForeground = UIManager.getColor(KEY_LABEL_FOREGROUND)
-        lblStatus.foreground = labelForeground
-        lblAudioInfo.foreground = labelForeground
-        lblStatus.text = liveInfoText.video
-        lblAudioInfo.text = liveInfoText.audio
-    }
-
-    private fun showLiveInfoError(message: String) {
-        lblStatus.foreground = Color.RED
-        lblStatus.text = message
-        lblAudioInfo.foreground = UIManager.getColor(KEY_LABEL_FOREGROUND)
-        lblAudioInfo.text = ""
+        quality.showLiveInfo()
     }
 
     private fun showInitialSizeLookupMessage(message: String) {
@@ -755,92 +592,33 @@ class DialogAddDownload(
         restoreStatusArea()
     }
 
-    private fun showBusyStatusMessage(message: String) {
-        lblStatus.foreground = UIManager.getColor(KEY_LABEL_FOREGROUND)
-        lblStatus.text = message
-        lblAudioInfo.foreground = UIManager.getColor(KEY_LABEL_FOREGROUND)
-        lblAudioInfo.text = ""
-    }
-
     private fun restoreStatusArea() {
-        when {
-            isLiveInfoLookupRunning -> return
-            initialSizeLookupStatusMessage != null -> {
-                lblStatus.foreground = if (initialSizeLookupStatusIsError) Color.RED else Color(180, 110, 0)
-                lblStatus.text = initialSizeLookupStatusMessage
-                lblAudioInfo.foreground = UIManager.getColor(KEY_LABEL_FOREGROUND)
-                lblAudioInfo.text = ""
-            }
-
-            else -> {
-                showLiveInfo(DownloadQualityLiveInfoText())
-            }
+        if (isLiveInfoLookupRunning) {
+            return
+        }
+        val message = initialSizeLookupStatusMessage
+        if (message == null) {
+            quality.showLiveInfo()
+        } else {
+            quality.showStatus(message, if (initialSizeLookupStatusIsError) Color.RED else Color(180, 110, 0))
         }
     }
 
-    /**
-     * Calculate free disk space on volume and check if the movies can be safely downloaded.
-     */
-    private fun calculateAndCheckDiskSpace(usableSpaceBytes: Long) {
-        resetResolutionButtonForegrounds()
-
+    private suspend fun calculateAndCheckDiskSpaceAsync(currentPath: String = targetPathControl.editor.text) {
+        val usableSpace = withContext(Dispatchers.IO) {
+            DownloadQualitySupport.getFreeDiskSpace(currentPath)
+        }
         try {
-            val filmBorder = jPanelSize.border as? javax.swing.border.TitledBorder ?: return
-            var usableSpace = usableSpaceBytes
-
-            filmBorder.title = DownloadQualitySupport.qualityPanelTitle(TITLED_BORDER_STRING, usableSpace)
-
-            // Border needs to be repainted after update...
-            jPanelSize.repaint()
-
-            // jetzt noch prüfen, obs auf die Platte passt
-            usableSpace /= FileSize.ONE_MIB
-            if (usableSpace > 0) {
-                markResolutionsExceedingDiskSpace(usableSpace)
-            }
+            quality.updateDiskSpace(usableSpace)
         } catch (ex: Exception) {
             logger.error("calculateAndCheckDiskSpace()", ex)
         }
     }
 
-    private fun resetResolutionButtonForegrounds() {
-        UIManager.getColor(KEY_LABEL_FOREGROUND)?.let { fgColor ->
-            jRadioButtonAufloesungHd.foreground = fgColor
-            jRadioButtonAufloesungHoch.foreground = fgColor
-            jRadioButtonAufloesungKlein.foreground = fgColor
-        }
-    }
-
-    private fun markResolutionsExceedingDiskSpace(usableSpaceInMiB: Long) {
-        val radioButtonsWithSizes = listOf(
-            jRadioButtonAufloesungHd to resolutionSizes.high,
-            jRadioButtonAufloesungHoch to resolutionSizes.normal,
-            jRadioButtonAufloesungKlein to resolutionSizes.low
-        )
-        for ((button, sizeText) in radioButtonsWithSizes) {
-            val size = sizeText.toIntOrNull() ?: continue
-            if (size > usableSpaceInMiB) {
-                button.foreground = Color.RED
-            }
-        }
-    }
-
-    private suspend fun calculateAndCheckDiskSpaceAsync(currentPath: String = cbPathTextComponent.text) {
-        val usableSpace = withContext(Dispatchers.IO) {
-            DownloadQualitySupport.getFreeDiskSpace(currentPath)
-        }
-        calculateAndCheckDiskSpace(usableSpace)
-    }
-
-    private fun setupPathEditor() {
-        cbPathTextComponent = jComboBoxPfad.editor.editorComponent as JTextComponent
-        cbPathTextComponent.isOpaque = true
-    }
-
     private fun constrainEditableFieldWidthsForPacking() {
         constrainComponentWidthForPacking(jTextFieldName)
         constrainComponentWidthForPacking(jComboBoxPfad)
-        constrainComponentWidthForPacking(cbPathTextComponent)
+        constrainComponentWidthForPacking(targetPathControl.editor)
     }
 
     private fun constrainComponentWidthForPacking(component: JComponent) {
@@ -853,7 +631,7 @@ class DialogAddDownload(
     @OptIn(FlowPreview::class)
     private fun startPathObservation() {
         uiScope.launch {
-            cbPathTextComponent.textChanges()
+            targetPathControl.editor.textChanges()
                 .drop(1)
                 .debounce(250.milliseconds)
                 .distinctUntilChanged()
@@ -877,7 +655,7 @@ class DialogAddDownload(
             return
         }
         if (!SystemUtils.IS_OS_WINDOWS) {
-            updatePathValidationColor(currentPath)
+            targetPathControl.showPathValidation(currentPath)
         }
         calculateAndCheckDiskSpaceAsync(currentPath)
     }
@@ -887,10 +665,7 @@ class DialogAddDownload(
             return
         }
         nameGeaendert = true
-        updateValidationBackground(
-            component = jTextFieldName,
-            isValid = currentName == FilenameUtils.checkFilenameForIllegalCharacters(currentName, false)
-        )
+        jTextFieldName.showDownloadTargetValidation(isPath = false, value = currentName)
     }
 
     private fun JTextComponent.textChanges(): Flow<String> = callbackFlow {
@@ -914,24 +689,8 @@ class DialogAddDownload(
         awaitClose { currentDocument.removeDocumentListener(listener) }
     }
 
-    private fun updatePathValidationColor(filePath: String) {
-        val editor = jComboBoxPfad.editor.editorComponent
-        updateValidationBackground(
-            component = editor as JComponent,
-            isValid = filePath == FilenameUtils.checkFilenameForIllegalCharacters(filePath, true)
-        )
-    }
-
     private fun resetNameFieldValidationColor() {
-        jTextFieldName.background = UIManager.getDefaults().getColor(KEY_TEXTFIELD_BACKGROUND)
-    }
-
-    private fun updateValidationBackground(component: JComponent, isValid: Boolean) {
-        component.background = if (isValid) {
-            UIManager.getColor(KEY_TEXTFIELD_BACKGROUND)
-        } else {
-            MVColor.DOWNLOAD_FEHLER.color
-        }
+        jTextFieldName.background = UIManager.getDefaults().getColor("TextField.background")
     }
 
     private fun pausePathObservation(block: () -> Unit) {
@@ -940,28 +699,6 @@ class DialogAddDownload(
             block()
         } finally {
             stopBeob = false
-        }
-    }
-
-    private fun setupZielButton() {
-        jButtonZiel.apply {
-            icon = SVGIconUtilities.createSVGIcon("icons/fontawesome/folder-open.svg")
-            text = ""
-            addActionListener {
-                val initialDirectory = (jComboBoxPfad.selectedItem as? String).orEmpty()
-                FileDialogs.chooseDirectoryLocation(
-                    ownerFrame,
-                    "Film speichern",
-                    initialDirectory
-                )?.absolutePath?.let { selectedDirectory ->
-                    SwingUtilities.invokeLater {
-                        jComboBoxPfad.apply {
-                            addItem(selectedDirectory)
-                            selectedItem = selectedDirectory
-                        }
-                    }
-                }
-            }
         }
     }
 
@@ -974,26 +711,6 @@ class DialogAddDownload(
             logger.error("Error occurred while fetching file sizes", ex)
             DownloadQualityResolutionSizeLoadResult()
         }
-    }
-
-    private fun applyResolutionSizes(sizes: DownloadQualityResolutionSizes) {
-        resolutionSizes = sizes
-        jRadioButtonAufloesungHd.text = formatResolutionLabel(
-            resolutionButtonLabels.high,
-            sizes.high.takeIf { jRadioButtonAufloesungHd.isEnabled }
-        )
-        jRadioButtonAufloesungHoch.text = formatResolutionLabel(
-            resolutionButtonLabels.normal,
-            sizes.normal
-        )
-        jRadioButtonAufloesungKlein.text = formatResolutionLabel(
-            resolutionButtonLabels.low,
-            sizes.low.takeIf { jRadioButtonAufloesungKlein.isEnabled }
-        )
-    }
-
-    private fun formatResolutionLabel(baseLabel: String, sizeInMb: String?): String {
-        return DownloadQualitySupport.formatResolutionLabel(baseLabel, sizeInMb)
     }
 
     private fun configureResolutionButton(

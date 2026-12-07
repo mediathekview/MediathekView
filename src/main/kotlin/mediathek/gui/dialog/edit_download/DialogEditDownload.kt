@@ -30,6 +30,7 @@ import mediathek.daten.DownloadType
 import mediathek.daten.FilmResolution
 import mediathek.gui.dialog.HelpTextDialog
 import mediathek.gui.dialog.MVPanelDownloadZiel
+import mediathek.gui.dialog.download.DownloadQualityControl
 import mediathek.gui.dialog.download.DownloadQualityLiveInfoText
 import mediathek.gui.dialog.download.DownloadQualityResolutionSizes
 import mediathek.gui.dialog.download.DownloadQualitySupport
@@ -70,13 +71,12 @@ class DialogEditDownload(
     private val cbHighQuality = JCheckBox().apply { isEnabled = false }
     private val cbSubtitleAvailable = JCheckBox().apply { isEnabled = false }
 
+    private val quality = DownloadQualityControl(
+        jPanelRes, jRadioButtonResHd, jRadioButtonResHi, jRadioButtonResLo,
+        jLabelBusyIndicator, jLabelVideoInfo, jLabelAudioInfo,
+    )
+
     private var confirmed = false
-    private var resolutionLabelHigh = ""
-    private var resolutionLabelNormal = ""
-    private var resolutionLabelLow = ""
-    private var dateiGroesseHD = ""
-    private var dateiGroesseHoch = ""
-    private var dateiGroesseKlein = ""
     private var resolution = FilmResolution.Enum.NORMAL
     private var ffprobePath: Path? = null
     private var resolutionSizesJob: Job? = null
@@ -122,46 +122,13 @@ class DialogEditDownload(
     }
 
     private fun setupQualityPanel() {
-        resolutionLabelHigh = jRadioButtonResHd.text
-        resolutionLabelNormal = jRadioButtonResHi.text
-        resolutionLabelLow = jRadioButtonResLo.text
-        setupBusyIndicator()
-        stabilizeLiveInfoArea()
-        detectFfprobeExecutable()
+        ffprobePath = quality.initialize(jButtonRequestLiveInfo, reservePreferredSize = false)
         jButtonRequestLiveInfo.addActionListener { requestLiveInfo() }
         mVPanelDownloadZiel.addPathDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent) = updateDiskSpaceIndicatorsAsync()
             override fun removeUpdate(e: DocumentEvent) = updateDiskSpaceIndicatorsAsync()
             override fun changedUpdate(e: DocumentEvent) = updateDiskSpaceIndicatorsAsync()
         })
-    }
-
-    private fun setupBusyIndicator() {
-        jLabelBusyIndicator.text = ""
-        jLabelBusyIndicator.isBusy = false
-        jLabelBusyIndicator.isVisible = false
-        showLiveInfo(DownloadQualityLiveInfoText())
-    }
-
-    private fun stabilizeLiveInfoArea() {
-        val originalText = DownloadQualityLiveInfoText(jLabelVideoInfo.text, jLabelAudioInfo.text)
-        showLiveInfo(LIVE_INFO_PLACEHOLDER)
-        jLabelVideoInfo.minimumSize = jLabelVideoInfo.preferredSize
-        jLabelAudioInfo.minimumSize = jLabelAudioInfo.preferredSize
-        showLiveInfo(originalText)
-    }
-
-    private fun detectFfprobeExecutable() {
-        ffprobePath = DownloadQualitySupport.findFfprobeExecutableDirectory()
-        if (ffprobePath != null) {
-            return
-        }
-
-        jLabelBusyIndicator.isVisible = true
-        jLabelBusyIndicator.isBusy = false
-        jLabelBusyIndicator.text = "Hilfsprogramm nicht gefunden!"
-        jLabelBusyIndicator.foreground = Color.RED
-        jButtonRequestLiveInfo.isEnabled = false
     }
 
     private fun loadQualityPanelData() {
@@ -224,15 +191,10 @@ class DialogEditDownload(
         datenDownload.downloadUrl = film.getUrlFuerAufloesung(selectedResolution)
         urlField?.text = datenDownload.downloadUrl
 
-        val size = when (selectedResolution) {
-            FilmResolution.Enum.HIGH_QUALITY -> dateiGroesseHD
-            FilmResolution.Enum.NORMAL -> dateiGroesseHoch
-            FilmResolution.Enum.LOW -> dateiGroesseKlein
-        }
         if (datenDownload.art == DownloadType.PROGRAM && datenDownload.pSet != null) {
             updateProgramCallFields(selectedResolution)
         }
-        datenDownload.setGroesse(size)
+        datenDownload.setGroesse(quality.sizes.forResolution(selectedResolution))
     }
 
     private fun updateProgramCallFields(selectedResolution: FilmResolution.Enum) {
@@ -267,24 +229,9 @@ class DialogEditDownload(
                 DownloadQualityResolutionSizes()
             }
 
-            applyResolutionSizes(sizes)
+            quality.applyResolutionSizes(sizes)
             updateDiskSpaceIndicators(currentPathText())
         }
-    }
-
-    private fun applyResolutionSizes(sizes: DownloadQualityResolutionSizes) {
-        dateiGroesseHD = sizes.high
-        dateiGroesseHoch = sizes.normal
-        dateiGroesseKlein = sizes.low
-        jRadioButtonResHd.text = DownloadQualitySupport.formatResolutionLabel(
-            resolutionLabelHigh,
-            if (jRadioButtonResHd.isEnabled) sizes.high else null
-        )
-        jRadioButtonResHi.text = DownloadQualitySupport.formatResolutionLabel(resolutionLabelNormal, sizes.normal)
-        jRadioButtonResLo.text = DownloadQualitySupport.formatResolutionLabel(
-            resolutionLabelLow,
-            if (jRadioButtonResLo.isEnabled) sizes.low else null
-        )
     }
 
     private fun requestLiveInfo() {
@@ -310,24 +257,14 @@ class DialogEditDownload(
     private fun requestLiveInfo(loadLiveInfo: () -> DownloadQualityLiveInfoText) {
         liveInfoJob?.cancel()
         setLiveInfoButtonsEnabled(false)
-        jLabelBusyIndicator.isVisible = true
-        jLabelBusyIndicator.isBusy = true
-        showLiveInfo(DownloadQualityLiveInfoText())
+        quality.setBusy(true)
+        quality.showLiveInfo()
 
         liveInfoJob = uiScope.launch {
             try {
-                val liveInfo = runInterruptible(Dispatchers.IO) {
-                    loadLiveInfo()
-                }
-                showLiveInfo(liveInfo)
-            } catch (_: CancellationException) {
-                showLiveInfo(DownloadQualityLiveInfoText())
-            } catch (ex: JaffreeAbnormalExitException) {
-                showLiveInfoError(DownloadQualitySupport.getLiveInfoErrorString(ex))
-            } catch (_: Exception) {
-                showLiveInfoError("Unbekannter Fehler aufgetreten.")
+                quality.loadInlineLiveInfo(loadLiveInfo)
             } finally {
-                resetBusyIndicator()
+                quality.setBusy(false)
                 setLiveInfoButtonsEnabled(ffprobePath != null)
             }
         }
@@ -336,27 +273,26 @@ class DialogEditDownload(
     private fun requestLiveInfoForUrlDialog(executablePath: Path, url: String) {
         liveInfoJob?.cancel()
         setLiveInfoButtonsEnabled(false)
-        jLabelBusyIndicator.isVisible = true
-        jLabelBusyIndicator.isBusy = true
-        showLiveInfo(DownloadQualityLiveInfoText())
+        quality.setBusy(true)
+        quality.showLiveInfo()
 
         liveInfoJob = uiScope.launch {
             try {
-                val (liveInfo, fileSizeInMegabytes) = runInterruptible(Dispatchers.IO) {
+                val [liveInfo, fileSizeInMegabytes] = runInterruptible(Dispatchers.IO) {
                     DownloadQualitySupport.fetchLiveInfo(executablePath, url) to loadFileSizeInMegabytes(url)
                 }
-                resetBusyIndicator()
+                quality.setBusy(false)
                 showLiveInfoDialog(liveInfo, fileSizeInMegabytes)
             } catch (_: CancellationException) {
-                showLiveInfo(DownloadQualityLiveInfoText())
+                quality.showLiveInfo()
             } catch (ex: JaffreeAbnormalExitException) {
-                resetBusyIndicator()
+                quality.setBusy(false)
                 showLiveInfoErrorDialog(DownloadQualitySupport.getLiveInfoErrorString(ex))
             } catch (_: Exception) {
-                resetBusyIndicator()
+                quality.setBusy(false)
                 showLiveInfoErrorDialog("Unbekannter Fehler aufgetreten.")
             } finally {
-                resetBusyIndicator()
+                quality.setBusy(false)
                 setLiveInfoButtonsEnabled(ffprobePath != null)
             }
         }
@@ -375,31 +311,11 @@ class DialogEditDownload(
         btnQuerCodecDetailsForLocalUrl?.isEnabled = enabled
     }
 
-    private fun resetBusyIndicator() {
-        jLabelBusyIndicator.isVisible = false
-        jLabelBusyIndicator.isBusy = false
-    }
-
     private fun resetLiveInfoDisplay() {
         liveInfoJob?.cancel()
-        resetBusyIndicator()
-        showLiveInfo(DownloadQualityLiveInfoText())
+        quality.setBusy(false)
+        quality.showLiveInfo()
         setLiveInfoButtonsEnabled(ffprobePath != null)
-    }
-
-    private fun showLiveInfo(liveInfoText: DownloadQualityLiveInfoText) {
-        val labelForeground = UIManager.getColor(LABEL_FOREGROUND_KEY)
-        jLabelVideoInfo.foreground = labelForeground
-        jLabelAudioInfo.foreground = labelForeground
-        jLabelVideoInfo.text = liveInfoText.video
-        jLabelAudioInfo.text = liveInfoText.audio
-    }
-
-    private fun showLiveInfoError(message: String) {
-        jLabelVideoInfo.foreground = Color.RED
-        jLabelVideoInfo.text = message
-        jLabelAudioInfo.foreground = UIManager.getColor(LABEL_FOREGROUND_KEY)
-        jLabelAudioInfo.text = ""
     }
 
     private fun showLiveInfoDialog(liveInfoText: DownloadQualityLiveInfoText, fileSizeInMegabytes: String = "") {
@@ -439,44 +355,14 @@ class DialogEditDownload(
         uiScope.launch {
             val pathText = currentPathText()
             val usableSpace = withContext(Dispatchers.IO) { DownloadQualitySupport.getFreeDiskSpace(pathText) }
-            updateDiskSpaceIndicators(usableSpace)
+            quality.updateDiskSpace(usableSpace)
         }
     }
 
     private fun updateDiskSpaceIndicators(pathText: String) {
         uiScope.launch {
             val usableSpace = withContext(Dispatchers.IO) { DownloadQualitySupport.getFreeDiskSpace(pathText) }
-            updateDiskSpaceIndicators(usableSpace)
-        }
-    }
-
-    private fun updateDiskSpaceIndicators(usableSpace: Long) {
-        resetResolutionButtonForegrounds()
-        val border = jPanelRes.border as javax.swing.border.TitledBorder
-        border.title = DownloadQualitySupport.qualityPanelTitle(QUALITY_PANEL_TITLE, usableSpace)
-        jPanelRes.repaint()
-
-        val usableSpaceInMiB = usableSpace / FileSize.ONE_MIB
-        if (usableSpaceInMiB <= 0) {
-            return
-        }
-
-        markResolutionExceedingDiskSpace(jRadioButtonResHd, dateiGroesseHD, usableSpaceInMiB)
-        markResolutionExceedingDiskSpace(jRadioButtonResHi, dateiGroesseHoch, usableSpaceInMiB)
-        markResolutionExceedingDiskSpace(jRadioButtonResLo, dateiGroesseKlein, usableSpaceInMiB)
-    }
-
-    private fun resetResolutionButtonForegrounds() {
-        val foreground = UIManager.getColor(LABEL_FOREGROUND_KEY)
-        jRadioButtonResHd.foreground = foreground
-        jRadioButtonResHi.foreground = foreground
-        jRadioButtonResLo.foreground = foreground
-    }
-
-    private fun markResolutionExceedingDiskSpace(button: JRadioButton, sizeText: String, usableSpaceInMiB: Long) {
-        val size = sizeText.toIntOrNull() ?: return
-        if (size > usableSpaceInMiB) {
-            button.foreground = Color.RED
+            quality.updateDiskSpace(usableSpace)
         }
     }
 
@@ -990,13 +876,4 @@ class DialogEditDownload(
     }
 
     fun isConfirmed(): Boolean = confirmed
-
-    companion object {
-        private const val QUALITY_PANEL_TITLE = "Download-Qualität"
-        private const val LABEL_FOREGROUND_KEY = "Label.foreground"
-        private val LIVE_INFO_PLACEHOLDER = DownloadQualityLiveInfoText(
-            video = "Video: 1920x1080, 2220 kBit/s, 50 fps (avg), H.264",
-            audio = "Audio: 48000 Hz, 128 kBit/s, AAC (Advanced Audio Coding)"
-        )
-    }
 }

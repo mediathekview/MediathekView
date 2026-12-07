@@ -18,24 +18,19 @@
 
 package mediathek.gui.dialog.add_download
 
-import mediathek.config.MVColor
-import mediathek.config.application.ApplicationConfiguration
 import mediathek.daten.DatenPset
+import mediathek.gui.dialog.download.DownloadTargetPathControl
 import mediathek.tool.EscapeKeyHandler
 import mediathek.tool.FileDialogs
-import mediathek.tool.FilenameUtils
-import mediathek.tool.SVGIconUtilities
-import javax.swing.DefaultComboBoxModel
 import javax.swing.JFrame
-import javax.swing.UIManager
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
-import javax.swing.text.JTextComponent
 
 class DialogAddMoreDownload(
     private val parent: JFrame,
     private val pSet: DatenPset,
 ) : DialogAddMoreDownloadBase(parent) {
+    private val targetPathControl = DownloadTargetPathControl(jComboBoxPath)
     private val orgPfad: String
     private var addAll = false
     private var cancel = false
@@ -53,10 +48,7 @@ class DialogAddMoreDownload(
         info = chkInfo.isSelected
         chkInfo.addActionListener { info = chkInfo.isSelected }
 
-        jCheckBoxPfadSpeichern.isSelected = ApplicationConfiguration.getInstance().showLastUsedDownloadPath
-        jCheckBoxPfadSpeichern.addActionListener {
-            ApplicationConfiguration.getInstance().showLastUsedDownloadPath = jCheckBoxPfadSpeichern.isSelected
-        }
+        targetPathControl.bindShowLastUsedPath(jCheckBoxPfadSpeichern)
 
         btnChange.addActionListener { dispose() }
         btnStartImmediately.addActionListener {
@@ -74,31 +66,18 @@ class DialogAddMoreDownload(
             dispose()
         }
 
-        jButtonPath.icon = SVGIconUtilities.createSVGIcon("icons/fontawesome/folder-open.svg")
-        jButtonPath.addActionListener {
-            val initialDirectory = jComboBoxPath.selectedItem?.toString().orEmpty()
-            val selectedDirectory = FileDialogs.chooseDirectoryLocation(
-                parent,
-                "Film speichern",
-                initialDirectory,
-            )
-            if (selectedDirectory != null) {
-                val absolutePath = selectedDirectory.absolutePath
-                jComboBoxPath.addItem(absolutePath)
-                jComboBoxPath.selectedItem = absolutePath
-            }
+        targetPathControl.bindDirectoryChooser(jButtonPath) { initialPath ->
+            FileDialogs.chooseDirectoryLocation(parent, "Film speichern", initialPath)
         }
-
-        jButtonDelPath.icon = SVGIconUtilities.createSVGIcon("icons/fontawesome/trash-can.svg")
-        jButtonDelPath.addActionListener {
-            ApplicationConfiguration.getInstance().savedDownloadTargetPaths = ""
-            jComboBoxPath.model = DefaultComboBoxModel(arrayOf(pSet.zielPfad))
-        }
-
-        DialogAddDownload.setModelPfad(pSet.zielPfad, jComboBoxPath)
+        targetPathControl.bindClearHistory(jButtonDelPath) { pSet.zielPfad }
+        targetPathControl.loadHistory(pSet.zielPfad)
         orgPfad = pSet.zielPfad
-        pathEditor.isOpaque = true
-        pathEditor.document.addDocumentListener(IllegalFilenameListener())
+        targetPathControl.editor.isOpaque = true
+        targetPathControl.editor.document.addDocumentListener(object : DocumentListener {
+            override fun insertUpdate(e: DocumentEvent) = targetPathControl.showPathValidation()
+            override fun removeUpdate(e: DocumentEvent) = targetPathControl.showPathValidation()
+            override fun changedUpdate(e: DocumentEvent) = targetPathControl.showPathValidation()
+        })
 
         EscapeKeyHandler.installHandler(this) {
             cancel = true
@@ -116,14 +95,11 @@ class DialogAddMoreDownload(
         return DialogResult(addAll, info, subtitle, path, startImmediately)
     }
 
-    private val pathEditor: JTextComponent
-        get() = jComboBoxPath.editor.editorComponent as JTextComponent
-
     private val path: String
         get() = jComboBoxPath.model.selectedItem?.toString().orEmpty().ifEmpty { pSet.zielPfad }
 
     override fun dispose() {
-        DialogAddDownload.saveComboPfad(jComboBoxPath, orgPfad)
+        targetPathControl.saveHistory(orgPfad)
         super.dispose()
     }
 
@@ -143,28 +119,5 @@ class DialogAddMoreDownload(
         fun path(): String = path
 
         fun startImmediately(): Boolean = startImmediately
-    }
-
-    private inner class IllegalFilenameListener : DocumentListener {
-        override fun insertUpdate(e: DocumentEvent) {
-            updatePathEditorBackground()
-        }
-
-        override fun removeUpdate(e: DocumentEvent) {
-            updatePathEditorBackground()
-        }
-
-        override fun changedUpdate(e: DocumentEvent) {
-            updatePathEditorBackground()
-        }
-
-        private fun updatePathEditorBackground() {
-            val text = pathEditor.text
-            pathEditor.background = if (text != FilenameUtils.checkFilenameForIllegalCharacters(text, true)) {
-                MVColor.DOWNLOAD_FEHLER.color
-            } else {
-                UIManager.getDefaults().getColor("TextField.background")
-            }
-        }
     }
 }

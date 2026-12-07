@@ -22,20 +22,17 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.config.MVColor
 import mediathek.config.StandardLocations
-import mediathek.config.application.ApplicationConfiguration
 import mediathek.daten.DatenDownload
+import mediathek.gui.dialog.download.DownloadTargetPathControl
+import mediathek.gui.dialog.download.showDownloadTargetValidation
 import mediathek.tool.*
 import org.apache.logging.log4j.LogManager
 import java.awt.Color
-import java.awt.event.ActionEvent
-import java.awt.event.ActionListener
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.*
-import javax.swing.DefaultComboBoxModel
 import javax.swing.JFrame
 import javax.swing.JOptionPane
-import javax.swing.UIManager
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
 import javax.swing.text.JTextComponent
@@ -46,18 +43,16 @@ class MVPanelDownloadZiel(
     private val datenDownload: DatenDownload,
     private val letztenPfadAnzeigen: Boolean,
 ) : MVPanelDownloadZielBase() {
+    private val targetPathControl = DownloadTargetPathControl(jComboBoxPath)
     private val panelScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     private var pathNameCheckJob: Job? = null
 
     init {
-        jButtonPath.icon = SVGIconUtilities.createSVGIcon("icons/fontawesome/folder-open.svg")
-        jButtonDelPath.icon = SVGIconUtilities.createSVGIcon("icons/fontawesome/trash-can.svg")
         jLabelExists.text = ""
-        jButtonPath.addActionListener(ZielBeobachter())
-        jButtonDelPath.addActionListener {
-            ApplicationConfiguration.getInstance().savedDownloadTargetPaths = ""
-            jComboBoxPath.model = DefaultComboBoxModel(arrayOf(datenDownload.targetPath))
+        targetPathControl.bindDirectoryChooser(jButtonPath) { initialPath ->
+            FileDialogs.chooseDirectoryLocation(this, "Film speichern", initialPath)
         }
+        targetPathControl.bindClearHistory(jButtonDelPath) { datenDownload.targetPath }
         jTextFieldName.text = datenDownload.targetFileName
         jTextFieldName.document.addDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent) = update()
@@ -68,16 +63,10 @@ class MVPanelDownloadZiel(
 
             private fun update() {
                 checkPfadName()
-                val name = jTextFieldName.text
-                val checkedName = FilenameUtils.checkFilenameForIllegalCharacters(name, false /* pfad */)
-                if (name != checkedName) {
-                    jTextFieldName.background = MVColor.DOWNLOAD_FEHLER.color
-                } else {
-                    jTextFieldName.background = UIManager.getDefaults().getColor("TextField.background")
-                }
+                jTextFieldName.showDownloadTargetValidation(isPath = false)
             }
         })
-        setModelPfad(datenDownload.targetPath)
+        targetPathControl.loadHistory(datenDownload.targetPath, showLastUsedPath = letztenPfadAnzeigen)
         pathEditor.isOpaque = true
         pathEditor.document.addDocumentListener(object : DocumentListener {
             override fun insertUpdate(e: DocumentEvent) = update()
@@ -88,13 +77,7 @@ class MVPanelDownloadZiel(
 
             private fun update() {
                 checkPfadName()
-                val path = pathEditor.text
-                val editor = jComboBoxPath.editor.editorComponent
-                if (path != FilenameUtils.checkFilenameForIllegalCharacters(path, true)) {
-                    editor.background = MVColor.DOWNLOAD_FEHLER.color
-                } else {
-                    editor.background = UIManager.getDefaults().getColor("TextField.background")
-                }
+                targetPathControl.showPathValidation()
             }
         })
         checkPfadName()
@@ -107,33 +90,7 @@ class MVPanelDownloadZiel(
     }
 
     private val pathEditor: JTextComponent
-        get() = jComboBoxPath.editor.editorComponent as JTextComponent
-
-    private fun setModelPfad(pfad: String) {
-        val paths = ArrayList<String>()
-        // wenn gewünscht, den letzten verwendeten Pfad an den Anfang setzen
-        if (!letztenPfadAnzeigen && pfad.isNotEmpty()) {
-            // dann kommt der Pfad des Sets an den Anfang
-            paths.add(pfad)
-        }
-        val savedPaths = ApplicationConfiguration.getInstance().savedDownloadTargetPaths
-        if (savedPaths.isNotEmpty()) {
-            val storedPaths = savedPaths.split("<>")
-            for (path in storedPaths) {
-                if (!paths.contains(path)) {
-                    paths.add(path)
-                }
-            }
-        }
-
-        if (letztenPfadAnzeigen && pfad.isNotEmpty()) {
-            // dann kommt der Pfad des Sets an den Schluss
-            if (!paths.contains(pfad)) {
-                paths.add(pfad)
-            }
-        }
-        jComboBoxPath.model = DefaultComboBoxModel(paths.toTypedArray())
-    }
+        get() = targetPathControl.editor
 
     private fun checkPfadName() {
         val pfad = pathEditor.text
@@ -214,17 +171,6 @@ class MVPanelDownloadZiel(
 
     fun addPathDocumentListener(listener: DocumentListener) {
         pathEditor.document.addDocumentListener(listener)
-    }
-
-    private inner class ZielBeobachter : ActionListener {
-        override fun actionPerformed(e: ActionEvent) {
-            val selectedItem = jComboBoxPath.selectedItem?.toString().orEmpty()
-            val selectedDirectory = FileDialogs.chooseDirectoryLocation(this@MVPanelDownloadZiel, "Film speichern", selectedItem)
-            if (selectedDirectory != null) {
-                jComboBoxPath.addItem(selectedDirectory.absolutePath)
-                jComboBoxPath.selectedItem = selectedDirectory.absolutePath
-            }
-        }
     }
 
     companion object {
