@@ -76,6 +76,8 @@
         <git-commit-id-maven-plugin.version>10.0.2</git-commit-id-maven-plugin.version>
         <ikonli.version>12.4.0</ikonli.version>
         <jackson.version>3.3.0</jackson.version>
+        <jacoco-maven-plugin.version>0.8.16</jacoco-maven-plugin.version>
+        <jacocoArgLine/>
         <jaffree.version>2024.08.29</jaffree.version>
         <jfreechart.version>1.5.6</jfreechart.version>
         <jide-oss.version>ba570db7da9afe78ff72820ae0dedeeb807687eb</jide-oss.version>
@@ -109,6 +111,8 @@
         <picocli.version>4.7.7</picocli.version>
         <radiance.version>9.0.0</radiance.version>
         <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
+        <sqlite.cleanup.phase>none</sqlite.cleanup.phase>
+        <sqlite.copy.excludeArtifactIds/>
         <sqlite.native.exclude.01>__unused__</sqlite.native.exclude.01>
         <sqlite.native.exclude.02>__unused__</sqlite.native.exclude.02>
         <sqlite.native.exclude.03>__unused__</sqlite.native.exclude.03>
@@ -520,12 +524,32 @@
             <plugin>
                 <artifactId>maven-clean-plugin</artifactId>
                 <version>${maven-clean-plugin.version}</version>
+                <executions>
+                    <execution>
+                        <id>remove-unshaded-sqlite</id>
+                        <phase>${sqlite.cleanup.phase}</phase>
+                        <goals>
+                            <goal>clean</goal>
+                        </goals>
+                        <configuration>
+                            <excludeDefaultDirectories>true</excludeDefaultDirectories>
+                            <filesets>
+                                <fileset>
+                                    <directory>${project.build.directory}/dependency</directory>
+                                    <includes>
+                                        <include>sqlite-jdbc-*.jar</include>
+                                    </includes>
+                                </fileset>
+                            </filesets>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>${maven-surefire-plugin.version}</version>
                 <configuration>
-                    <argLine>-XX:+EnableDynamicAgentLoading -Xshare:off --enable-native-access=ALL-UNNAMED --add-exports=java.desktop/com.apple.laf=ALL-UNNAMED</argLine>
+                    <argLine>@{jacocoArgLine} -XX:+EnableDynamicAgentLoading -Xshare:off --enable-native-access=ALL-UNNAMED --add-exports=java.desktop/com.apple.laf=ALL-UNNAMED</argLine>
                 </configuration>
             </plugin>
             <plugin>
@@ -652,6 +676,8 @@
                 <artifactId>maven-jar-plugin</artifactId>
                 <version>${maven-jar-plugin.version}</version>
                 <configuration>
+                    <!-- The previous build may have replaced this JAR with a shaded one. -->
+                    <forceCreation>true</forceCreation>
                     <archive>
                         <manifest>
                             <addClasspath>true</addClasspath>
@@ -759,7 +785,7 @@
                         </goals>
                         <configuration>
                             <includeScope>runtime</includeScope>
-                            <excludeArtifactIds>sqlite-jdbc</excludeArtifactIds>
+                            <excludeArtifactIds>${sqlite.copy.excludeArtifactIds}</excludeArtifactIds>
                         </configuration>
                     </execution>
                 </executions>
@@ -776,6 +802,41 @@
     </repositories>
 
     <profiles>
+        <profile>
+            <id>coverage</id>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.jacoco</groupId>
+                        <artifactId>jacoco-maven-plugin</artifactId>
+                        <version>${jacoco-maven-plugin.version}</version>
+                        <executions>
+                            <execution>
+                                <id>prepare-coverage-agent</id>
+                                <goals>
+                                    <goal>prepare-agent</goal>
+                                </goals>
+                                <configuration>
+                                    <propertyName>jacocoArgLine</propertyName>
+                                </configuration>
+                            </execution>
+                            <execution>
+                                <id>report-coverage</id>
+                                <goals>
+                                    <goal>report</goal>
+                                </goals>
+                                <configuration>
+                                    <formats>
+                                        <format>XML</format>
+                                    </formats>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+
         <profile>
             <id>snapshot-repositories</id>
             <repositories>
@@ -802,6 +863,8 @@
             </activation>
             <properties>
                 <install4j.platform>windows</install4j.platform>
+                <sqlite.cleanup.phase>prepare-package</sqlite.cleanup.phase>
+                <sqlite.copy.excludeArtifactIds>sqlite-jdbc</sqlite.copy.excludeArtifactIds>
                 <sqlite.native.exclude.01>FreeBSD</sqlite.native.exclude.01>
                 <sqlite.native.exclude.02>Linux</sqlite.native.exclude.02>
                 <sqlite.native.exclude.03>Linux-Android</sqlite.native.exclude.03>
@@ -893,6 +956,8 @@
                 </os>
             </activation>
             <properties>
+                <sqlite.cleanup.phase>prepare-package</sqlite.cleanup.phase>
+                <sqlite.copy.excludeArtifactIds>sqlite-jdbc</sqlite.copy.excludeArtifactIds>
                 <sqlite.native.exclude.01>FreeBSD</sqlite.native.exclude.01>
                 <sqlite.native.exclude.02>Linux</sqlite.native.exclude.02>
                 <sqlite.native.exclude.03>Linux-Android</sqlite.native.exclude.03>
@@ -988,6 +1053,8 @@
             </activation>
             <properties>
                 <install4j.platform>linux</install4j.platform>
+                <sqlite.cleanup.phase>prepare-package</sqlite.cleanup.phase>
+                <sqlite.copy.excludeArtifactIds>sqlite-jdbc</sqlite.copy.excludeArtifactIds>
                 <sqlite.native.exclude.01>FreeBSD</sqlite.native.exclude.01>
                 <sqlite.native.exclude.02>Linux-Android</sqlite.native.exclude.02>
                 <sqlite.native.exclude.03>Linux-Musl</sqlite.native.exclude.03>
@@ -1049,6 +1116,8 @@
             </activation>
             <properties>
                 <install4j.platform>arm</install4j.platform>
+                <sqlite.cleanup.phase>prepare-package</sqlite.cleanup.phase>
+                <sqlite.copy.excludeArtifactIds>sqlite-jdbc</sqlite.copy.excludeArtifactIds>
                 <sqlite.native.exclude.01>FreeBSD</sqlite.native.exclude.01>
                 <sqlite.native.exclude.02>Linux-Android</sqlite.native.exclude.02>
                 <sqlite.native.exclude.03>Linux-Musl</sqlite.native.exclude.03>
@@ -1109,6 +1178,8 @@
                 </os>
             </activation>
             <properties>
+                <sqlite.cleanup.phase>prepare-package</sqlite.cleanup.phase>
+                <sqlite.copy.excludeArtifactIds>sqlite-jdbc</sqlite.copy.excludeArtifactIds>
                 <sqlite.native.exclude.01>FreeBSD</sqlite.native.exclude.01>
                 <sqlite.native.exclude.02>Linux</sqlite.native.exclude.02>
                 <sqlite.native.exclude.03>Linux-Android</sqlite.native.exclude.03>
@@ -1166,6 +1237,8 @@
                 </os>
             </activation>
             <properties>
+                <sqlite.cleanup.phase>prepare-package</sqlite.cleanup.phase>
+                <sqlite.copy.excludeArtifactIds>sqlite-jdbc</sqlite.copy.excludeArtifactIds>
                 <sqlite.native.exclude.01>FreeBSD</sqlite.native.exclude.01>
                 <sqlite.native.exclude.02>Linux</sqlite.native.exclude.02>
                 <sqlite.native.exclude.03>Linux-Android</sqlite.native.exclude.03>

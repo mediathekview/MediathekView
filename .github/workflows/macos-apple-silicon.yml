@@ -147,7 +147,7 @@ jobs:
           done
 
       - name: Build macOS app
-        run: mvn -B package -P${{ env.MVN_PROFILE }},install4j-mac-${{ env.MACOS_ARCH }} -DskipTests
+        run: mvn -B package -P${{ env.MVN_PROFILE }},install4j-mac-${{ env.MACOS_ARCH }} -Dmaven.test.skip=true
         env:
           MAC_KEYSTORE_PASSWORD:       ${{ secrets.MAC_KEYSTORE_PASSWORD }}
 
@@ -308,7 +308,7 @@ jobs:
           done
 
       - name: Build macOS app
-        run: mvn -B package -P${{ env.MVN_PROFILE }},install4j-mac-${{ env.MACOS_ARCH }} -DskipTests
+        run: mvn -B package -P${{ env.MVN_PROFILE }},install4j-mac-${{ env.MACOS_ARCH }} -Dmaven.test.skip=true
         env:
           MAC_KEYSTORE_PASSWORD:       ${{ secrets.MAC_KEYSTORE_PASSWORD }}
 
@@ -554,7 +554,7 @@ jobs:
           }
 
       - name: Build Windows ARM64 app
-        run: mvn -B package -P windows-aarch64,install4j-win-aarch64 -DskipTests
+        run: mvn -B package -P windows-aarch64,install4j-win-aarch64 -Dmaven.test.skip=true
 
       - name: Upload to S3
         env:
@@ -792,7 +792,7 @@ jobs:
           }
 
       - name: Build Windows AMD64 app
-        run: mvn -B package -P windows_64bit,install4j-win-amd64 -DskipTests
+        run: mvn -B package -P windows_64bit,install4j-win-amd64 -Dmaven.test.skip=true
 
       - name: Upload to S3
         env:
