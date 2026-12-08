@@ -186,6 +186,42 @@ class SqliteExportAudioSourceTest {
         assertEquals("Radiowissen Folge 1", failingSource.loadDataset()!!.entries.single().title)
     }
 
+    @Test
+    fun `updateLocalDatabase supports concatenated XZ members and preserves the cache on corrupt input`() {
+        val original = tempDir.resolve("source.db")
+        createNormalizedDatabase(original, "Radiowissen", "2026-04-22T10:00:00Z")
+        val bytes = Files.readAllBytes(original)
+        val midpoint = bytes.size / 2
+        val archive = ByteArrayOutputStream().apply {
+            XZOutputStream(this, LZMA2Options()).use { it.write(bytes, 0, midpoint) }
+            write(ByteArray(4))
+            XZOutputStream(this, LZMA2Options()).use { it.write(bytes, midpoint, bytes.size - midpoint) }
+        }.toByteArray()
+        val client = OkHttpClient.Builder()
+            .addInterceptor(responseInterceptor { request ->
+                responseSpec(request, 200, archive, "\"valid\"")
+            })
+            .build()
+
+        assertEquals(SqliteExportDownloadStatus.DOWNLOADED, testSource(client).updateLocalDatabase())
+        val published = tempDir.resolve("mv-audiothek.db")
+        assertArrayEquals(bytes, Files.readAllBytes(published))
+        val metadata = readMetadataProperties()
+
+        val truncated = archive.copyOf(archive.size - 12)
+        val failingClient = OkHttpClient.Builder()
+            .addInterceptor(responseInterceptor { request ->
+                responseSpec(request, 200, truncated, "\"invalid\"")
+            })
+            .build()
+        assertEquals(SqliteExportDownloadStatus.FAILED, testSource(failingClient).updateLocalDatabase())
+        assertArrayEquals(bytes, Files.readAllBytes(published))
+        assertEquals(metadata, readMetadataProperties())
+        Files.list(tempDir).use { paths ->
+            assertFalse(paths.anyMatch { it.fileName.toString().endsWith(".part") })
+        }
+    }
+
     private fun testSource(client: OkHttpClient): SqliteExportAudioSource =
         object : SqliteExportAudioSource(client) {
             override fun exportDatabasePath(): Path = tempDir.resolve("mv-audiothek.db")

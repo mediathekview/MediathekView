@@ -11,6 +11,8 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.condition.EnabledOnOs
+import org.junit.jupiter.api.condition.OS
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.parallel.ResourceLock
 import org.junit.jupiter.params.ParameterizedTest
@@ -19,13 +21,18 @@ import org.tukaani.xz.LZMA2Options
 import org.tukaani.xz.XZOutputStream
 import tools.jackson.core.JsonParser
 import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Instant
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 @ResourceLock("SenderFilmlistLoadApprover")
 class FilmListReaderTest {
@@ -241,7 +248,41 @@ class FilmListReaderTest {
     }
 
     @Test
-    fun `HTTP parsing reaches the first film before the complete response is sent`() {
+    fun `a concatenated XZ catalog can be replayed locally and over HTTP without duplicate films`() {
+        approveOnly("APPROVED")
+        val titles = List(1_000) { "Title $it" }
+        val catalog = filmListPayload(*titles.map { filmEntry("APPROVED", "Theme", it) }.toTypedArray())
+            .encodeToByteArray()
+        val midpoint = catalog.size / 2
+        val archive = ByteArrayOutputStream().apply {
+            XZOutputStream(this, LZMA2Options()).use { it.write(catalog, 0, midpoint) }
+            write(ByteArray(4))
+            XZOutputStream(this, LZMA2Options()).use { it.write(catalog, midpoint, catalog.size - midpoint) }
+        }.toByteArray()
+        val file = Files.write(tempDir.resolve("concatenated.xz"), archive)
+        val requests = AtomicInteger()
+        FilmListReader { _, _ -> }.use { reader ->
+            val local = ListeFilme()
+            reader.readFilmListe(file.toString(), local, 0)
+            assertEquals(titles, local.map { it.title })
+
+            withHttpFilmList("xz", serve = { exchange ->
+                requests.incrementAndGet()
+                exchange.sendResponseHeaders(200, archive.size.toLong())
+                exchange.responseBody.write(archive)
+            }) { url ->
+                val remote = ListeFilme()
+                reader.readFilmListe(url, remote, 0)
+                assertEquals(titles, remote.map { it.title })
+                assertEquals(local.metaData.id, remote.metaData.id)
+            }
+        }
+        assertEquals(1, requests.get())
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["json", "xz"])
+    fun `HTTP parsing reaches the first film before the complete response is sent`(extension: String) {
         approveOnly("APPROVED")
         val firstRowParsed = CountDownLatch(1)
         val parsedBeforeEndOfResponse = AtomicBoolean()
@@ -257,12 +298,19 @@ class FilmListReaderTest {
         }
 
         reader.use {
-            withHttpFilmList("json", serve = { exchange ->
+            withHttpFilmList(extension, serve = { exchange ->
                 exchange.sendResponseHeaders(200, 0)
-                exchange.responseBody.write(firstChunk.encodeToByteArray())
-                exchange.responseBody.flush()
-                parsedBeforeEndOfResponse.set(firstRowParsed.await(5, TimeUnit.SECONDS))
-                exchange.responseBody.write(finalChunk.encodeToByteArray())
+                fun writeChunks(output: OutputStream) {
+                    output.write(firstChunk.encodeToByteArray())
+                    output.flush()
+                    parsedBeforeEndOfResponse.set(firstRowParsed.await(5, TimeUnit.SECONDS))
+                    output.write(finalChunk.encodeToByteArray())
+                }
+                if (extension == "xz") {
+                    XZOutputStream(exchange.responseBody, LZMA2Options()).use { writeChunks(it) }
+                } else {
+                    writeChunks(exchange.responseBody)
+                }
             }) { url ->
                 reader.readFilmListe(url, films, 0)
             }
@@ -270,6 +318,118 @@ class FilmListReaderTest {
 
         assertTrue(parsedBeforeEndOfResponse.get(), "The parser waited for the response tail before decoding the first film")
         assertEquals(listOf("First", "Second"), films.map { it.title })
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = [false, true])
+    fun `HTTP parses the first film without waiting for EOF even when Tukaani must replay a prefix`(
+        rejectNative: Boolean,
+    ) {
+        approveOnly("APPROVED")
+        val firstEntry = filmEntry("APPROVED", "Theme", "First")
+        val secondEntry = filmEntry("", "", "Second")
+        val prefix = if (rejectNative) {
+            compress(filmListPayload(firstEntry).dropLast(1) + "," + " ".repeat(20_000)).apply {
+                // Film-list Tukaani decoding ignores the payload CRC, unlike Apple's decoder.
+                val footer = size - 12
+                val backwardSize = ByteBuffer.wrap(this).order(ByteOrder.LITTLE_ENDIAN).getInt(footer + 4)
+                val lastCheckByte = footer - (backwardSize + 1) * 4 - 1
+                this[lastCheckByte] = (this[lastCheckByte].toInt() xor 1).toByte()
+            }
+        } else {
+            compress(filmListPayload(firstEntry, secondEntry))
+        }
+        val tail = if (rejectNative) compress(secondEntry + "}") else ByteArray(0)
+        val firstFilm = CountDownLatch(1)
+        val parsedBeforeTail = AtomicBoolean()
+        val films = ListeFilme()
+        val requests = AtomicInteger()
+        val reader = object : FilmListReader({ _, _ -> }) {
+            override fun parseWebsiteLink(jp: JsonParser, datenFilm: DatenFilm) {
+                if (datenFilm.title == "First") firstFilm.countDown()
+                super.parseWebsiteLink(jp, datenFilm)
+            }
+        }
+        reader.use {
+            withHttpFilmList("xz", serve = { exchange ->
+                requests.incrementAndGet()
+                exchange.sendResponseHeaders(200, 0)
+                exchange.responseBody.write(prefix)
+                exchange.responseBody.flush()
+                parsedBeforeTail.set(firstFilm.await(5, TimeUnit.SECONDS))
+                exchange.responseBody.write(tail)
+            }) { url -> reader.readFilmListe(url, films, 0) }
+        }
+        assertTrue(parsedBeforeTail.get())
+        assertEquals(listOf("First", "Second"), films.map { it.title })
+        assertEquals(1, requests.get())
+    }
+
+    private fun compress(text: String): ByteArray = ByteArrayOutputStream().apply {
+        XZOutputStream(this, LZMA2Options()).use { it.write(text.encodeToByteArray()) }
+    }.toByteArray()
+
+    @Test
+    @EnabledOnOs(OS.MAC)
+    fun `HTTP fallback replays a partially written chunk and continues on the same response`() {
+        approveOnly("APPROVED")
+        val firstNativeRow = CountDownLatch(1)
+        val firstReplayedRow = CountDownLatch(1)
+        val parsedBeforeTail = AtomicBoolean()
+        val partialWrite = AtomicBoolean()
+        val requests = AtomicInteger()
+        val first = filmListPayload(filmEntry("APPROVED", "Inherited theme", "First")).dropLast(1) +
+            "," + " ".repeat(20_000)
+        val second = filmEntry("", "", "Second") + ","
+        val third = filmEntry("", "", "Third") + "}"
+        val films = ListeFilme()
+
+        val reader = object : FilmListReader({ _, _ -> }, preferNativeXz = true, openReplayOutput = { path ->
+            val file = Files.newOutputStream(path)
+            object : OutputStream() {
+                override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)
+
+                override fun write(bytes: ByteArray, offset: Int, length: Int) {
+                    if (firstNativeRow.count == 0L && length > 1) {
+                        file.write(bytes, offset, length / 2)
+                        partialWrite.set(true)
+                        throw IOException("Injected replay-file write failure")
+                    }
+                    file.write(bytes, offset, length)
+                }
+
+                override fun close() = file.close()
+            }
+        }) {
+            override fun parseWebsiteLink(jp: JsonParser, datenFilm: DatenFilm) {
+                if (datenFilm.title == "First") {
+                    if (partialWrite.get()) firstReplayedRow.countDown() else firstNativeRow.countDown()
+                }
+                super.parseWebsiteLink(jp, datenFilm)
+            }
+        }
+
+        reader.use {
+            withHttpFilmList("xz", serve = { exchange ->
+                requests.incrementAndGet()
+                exchange.sendResponseHeaders(200, 0)
+                XZOutputStream(exchange.responseBody, LZMA2Options()).use { output ->
+                    output.write(first.encodeToByteArray())
+                    output.flush()
+                    if (!firstNativeRow.await(5, TimeUnit.SECONDS)) return@use
+                    output.write(second.encodeToByteArray())
+                    output.flush()
+                    parsedBeforeTail.set(firstReplayedRow.await(5, TimeUnit.SECONDS))
+                    output.write(third.encodeToByteArray())
+                }
+            }) { url -> reader.readFilmListe(url, films, 0) }
+        }
+        assertTrue(partialWrite.get(), "The replay write fault was not reached")
+        assertTrue(parsedBeforeTail.get(), "Tukaani waited for the response tail")
+        assertEquals(listOf("First", "Second", "Third"), films.map { it.title })
+        assertEquals(List(3) { "Inherited theme" }, films.map { it.thema })
+        assertEquals("test-list", films.metaData.id)
+        assertEquals(1, requests.get())
     }
 
     private fun withHttpFilmList(extension: String, serve: (HttpExchange) -> Unit, read: (String) -> Unit) {

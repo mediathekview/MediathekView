@@ -21,6 +21,8 @@ package mediathek.audiothek.repository
 import mediathek.audiothek.model.AudioDataset
 import mediathek.audiothek.model.AudioEntry
 import mediathek.config.Konstanten
+import mediathek.mac.MacXzDecoder
+import mediathek.mac.MacXzException
 import mediathek.tool.FileUtils
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.sql.SqlDatabaseConfig
@@ -247,9 +249,17 @@ open class SqliteExportAudioSource(
         exportPath.resolveSibling("${exportPath.fileName}.xz")
 
     private fun decompressArchiveToDatabase(compressedPath: Path, databasePath: Path) {
-        Files.newInputStream(compressedPath).use { compressedInput ->
-            XZInputStream(compressedInput).use { decompressedInput ->
-                writeInputStream(databasePath, decompressedInput)
+        val decodedNatively = try {
+            MacXzDecoder.decompress(compressedPath, databasePath)
+        } catch (error: MacXzException) {
+            logger.debug("Retrying Audiothek XZ archive with Tukaani", error)
+            false
+        }
+        if (!decodedNatively) {
+            Files.newInputStream(compressedPath).use { compressedInput ->
+                XZInputStream(compressedInput).use { decompressedInput ->
+                    writeInputStream(databasePath, decompressedInput)
+                }
             }
         }
         if (Files.size(databasePath) <= 0L) {

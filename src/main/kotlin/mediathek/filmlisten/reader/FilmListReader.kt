@@ -29,6 +29,8 @@ import mediathek.daten.ListeFilme
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
 import mediathek.filmlisten.FilmListMetadataStore
+import mediathek.mac.MacXzDecoder
+import mediathek.mac.MacXzException
 import mediathek.tool.ProgressMonitorInputStream
 import mediathek.tool.TrailerTeaserChecker
 import mediathek.tool.datum.DateUtil
@@ -37,6 +39,8 @@ import mediathek.tool.episodes.TitleParserManager
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.time.Stopwatch
 import okhttp3.Request
+import org.apache.commons.io.input.BoundedInputStream
+import org.apache.commons.io.input.TeeInputStream
 import org.apache.commons.lang3.SystemUtils
 import org.apache.logging.log4j.LogManager
 import org.tukaani.xz.XZInputStream
@@ -45,8 +49,12 @@ import tools.jackson.core.JsonToken
 import tools.jackson.core.ObjectReadContext
 import tools.jackson.core.json.JsonFactory
 import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
 import java.io.FileNotFoundException
+import java.io.IOException
 import java.io.InputStream
+import java.io.OutputStream
+import java.io.SequenceInputStream
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
@@ -58,11 +66,15 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Collections
 
 open class FilmListReader internal constructor(
     private val writeEtag: (String, String?) -> Unit,
+    private val preferNativeXz: Boolean,
+    private val openReplayOutput: (Path) -> OutputStream = { Files.newOutputStream(it) },
 ) : AutoCloseable {
     constructor() : this(FilmListMetadataStore::writeEtag)
+    internal constructor(writeEtag: (String, String?) -> Unit) : this(writeEtag, true)
 
     private val progressListeners = mutableListOf<FilmListLoadListener>()
     private val ttc = TrailerTeaserChecker()
@@ -212,22 +224,18 @@ open class FilmListReader internal constructor(
         return jp.valueAsString
     }
 
-    private fun parseMetaData(jp: JsonParser, listeFilme: ListeFilme) {
+    private fun parseMetaData(jp: JsonParser, updateMetadata: (String, String) -> Unit) {
         while (true) {
             val jsonToken = jp.nextToken() ?: return
             if (jsonToken == JsonToken.END_OBJECT) {
                 break
             }
             if (jp.isExpectedStartArrayToken) {
-                val meta = listeFilme.metaData
                 nextTextValue(jp)
-                meta.datum = nextTextValue(jp).orEmpty()
+                val date = nextTextValue(jp).orEmpty()
                 nextTextValue(jp)
                 nextTextValue(jp)
-                meta.id = nextTextValue(jp).orEmpty()
-                // update to fire pcs
-                listeFilme.metaData = meta
-
+                updateMetadata(date, nextTextValue(jp).orEmpty())
                 break
             }
         }
@@ -433,10 +441,10 @@ open class FilmListReader internal constructor(
         }
     }
 
-    private fun ReadSession.readData(jp: JsonParser) {
+    private fun ReadSession.readData(jp: JsonParser, updateMetadata: (String, String) -> Unit) {
         check(jp.nextToken() == JsonToken.START_OBJECT) { "Expected data to start with an Object" }
 
-        parseMetaData(jp, films)
+        parseMetaData(jp, updateMetadata)
 
         skipFieldDescriptions(jp)
 
@@ -618,11 +626,7 @@ open class FilmListReader internal constructor(
                 Files.deleteIfExists(filePath)
             }
 
-            Files.newInputStream(filePath).use { sourceFile ->
-                BufferedInputStream(sourceFile, BUFFER_SIZE).use { bufferedSource ->
-                    readStream(source, bufferedSource, fileSize)
-                }
-            }
+            readArchive(source, filePath, fileSize, progressMonitor(source))
         } catch (_: FileNotFoundException) {
             logNonExistingFilmList(source)
             films.clear()
@@ -670,7 +674,14 @@ open class FilmListReader internal constructor(
                         }
                         val sourceName = source.toString()
                         writeEtag(sourceName, response.header("ETag"))
-                        readStream(sourceName, body.byteStream(), body.contentLength())
+                        val progress = progressMonitor(sourceName)
+                        if (canUseNativeXz(sourceName)) {
+                            readDownloadedArchive(sourceName, body.byteStream(), body.contentLength(), progress)
+                        } else {
+                            ProgressMonitorInputStream(body.byteStream(), body.contentLength(), progress).use {
+                                readStream(sourceName, it)
+                            }
+                        }
                     } else {
                         logger.warn(
                             "processFromWeb HTTP Response Code: {} for {}",
@@ -686,13 +697,140 @@ open class FilmListReader internal constructor(
         }
     }
 
-    private fun ReadSession.readStream(source: String, stream: InputStream, size: Long) {
-        ProgressMonitorInputStream(stream, size, progressMonitor(source)).use { monitoredStream ->
-            selectDecompressor(source, monitoredStream).use { decodedStream ->
-                JsonFactory().createParser(ObjectReadContext.empty(), decodedStream).use { parser ->
-                    readData(parser)
+    private fun canUseNativeXz(source: String): Boolean =
+        preferNativeXz && source.endsWith(".xz") && MacXzDecoder.isAvailable
+
+    private fun ReadSession.readDownloadedArchive(
+        source: String,
+        input: InputStream,
+        size: Long,
+        progress: (Long, Long) -> Unit,
+    ) {
+        // Save the compressed bytes as they are decoded so a retry uses the same response.
+        val archive = try {
+            Files.createTempFile("mediathekview-filmlist-", ".xz")
+        } catch (error: IOException) {
+            logger.debug("Could not stage film list for native XZ decoding", error)
+            ProgressMonitorInputStream(input, size, progress).use { readStream(source, it) }
+            return
+        }
+        try {
+            ProgressMonitorInputStream(input, size, progress).use { monitored ->
+                val prefix = try {
+                    Files.newInputStream(archive)
+                } catch (error: IOException) {
+                    logger.debug("Could not read film-list replay file", error)
+                    readStream(source, monitored)
+                    return
+                }
+                prefix.use {
+                    val replay = try {
+                        ReplayOutput(openReplayOutput(archive))
+                    } catch (error: IOException) {
+                        logger.debug("Could not write film-list replay file", error)
+                        readStream(source, monitored)
+                        return
+                    }
+                    replay.use {
+                        if (!tryNativeXz(TeeInputStream(monitored, replay))) {
+                            replay.resume(prefix, monitored).use { readStream(source, it) }
+                        }
+                    }
                 }
             }
+        } finally {
+            try {
+                Files.deleteIfExists(archive)
+            } catch (error: IOException) {
+                logger.warn("Could not remove film-list replay file {}", archive, error)
+            }
+        }
+    }
+
+    private fun ReadSession.readArchive(
+        source: String,
+        archive: Path,
+        size: Long,
+        progress: (Long, Long) -> Unit,
+    ) {
+        fun openArchive(): InputStream =
+            ProgressMonitorInputStream(BufferedInputStream(Files.newInputStream(archive), BUFFER_SIZE), size, progress)
+
+        if (canUseNativeXz(source) && openArchive().use { tryNativeXz(it) }) return
+        openArchive().use { readStream(source, it) }
+    }
+
+    private fun ReadSession.tryNativeXz(input: InputStream): Boolean {
+        var metadata: Pair<String, String>? = null
+        try {
+            val decoded = checkNotNull(MacXzDecoder.open(input))
+            decoded.use {
+                parseStream(it) { date, id -> metadata = date to id }
+            }
+        } catch (error: Exception) {
+            if (generateSequence<Throwable>(error) { it.cause }
+                    .none { it is MacXzException || it is ReplayWriteException }
+            ) throw error
+            logger.debug("Retrying film list with Tukaani XZ decoder", error)
+            films.clear()
+            sender = ""
+            thema = ""
+            return false
+        }
+        metadata?.let { (date, id) -> publishMetadata(date, id) }
+        return true
+    }
+
+    private class ReplayWriteException(cause: IOException) : IOException("Could not save compressed film-list bytes", cause)
+
+    private class ReplayOutput(private val file: OutputStream) : OutputStream() {
+        private var saved = 0L
+        private var pending = ByteArray(0)
+
+        override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)
+
+        override fun write(bytes: ByteArray, offset: Int, length: Int) {
+            try {
+                file.write(bytes, offset, length)
+                saved += length
+            } catch (error: IOException) {
+                if (Thread.currentThread().isInterrupted) throw error
+                // The failed write may have copied part of this chunk. Replay the whole chunk once.
+                pending = bytes.copyOfRange(offset, offset + length)
+                throw ReplayWriteException(error)
+            }
+        }
+
+        fun resume(prefix: InputStream, tail: InputStream): InputStream {
+            val savedPrefix = BoundedInputStream.builder()
+                .setInputStream(prefix.buffered(BUFFER_SIZE))
+                .setMaxCount(saved)
+                .get()
+            return SequenceInputStream(Collections.enumeration(listOf(savedPrefix, ByteArrayInputStream(pending), tail)))
+        }
+
+        override fun close() = file.close()
+    }
+
+    private fun ReadSession.publishMetadata(date: String, id: String) {
+        val metadata = films.metaData
+        metadata.datum = date
+        metadata.id = id
+        films.metaData = metadata
+    }
+
+    private fun ReadSession.readStream(source: String, stream: InputStream) {
+        selectDecompressor(source, stream).use {
+            parseStream(it) { date, id -> publishMetadata(date, id) }
+        }
+    }
+
+    private fun ReadSession.parseStream(
+        decoded: InputStream,
+        updateMetadata: (String, String) -> Unit,
+    ) {
+        JsonFactory().createParser(ObjectReadContext.empty(), decoded).use { parser ->
+            readData(parser, updateMetadata)
         }
     }
 
@@ -737,7 +875,9 @@ open class FilmListReader internal constructor(
                 val iProgress = (bytesRead * 100 / size).toInt()
                 val now = System.currentTimeMillis()
 
-                if (iProgress >= oldProgress + 1 || now - lastUpdate > MIN_TIME_BETWEEN_UPDATES_MS) {
+                if (iProgress >= oldProgress &&
+                    (iProgress > oldProgress || now - lastUpdate > MIN_TIME_BETWEEN_UPDATES_MS)
+                ) {
                     oldProgress = iProgress
                     lastUpdate = now
                     progress = iProgress.coerceAtMost(PROGRESS_MAX)

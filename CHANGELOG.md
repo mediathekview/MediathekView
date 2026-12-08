@@ -10,6 +10,7 @@
 - **FEATURE:** ARTE-Downloads verwenden in der höchsten Qualitätsstufe bevorzugt H.265 (HEVC) mit H.264 (AVC) als Fallback. Die mittlere und niedrige Qualitätsstufe bevorzugen H.264 (AVC).
 - **FEATURE:** MP4-Downloads mit dem FFmpeg-Standardbefehl werden zunächst als `.mp4.part` gespeichert. Die Zieldatei wird erst nach erfolgreichem Abschluss erstellt oder ersetzt.
 - **FEATURE:** FFmpeg-Speicher-Sets können mit `%arteHlsWithSubtitles` ARTE-HLS-Untertitel in die Video-Datei übernehmen. Die Download-Auflösung bleibt wählbar.
+- **FEATURE(macOS):** Die App nutzt nun wenn vorhanden die Apple Dekompressionsbibliothek für verbesserte Performance.
 - **BUGFIX:** `HQ`-, `UT`- und `Geo`-Spalten-Icons wurden nicht vollständig aus der `Titel`-Spalte ausgeblendet, wenn diese sichtbar waren.
 - **BUGFIX:** Sender-Checkboxliste reagiert nun weniger sensibel auf die Position der Mausklicks.
 - **BUGFIX:** Die App stürzt nicht mehr unter JDK 26 aufgrund der JIde-Bibliothek ab.
