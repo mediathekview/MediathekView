@@ -7,11 +7,11 @@ All types of contributions are encouraged and valued. See the [Table of Contents
 
 > And if you like the project, but just don't have time to contribute, that's fine. There are other easy ways to support the project and show your appreciation, which we would also be very happy about:
 > - Star the project
-> - Tweet about it
-> - Refer this project in your project's readme
+> - Share it on social media
+> - Link to it from your project's README
 > - Mention the project at local meetups and tell your friends/colleagues
 
-**Hint:** As MediathekView is a german software for the DACH tv stations ["Öffentlich-Rechtliche"](https://de.wikipedia.org/wiki/%C3%96ffentlich-rechtlicher_Rundfunk), many things like issue descriptions, UI text and so on are in german. If you don't understand something feel free to ask one of us. Also, feel free to create issues in english.
+MediathekView covers public broadcasters in Germany, Austria, and Switzerland. The interface and many issues are in German. You're welcome to file issues or ask questions in English.
 <!-- omit in toc -->
 ## Table of Contents
 
@@ -21,7 +21,8 @@ All types of contributions are encouraged and valued. See the [Table of Contents
   - [Suggesting Enhancements](#suggesting-enhancements)
   - [Your First Code Contribution](#your-first-code-contribution)
   - [Improving The Documentation](#improving-the-documentation)
-- [Styleguides](#styleguides)
+- [Code style and workflow](#code-style-and-workflow)
+  - [Branch names and pull requests](#branch-names-and-pull-requests)
   - [Commit Messages](#commit-messages)
 - [Join The Project Team](#join-the-project-team)
 
@@ -30,7 +31,7 @@ All types of contributions are encouraged and valued. See the [Table of Contents
 
 > If you want to ask a question, we assume that you have read the available [Documentation](https://mediathekview.de/anleitung/).
 
-Please use the [Forum](https://forum.mediathekview.de) to ask questions, give feedback or report missing films. 
+Please use the [forum](https://forum.mediathekview.de) to ask questions, give feedback, or report missing films.
 
 ## I Want To Contribute
 
@@ -42,42 +43,23 @@ Please use the [Forum](https://forum.mediathekview.de) to ask questions, give fe
 <!-- omit in toc -->
 #### Before Submitting a Bug Report
 
-A good bug report shouldn't leave others needing to chase you up for more information. Therefore, we ask you to investigate carefully, collect information and describe the issue in detail in your report. Please complete the following steps in advance to help us fix any potential bug as fast as possible.
+Check whether the issue still occurs in the latest release. Search the [issue tracker](https://github.com/mediathekview/MediathekView/issues) and the [forum](https://forum.mediathekview.de) for existing reports.
 
-- Make sure that you are using the latest version.
-- Determine if your bug is really a bug and not an error on your side e.g. using incompatible environment components/versions (Make sure that you have read the [documentation](https://mediathekview.de/anleitung/). If you are looking for support, you might want to check [this section](#i-have-a-question)).
-- To see if other users have experienced (and potentially already solved) the same issue you are having, check if there is not already a bug report existing for your bug or error in the [bug tracker](https://github.com/mediathekview/MediathekView/issues?q=label%3Abug) or a thread in the [Forum](https://forum.mediathekview.de).
-- Also make sure to search the internet (including Stack Overflow) to see if users outside of the GitHub community have discussed the issue.
-- Collect information about the bug:
-  - Stack trace (Traceback)
-  - OS, Platform and Version (Windows, Linux, macOS, x86, ARM)
-  - If you don't use the bundled JDK, the Java Version.
-  - Possibly your input and the output
-  - Can you reliably reproduce the issue? And can you also reproduce it with older versions?
-  
- Please make sure to report your issue in the correct project. This project is for the desktop client MediathekView. 
- If your issue relates to the crawlers [MServer](https://github.com/mediathekview/MServer) is the right place.
- If your issue relates to the web client MediathekViewWeb then [MediathekViewWeb](https://github.com/mediathekview/MediathekViewWeb) is the right place.
+Use this repository for desktop client bugs. Report crawler bugs to [MServer](https://github.com/mediathekview/MServer) and web client bugs to [MediathekViewWeb](https://github.com/mediathekview/MediathekViewWeb).
 
 <!-- omit in toc -->
 #### How Do I Submit a Good Bug Report?
 
 > You must never report security related issues, vulnerabilities or bugs to the issue tracker, or elsewhere in public. Instead sensitive bugs must be sent by email to <info@mediathekview.de>.
 
-We use GitHub issues to track bugs and errors. If you run into an issue with the project:
+Open a [GitHub issue](https://github.com/mediathekview/MediathekView/issues/new) and include the following details.
 
-- Open an [Issue](https://github.com/mediathekview/MediathekView/issues/new). (Since we can't be sure at this point whether it is a bug or not, we ask you not to talk about a bug yet and not to label the issue.)
-- Explain the behavior you would expect and the actual behavior.
-- Please provide as much context as possible and describe the *reproduction steps* that someone else can follow to recreate the issue on their own. This usually includes your code. For good bug reports you should isolate the problem and create a reduced test case.
-- Provide the information you collected in the previous section.
+- Exact MediathekView version, OS version, CPU architecture, and installation type (for example, installer, portable archive, or source build).
+- Java version if you use a separate Java runtime.
+- Steps to reproduce the issue, what you expected, and what happened. Mention whether the issue happens every time and, if known, the last version that worked.
+- A relevant log excerpt or error message. See the [user manual](https://mediathekview.de/anleitung/#hilfe) for how to collect a log. Remove personal information such as usernames and home directory paths before posting it publicly.
 
-Once it's filed:
-
-- The project team will label the issue accordingly.
-- A team member will try to reproduce the issue with your provided steps. If there are no reproduction steps or no obvious way to reproduce the issue, the team will ask you for those steps and mark the issue as `needs-repro`. Bugs with the `needs-repro` tag will not be addressed until they are reproduced.
-- If the team is able to reproduce the issue, it will be marked `bug`, as well as possibly other tags (such as `critical`), and the issue will be left to be [implemented by someone](#your-first-code-contribution).
-
-<!-- You might want to create an issue template for bugs and errors that can be used as a guide and that defines the structure of the information to be included. If you do so, reference it here in the description. -->
+<!-- Maintainers: Confirm the current triage labels and process before documenting them here. -->
 
 
 ### Suggesting Enhancements
@@ -90,7 +72,7 @@ This section guides you through submitting an enhancement suggestion for Mediath
 - Make sure that you are using the latest version.
 - Read the [documentation](https://mediathekview.de/anleitung/) carefully and find out if the functionality is already covered, maybe by an individual configuration.
 - Perform a search on [GitHub](https://github.com/mediathekview/MediathekView/issues) and in the [Forum](https://forum.mediathekview.de) to see if the enhancement has already been suggested. If it has, add a comment to the existing issue instead of opening a new one.
-- Find out whether your idea fits with the scope and aims of the project. It's up to you to make a strong case to convince the project's developers of the merits of this feature. Keep in mind that we want features that will be useful to the majority of our users and not just a small subset. If you're just targeting a minority of users, consider writing an add-on/plugin library.
+- Explain the problem you want to solve and who would benefit.
 
 <!-- omit in toc -->
 #### How Do I Submit a Good Enhancement Suggestion?
@@ -100,56 +82,117 @@ Enhancement suggestions are tracked as [GitHub issues](https://github.com/mediat
 - Use a **clear and descriptive title** for the issue to identify the suggestion.
 - Provide a **step-by-step description of the suggested enhancement** in as many details as possible.
 - **Describe the current behavior** and **explain which behavior you expected to see instead** and why. At this point you can also tell which alternatives do not work for you.
-- You may want to **include screenshots and animated GIFs** which help you demonstrate the steps or point out the part which the suggestion is related to. You can use [this tool](https://www.cockos.com/licecap/) to record GIFs on macOS and Windows, and [this tool](https://github.com/colinkeenan/silentcast) or [this tool](https://github.com/GNOME/byzanz) on Linux. <!-- this should only be included if the project has a GUI -->
-- **Explain why this enhancement would be useful** to most MediathekView users. You may also want to point out the other projects that solved it better and which could serve as inspiration.
-
-<!-- You might want to create an issue template for enhancement suggestions that can be used as a guide and that defines the structure of the information to be included. If you do so, reference it here in the description. -->
+- Include a screenshot or short recording if it helps show the workflow or the part of the interface you want to change.
 
 ### Your First Code Contribution
 #### Dev Environment
-**Compiler:**
+**JDK**
 
-As MediathekView is written in Kotlin and Java you need to have a JDK installed for the correct java version. You can find the currently used java version in the [pom.xml](https://github.com/mediathekview/MediathekView/blob/master/pom.xml) tag `jdk.language.version`.
+Use JDK 25 to build MediathekView. The `jdk.language.version` property in [pom.xml](pom.xml) defines the Java version for this checkout.
 
-> We recommend using [SDKMan](https://sdkman.io/) to install the right JDK.
+> [SDKMAN!](https://sdkman.io/) can install and manage JDKs.
 
-**Building:**
+**Build tool**
 
-We use [maven](https://maven.apache.org/) to build the project. You don't need to install it locally because the project files include a maven wrapper with the currently used maven version.
+The [Maven](https://maven.apache.org/) Wrapper downloads the project's Maven version on first use. A separate Maven installation is optional.
 
-**IDE:**
+**IDE**
 
-We recommend to use [JetBrains IntelliJ IDEA](https://www.jetbrains.com/idea/).
+We recommend [JetBrains IntelliJ IDEA](https://www.jetbrains.com/idea/). Open the checkout as a Maven project.
 
 
 #### First steps
 
-1. Install the right JDK
-2. Clone the git repository
+1. Install JDK 25.
+2. Clone the Git repository.
     ```sh
     git clone https://github.com/mediathekview/MediathekView.git
     ```
-3. Build the project
+3. Use these commands on macOS or Linux. Check that the first command after `cd` reports Java 25 before starting the build.
+
     ```sh
     cd MediathekView
-    ./mvnw clean install
+    ./mvnw -v
+    ./mvnw clean package
     ```
 
-That's it. Happy coding! 🥳
+    In Windows PowerShell, follow the same steps with the Windows wrapper.
 
+    ```powershell
+    cd MediathekView
+    .\mvnw.cmd -v
+    .\mvnw.cmd clean package
+    ```
+
+The build runs the tests and writes `target/MediathekView.jar` and its runtime dependencies in `target/dependency/`. Keep the dependency directory next to the JAR.
+
+#### Launch the packaged app on macOS
+
+From the repository root, use the same JDK 25 as the build. This command uses a separate settings directory for development.
+
+```sh
+java -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact \
+  -XX:+UseStringDeduplication -XX:MaxRAMPercentage=50.0 \
+  --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
+  --add-opens=java.base/java.lang=ALL-UNNAMED \
+  -jar target/MediathekView.jar "$HOME/.mediathekview-dev"
+```
+
+Omit the final path to use your usual MediathekView settings.
+
+#### Launch the packaged app on Linux
+
+From the repository root in a graphical desktop session, use a JDK 25 with Shenandoah support, such as Liberica JDK. This command uses a separate settings directory for development.
+
+```sh
+java -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact \
+  -XX:+UseStringDeduplication -XX:MaxRAMPercentage=50.0 \
+  --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector \
+  --add-opens=java.base/java.lang=ALL-UNNAMED \
+  --add-opens=java.desktop/sun.awt.X11=ALL-UNNAMED \
+  -jar target/MediathekView.jar "$HOME/.mediathekview-dev"
+```
+
+Complete the first-run dialog when using a new settings directory. Omit the final path to use your usual MediathekView settings.
+
+#### Launch the packaged app on Windows
+
+From the repository root in PowerShell, use a JDK 25 with Shenandoah support, such as Liberica JDK. This command uses a separate settings directory for development.
+
+```powershell
+java.exe -XX:+UseShenandoahGC -XX:ShenandoahGCHeuristics=compact `
+  -XX:+UseStringDeduplication -XX:MaxRAMPercentage=50.0 `
+  --enable-native-access=ALL-UNNAMED --add-modules=jdk.incubator.vector `
+  --add-opens=java.base/java.lang=ALL-UNNAMED `
+  -jar target/MediathekView.jar "$HOME\.mediathekview-dev"
+```
+
+Omit the final path to use your usual MediathekView settings.
 
 ### Improving The Documentation
-The user documentation is [part](https://github.com/mediathekview/MediathekViewDE/blob/master/content/anleitung.md) of the [website](https://github.com/mediathekview/MediathekViewDE) so it can be edited through this GitHub project: [MediathekViewDE](https://github.com/mediathekview/MediathekViewDE). All new features should get documented there. Make sure to update the documentation if you change some documented behavior.
-## Styleguides
-We use the [SonarSource](https://rules.sonarsource.com/java) default rules. To check if your code against the rules use [SonarLint](https://www.sonarlint.org/). We also run a [SonarCloud](https://sonarcloud.io/dashboard?id=mediathekview_MediathekView) analysis with our builds. The [SonarCloud Bot](https://github.com/apps/sonarcloud) checks Pull-Request to not break the quality gate.
+The [user manual source](https://github.com/mediathekview/MediathekViewDE/blob/master/content/anleitung.md) lives in the [MediathekViewDE website repository](https://github.com/mediathekview/MediathekViewDE). Update the manual when you add a user-facing feature or change documented behavior.
 
-For **code formatting** we use the [Google Jave Style](https://google.github.io/styleguide/javaguide.html) and for this the [google-java-format](https://github.com/google/google-java-format).
-### Branch name schema
-We use the [git-flow](https://nvie.com/posts/a-successful-git-branching-model/) branch names so `hotfix/ticketNumber_branch_name` for a hotfix and `feature/ticketNumber_branch_name` for a feature branch.
+## Code style and workflow
 
-Som of us use the [git-flow extension](https://github.com/nvie/gitflow).
+The [build workflow](.github/workflows/build.yml) runs Maven verification and [SonarCloud analysis](https://sonarcloud.io/dashboard?id=mediathekview_MediathekView).
+
+For Java formatting, follow the [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html). You can format handwritten Java with [google-java-format](https://github.com/google/google-java-format). For Kotlin, follow the conventions in the surrounding code.
+
+For Swing forms managed by JFormDesigner, make layout changes in the associated `.jfd` file and put behavior changes in handwritten setup code. Leave generated Java regions to JFormDesigner.
+
+<!-- Maintainers: Confirm whether the project should name a specific Kotlin style guide or formatter. -->
+
+### Branch names and pull requests
+
+The project uses [Git Flow](https://nvie.com/posts/a-successful-git-branching-model/) branch names such as `hotfix/ticketNumber_branch_name` and `feature/ticketNumber_branch_name`. If you're unsure which base branch to select, ask a maintainer before opening the pull request.
+
+<!-- Maintainers: Confirm the default pull request base branch and any exceptions for release branches or hotfixes. -->
+
+In the pull request, summarize the change, link the relevant issue if there is one, and describe what you tested. Include screenshots when the change affects the interface.
+
 ### Commit Messages
-Please read this: [Chris Beams - How to Write a Git Commit Message](https://chris.beams.io/posts/git-commit/)
+
+See [How to Write a Git Commit Message](https://chris.beams.io/git-commit) by Chris Beams.
 
 ## Join The Project Team
 If you're an active contributor and want to join the core MediathekView Team just [contact one of us](https://mediathekview.de/ueberuns/).
