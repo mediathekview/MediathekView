@@ -288,8 +288,10 @@ class ProgrammUpdateSuchen(
 
     private companion object {
         private const val UPDATE_SEARCH_TITLE = "Software-Aktualisierung"
-        private const val UPDATE_ERROR_MESSAGE = "Es ist ein Fehler bei der Softwareaktualisierung aufgetreten.\n" +
-            "Die aktuelle Version konnte nicht ermittelt werden."
+        private const val UPDATE_ERROR_MESSAGE = """
+            Es ist ein Fehler bei der Softwareaktualisierung aufgetreten.
+            Die aktuelle Version konnte nicht ermittelt werden.
+        """.trimIndent()
         private val logger = LogManager.getLogger(ProgrammUpdateSuchen::class.java)
         private const val SPI_RECEPTION_ERROR_MSG = "Did not receive program update information"
         private const val PI_VERSION_INVALID_MSG = "progInfo.version() is invalid"

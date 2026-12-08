@@ -71,7 +71,7 @@ internal class MemoryUsageHistory(
 
     @Synchronized
     fun recordSample(usedMiB: Double) {
-        val (wallMillis, elapsedMillis) = readClocks()
+        (val wallMillis, val elapsedMillis) = readClocks()
         trimToWindow(elapsedMillis, wallMillis)
         if (recent.lastOrNull()?.sample?.timestampMillis == wallMillis) {
             recent.removeLast()
@@ -81,7 +81,7 @@ internal class MemoryUsageHistory(
 
     @Synchronized
     fun snapshot(): MemoryUsageSnapshot {
-        val (wallMillis, elapsedMillis) = readClocks()
+        (val wallMillis, val elapsedMillis) = readClocks()
         trimToWindow(elapsedMillis, wallMillis)
         val wallCutoff = wallMillis - HISTORY_WINDOW_MILLIS
         val samples = recent.mapNotNull { timedSample -> timedSample.sample.takeIf { it.timestampMillis >= wallCutoff } }

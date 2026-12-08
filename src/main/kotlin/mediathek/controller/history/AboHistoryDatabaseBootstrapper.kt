@@ -119,16 +119,18 @@ internal class AboHistoryDatabaseBootstrapper(
     companion object {
         const val CURRENT_SCHEMA_VERSION: Int = 1
         private val logger = LogManager.getLogger()
-        private const val CREATE_TABLE_V1_SQL =
-            "CREATE TABLE IF NOT EXISTS abo_history (" +
-                "id INTEGER PRIMARY KEY," +
-                "datum TEXT NOT NULL," +
-                "thema TEXT," +
-                "titel TEXT," +
-                "url TEXT NOT NULL" +
-                ")"
-        private const val CREATE_URL_INDEX_V1_SQL =
-            "CREATE UNIQUE INDEX IF NOT EXISTS idx_abo_history_url " +
-                "ON abo_history(url)"
+        private const val CREATE_TABLE_V1_SQL = """
+            CREATE TABLE IF NOT EXISTS abo_history (
+                id INTEGER PRIMARY KEY,
+                datum TEXT NOT NULL,
+                thema TEXT,
+                titel TEXT,
+                url TEXT NOT NULL
+            )
+        """.trimIndent()
+        private const val CREATE_URL_INDEX_V1_SQL = """
+            CREATE UNIQUE INDEX IF NOT EXISTS idx_abo_history_url
+            ON abo_history(url)
+        """.trimIndent()
     }
 }

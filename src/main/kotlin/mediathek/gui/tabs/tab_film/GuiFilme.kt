@@ -383,8 +383,7 @@ class GuiFilme(
         deleteBookmarksAction: DeleteBookmarksAction,
         selectionComponents: SelectionComponents,
     ): FilmActions {
-        val selectionController = selectionComponents.selectionController
-        val filmActionHost = selectionComponents.filmActionHost
+        (val selectionController, val filmActionHost) = selectionComponents
         val playFilmAction = PlayFilmAction(programSets, { selectionController.startFilm(it) }) { ownerFrame }
         val saveFilmAction = SaveFilmAction(filmActionHost)
         val copyHqUrlToClipboardAction =

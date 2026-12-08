@@ -166,14 +166,16 @@ class SeenHistoryMigrator(
     companion object {
         const val PRAGMA_ENCODING_STMT = "PRAGMA encoding='UTF-8'"
         const val PRAGMA_PAGE_SIZE = "PRAGMA page_size = 4096"
-        const val CREATE_TABLE_STMT =
-            "CREATE TABLE IF NOT EXISTS seen_history (" +
-                "id INTEGER PRIMARY KEY ASC, " +
-                "datum DATE NOT NULL DEFAULT (date('now')), " +
-                "source TEXT NOT NULL DEFAULT 'FILM', " +
-                "thema TEXT, " +
-                "titel TEXT, " +
-                "url TEXT NOT NULL)"
+        const val CREATE_TABLE_STMT = """
+            CREATE TABLE IF NOT EXISTS seen_history (
+                id INTEGER PRIMARY KEY ASC,
+                datum DATE NOT NULL DEFAULT (date('now')),
+                source TEXT NOT NULL DEFAULT 'FILM',
+                thema TEXT,
+                titel TEXT,
+                url TEXT NOT NULL
+            )
+        """.trimIndent()
         const val DROP_TABLE_STMT = "DROP TABLE IF EXISTS seen_history"
         const val INSERT_STMT = "INSERT OR IGNORE INTO seen_history(datum,source,thema,titel,url) values (?,?,?,?,?)"
         const val CREATE_INDEX_STMT = "CREATE UNIQUE INDEX IF NOT EXISTS IDX_SEEN_HISTORY_SOURCE_URL ON seen_history(source, url)"

@@ -184,8 +184,7 @@ internal object DownloadTargetBuilder {
         cleanupOptions: FilenameCleanupOptions,
     ): String {
         var result = replacement
-        val pSet = request.pSet
-        val film = request.film
+        (val pSet, val film) = request
         val fieldLength = if (pSet.isLaengeFieldBeschraenken) {
             pSet.maxLaengeField ?: Konstanten.LAENGE_FELD
         } else {
