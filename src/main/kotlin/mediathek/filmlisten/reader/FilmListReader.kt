@@ -67,6 +67,7 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Collections
+import java.util.Objects
 
 open class FilmListReader internal constructor(
     private val writeEtag: (String, String?) -> Unit,
@@ -107,12 +108,26 @@ open class FilmListReader internal constructor(
         progressListeners.clear()
     }
 
-    private fun selectDecompressor(source: String, input: InputStream): InputStream =
+    private fun selectDecompressor(source: String, input: InputStream, streaming: Boolean): InputStream =
         when (source.substring(source.lastIndexOf('.'))) {
-            ".xz" -> XZInputStream(input, DECOMPRESSOR_MEMORY_LIMIT, false)
+            ".xz" -> if (streaming) {
+                StreamingXzInputStream(input)
+            } else {
+                XZInputStream(input, DECOMPRESSOR_MEMORY_LIMIT, false)
+            }
             ".json" -> input
             else -> throw UnsupportedOperationException("Unbekanntes Dateiformat entdeckt.")
         }
+
+    private class StreamingXzInputStream(input: InputStream) :
+        XZInputStream(input, DECOMPRESSOR_MEMORY_LIMIT, false) {
+        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
+            val _ = Objects.checkFromIndexSize(offset, length, bytes.size)
+            // Return the current chunk without waiting for the next chunk, stream, or HTTP EOF.
+            val count = if (length > 1) minOf(length, available().coerceAtLeast(1)) else length
+            return super.read(bytes, offset, count)
+        }
+    }
 
     private fun parseNeu(jp: JsonParser, datenFilm: DatenFilm) {
         val value = nextTextValue(jp)
@@ -679,7 +694,7 @@ open class FilmListReader internal constructor(
                             readDownloadedArchive(sourceName, body.byteStream(), body.contentLength(), progress)
                         } else {
                             ProgressMonitorInputStream(body.byteStream(), body.contentLength(), progress).use {
-                                readStream(sourceName, it)
+                                readStream(sourceName, it, streaming = true)
                             }
                         }
                     } else {
@@ -711,7 +726,7 @@ open class FilmListReader internal constructor(
             Files.createTempFile("mediathekview-filmlist-", ".xz")
         } catch (error: IOException) {
             logger.debug("Could not stage film list for native XZ decoding", error)
-            ProgressMonitorInputStream(input, size, progress).use { readStream(source, it) }
+            ProgressMonitorInputStream(input, size, progress).use { readStream(source, it, streaming = true) }
             return
         }
         try {
@@ -720,7 +735,7 @@ open class FilmListReader internal constructor(
                     Files.newInputStream(archive)
                 } catch (error: IOException) {
                     logger.debug("Could not read film-list replay file", error)
-                    readStream(source, monitored)
+                    readStream(source, monitored, streaming = true)
                     return
                 }
                 prefix.use {
@@ -728,12 +743,12 @@ open class FilmListReader internal constructor(
                         ReplayOutput(openReplayOutput(archive))
                     } catch (error: IOException) {
                         logger.debug("Could not write film-list replay file", error)
-                        readStream(source, monitored)
+                        readStream(source, monitored, streaming = true)
                         return
                     }
                     replay.use {
                         if (!tryNativeXz(TeeInputStream(monitored, replay))) {
-                            replay.resume(prefix, monitored).use { readStream(source, it) }
+                            replay.resume(prefix, monitored).use { readStream(source, it, streaming = true) }
                         }
                     }
                 }
@@ -819,8 +834,8 @@ open class FilmListReader internal constructor(
         films.metaData = metadata
     }
 
-    private fun ReadSession.readStream(source: String, stream: InputStream) {
-        selectDecompressor(source, stream).use {
+    private fun ReadSession.readStream(source: String, stream: InputStream, streaming: Boolean = false) {
+        selectDecompressor(source, stream, streaming).use {
             parseStream(it) { date, id -> publishMetadata(date, id) }
         }
     }
@@ -831,6 +846,10 @@ open class FilmListReader internal constructor(
     ) {
         JsonFactory().createParser(ObjectReadContext.empty(), decoded).use { parser ->
             readData(parser, updateMetadata)
+            if (decoded is StreamingXzInputStream && !parser.isClosed) {
+                // Finish reading the XZ footer and HTTP body after the JSON object ends.
+                val _ = decoded.transferTo(OutputStream.nullOutputStream())
+            }
         }
     }
 

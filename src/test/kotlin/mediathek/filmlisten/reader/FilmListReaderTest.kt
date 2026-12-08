@@ -220,7 +220,7 @@ class FilmListReaderTest {
         val remote = ListeFilme()
         val etags = mutableMapOf<String, String?>()
         val listener = RecordingProgressListener()
-        FilmListReader { source, etag -> etags[source] = etag }.use { reader ->
+        FilmListReader(writeEtag = { source, etag -> etags[source] = etag }, preferNativeXz = false).use { reader ->
             reader.addProgressListener(listener)
             reader.readFilmListe(file, local, 0)
             withHttpFilmList(extension, serve = { exchange ->
@@ -290,7 +290,7 @@ class FilmListReaderTest {
         val finalChunk = filmEntry("", "", "Second") + "}"
         val films = ListeFilme()
 
-        val reader = object : FilmListReader({ _, _ -> }) {
+        val reader = object : FilmListReader({ _, _ -> }, preferNativeXz = false) {
             override fun parseWebsiteLink(jp: JsonParser, datenFilm: DatenFilm) {
                 if (datenFilm.title == "First") firstRowParsed.countDown()
                 super.parseWebsiteLink(jp, datenFilm)
