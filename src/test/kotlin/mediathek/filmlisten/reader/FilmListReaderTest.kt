@@ -8,8 +8,10 @@ import mediathek.daten.ListeFilme
 import mediathek.filmlisten.FilmListEtag
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
+import mediathek.tool.xz.NativeXzDecoder
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assumptions.assumeTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
@@ -369,8 +371,9 @@ class FilmListReaderTest {
     }.toByteArray()
 
     @Test
-    @EnabledOnOs(OS.MAC)
+    @EnabledOnOs(OS.MAC, OS.LINUX)
     fun `HTTP fallback replays a partially written chunk and continues on the same response`() {
+        assumeTrue(NativeXzDecoder.isAvailable, "System XZ decoder is unavailable")
         approveOnly("APPROVED")
         val firstNativeRow = CountDownLatch(1)
         val firstReplayedRow = CountDownLatch(1)

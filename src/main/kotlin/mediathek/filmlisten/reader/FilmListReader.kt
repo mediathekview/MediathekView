@@ -29,8 +29,6 @@ import mediathek.daten.ListeFilme
 import mediathek.filmlisten.FilmListEtag
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
-import mediathek.mac.MacXzDecoder
-import mediathek.mac.MacXzException
 import mediathek.tool.ProgressMonitorInputStream
 import mediathek.tool.TrailerTeaserChecker
 import mediathek.tool.datum.DateUtil
@@ -38,6 +36,8 @@ import mediathek.tool.episodes.RuleBasedTitleParser
 import mediathek.tool.episodes.TitleParserManager
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.time.Stopwatch
+import mediathek.tool.xz.NativeXzDecoder
+import mediathek.tool.xz.NativeXzException
 import okhttp3.Request
 import org.apache.commons.io.input.BoundedInputStream
 import org.apache.commons.io.input.TeeInputStream
@@ -48,13 +48,7 @@ import tools.jackson.core.JsonParser
 import tools.jackson.core.JsonToken
 import tools.jackson.core.ObjectReadContext
 import tools.jackson.core.json.JsonFactory
-import java.io.BufferedInputStream
-import java.io.ByteArrayInputStream
-import java.io.FileNotFoundException
-import java.io.IOException
-import java.io.InputStream
-import java.io.OutputStream
-import java.io.SequenceInputStream
+import java.io.*
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URL
@@ -66,8 +60,7 @@ import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.Collections
-import java.util.Objects
+import java.util.*
 
 open class FilmListReader internal constructor(
     private val preferNativeXz: Boolean,
@@ -559,7 +552,7 @@ open class FilmListReader internal constructor(
             parseSeasonAndEpisode(listeFilme)
         } catch (ex: URISyntaxException) {
             logger.warn(ex)
-        } catch (ex: java.io.IOException) {
+        } catch (ex: IOException) {
             logger.warn(ex)
         }
 
@@ -715,7 +708,7 @@ open class FilmListReader internal constructor(
     }
 
     private fun canUseNativeXz(source: String): Boolean =
-        preferNativeXz && source.endsWith(".xz") && MacXzDecoder.isAvailable
+        preferNativeXz && source.endsWith(".xz") && NativeXzDecoder.isAvailable
 
     private fun ReadSession.readDownloadedArchive(
         source: String,
@@ -780,13 +773,13 @@ open class FilmListReader internal constructor(
     private fun ReadSession.tryNativeXz(input: InputStream, streaming: Boolean = false): Boolean {
         var metadata: Pair<String, String>? = null
         try {
-            val decoded = checkNotNull(MacXzDecoder.open(input))
+            val decoded = checkNotNull(NativeXzDecoder.open(input, verifyCheck = false))
             decoded.use {
                 parseStream(it, streaming) { date, id -> metadata = date to id }
             }
         } catch (error: Exception) {
             if (generateSequence<Throwable>(error) { it.cause }
-                    .none { it is MacXzException || it is ReplayWriteException }
+                    .none { it is NativeXzException || it is ReplayWriteException }
             ) throw error
             logger.debug("Retrying film list with Tukaani XZ decoder", error)
             films.clear()
@@ -794,7 +787,7 @@ open class FilmListReader internal constructor(
             thema = ""
             return false
         }
-        metadata?.let { (date, id) -> publishMetadata(date, id) }
+        metadata?.let { [date, id] -> publishMetadata(date, id) }
         return true
     }
 

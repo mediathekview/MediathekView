@@ -1,7 +1,7 @@
 package mediathek.audiothek.repository
 
-import mediathek.mac.MacXzDecoder
-import mediathek.mac.MacXzException
+import mediathek.tool.xz.NativeXzDecoder
+import mediathek.tool.xz.NativeXzException
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.condition.EnabledOnOs
@@ -27,7 +27,7 @@ class MacAudiothekXzDecoderTest {
         val source = Files.write(tempDir.resolve("source.xz"), compress(data))
         val destination = tempDir.resolve("destination")
 
-        assertTrue(MacXzDecoder.decompress(source, destination))
+        assertTrue(NativeXzDecoder.decompress(source, destination))
         assertArrayEquals(data, Files.readAllBytes(destination))
     }
 
@@ -57,8 +57,8 @@ class MacAudiothekXzDecoderTest {
 
     private fun assertRejected(content: ByteArray) {
         val source = Files.write(tempDir.resolve("source.xz"), content)
-        assertThrows(MacXzException::class.java) {
-            MacXzDecoder.decompress(source, tempDir.resolve("destination"))
+        assertThrows(NativeXzException::class.java) {
+            NativeXzDecoder.decompress(source, tempDir.resolve("destination"))
         }
     }
 

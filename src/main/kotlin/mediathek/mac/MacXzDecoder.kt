@@ -1,20 +1,14 @@
 package mediathek.mac
 
+import mediathek.tool.xz.NativeXzException
+import mediathek.tool.xz.NativeXzStream
+import mediathek.tool.xz.loadNativeXzApi
 import org.apache.commons.lang3.SystemUtils
-import java.io.IOException
-import java.io.InputStream
 import java.lang.foreign.*
 import java.lang.foreign.MemoryLayout.PathElement.groupElement
 import java.lang.foreign.ValueLayout.*
 import java.nio.ByteBuffer
-import java.nio.channels.Channels
-import java.nio.channels.FileChannel
 import java.nio.channels.ReadableByteChannel
-import java.nio.file.Path
-import java.nio.file.StandardOpenOption.*
-import java.util.*
-
-internal class MacXzException(message: String) : IOException(message)
 
 internal object MacXzDecoder {
     private const val COMPRESSION_LZMA = 0x306
@@ -38,75 +32,19 @@ internal object MacXzDecoder {
     private val srcSize = streamLayout.byteOffset(groupElement("src_size"))
 
     private val api by lazy {
-        if (SystemUtils.IS_OS_MAC_OSX) loadApi() else null
-    }
-
-    private fun loadApi(): CompressionApi? = try {
-        CompressionApi()
-    } catch (_: IllegalArgumentException) {
-        null
-    } catch (_: IllegalCallerException) {
-        null
-    } catch (_: NoSuchElementException) {
-        null
-    } catch (_: LinkageError) {
-        null
+        if (SystemUtils.IS_OS_MAC_OSX) loadNativeXzApi("Apple Compression", ::CompressionApi) else null
     }
 
     val isAvailable: Boolean
         get() = api != null
 
-    /** The caller owns the compressed input stream. */
-    fun open(input: InputStream): InputStream? {
-        val compression = api ?: return null
-        return DecodedInputStream(Decoder(compression, Channels.newChannel(input)))
-    }
-
-    /** Returns false if the native library is unavailable. The destination is disposable staging. */
-    fun decompress(archive: Path, destination: Path): Boolean {
-        val compression = api ?: return false
-        FileChannel.open(archive, READ).use { input ->
-            Decoder(compression, input).use { decoder ->
-                FileChannel.open(destination, WRITE, CREATE, TRUNCATE_EXISTING).use { output ->
-                    while (true) {
-                        val block = decoder.nextBlock() ?: break
-                        while (block.hasRemaining()) {
-                            val _ = output.write(block)
-                        }
-                    }
-                }
-            }
-        }
-        return true
-    }
-
-    private class DecodedInputStream(private val decoder: Decoder) : InputStream() {
-        private var block: ByteBuffer? = null
-
-        private fun readableBlock(): ByteBuffer? {
-            val current = block
-            if (current != null && current.hasRemaining()) return current
-            return decoder.nextBlock().also { block = it }
-        }
-
-        override fun read(): Int = readableBlock()?.get()?.toInt()?.and(0xff) ?: -1
-
-        override fun read(bytes: ByteArray, offset: Int, length: Int): Int {
-            val _ = Objects.checkFromIndexSize(offset, length, bytes.size)
-            if (length == 0) return 0
-            val readable = readableBlock() ?: return -1
-            val count = minOf(length, readable.remaining())
-            readable.get(bytes, offset, count)
-            return count
-        }
-
-        override fun close() = decoder.close()
-    }
+    fun open(input: ReadableByteChannel): NativeXzStream? =
+        api?.let { Decoder(it, input) }
 
     private class Decoder(
         private val compression: CompressionApi,
         private val input: ReadableByteChannel,
-    ) : AutoCloseable {
+    ) : NativeXzStream {
         private val arena = Arena.ofConfined()
         private val stream: MemorySegment
         private val source: MemorySegment
@@ -126,7 +64,7 @@ internal object MacXzDecoder {
                 stream.set(ADDRESS, srcPointer, source)
                 val status = compression.init.invokeExact(stream, COMPRESSION_STREAM_DECODE, COMPRESSION_LZMA) as Int
                 if (status != COMPRESSION_STATUS_OK) {
-                    throw MacXzException("Could not initialize Apple XZ decoder (status $status)")
+                    throw NativeXzException("Could not initialize Apple XZ decoder (status $status)")
                 }
             } catch (error: Throwable) {
                 arena.close()
@@ -134,12 +72,12 @@ internal object MacXzDecoder {
             }
         }
 
-        fun nextBlock(): ByteBuffer? {
+        override fun nextBlock(): ByteBuffer? {
             while (true) {
                 if (finished) {
                     if (stream.get(JAVA_LONG, srcSize) != 0L || hasMoreInput()) {
                         // Tukaani handles concatenated members and stream padding.
-                        throw MacXzException("XZ archive contains data after the first stream")
+                        throw NativeXzException("XZ archive contains data after the first stream")
                     }
                     return null
                 }
@@ -157,7 +95,7 @@ internal object MacXzDecoder {
                 val flags = if (endOfInput) COMPRESSION_STREAM_FINALIZE else 0
                 val status = compression.process.invokeExact(stream, flags) as Int
                 if (status != COMPRESSION_STATUS_OK && status != COMPRESSION_STATUS_END) {
-                    throw MacXzException("Apple XZ decoder rejected archive (status $status)")
+                    throw NativeXzException("Apple XZ decoder rejected archive (status $status)")
                 }
 
                 val remaining = stream.get(JAVA_LONG, srcSize)
@@ -166,7 +104,7 @@ internal object MacXzDecoder {
                 val produced = (BUFFER_SIZE - stream.get(JAVA_LONG, dstSize)).toInt()
                 if (produced > 0) return outputBuffer.clear().limit(produced)
                 if (!finished && remaining == sourceSize) {
-                    throw MacXzException("Apple XZ decoder stopped before the end of the stream")
+                    throw NativeXzException("Apple XZ decoder stopped before the end of the stream")
                 }
             }
         }

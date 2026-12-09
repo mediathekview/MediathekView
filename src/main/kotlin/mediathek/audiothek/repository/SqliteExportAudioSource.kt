@@ -21,11 +21,11 @@ package mediathek.audiothek.repository
 import mediathek.audiothek.model.AudioDataset
 import mediathek.audiothek.model.AudioEntry
 import mediathek.config.Konstanten
-import mediathek.mac.MacXzDecoder
-import mediathek.mac.MacXzException
 import mediathek.tool.FileUtils
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.sql.SqlDatabaseConfig
+import mediathek.tool.xz.NativeXzDecoder
+import mediathek.tool.xz.NativeXzException
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.apache.logging.log4j.LogManager
@@ -250,8 +250,8 @@ open class SqliteExportAudioSource(
 
     private fun decompressArchiveToDatabase(compressedPath: Path, databasePath: Path) {
         val decodedNatively = try {
-            MacXzDecoder.decompress(compressedPath, databasePath)
-        } catch (error: MacXzException) {
+            NativeXzDecoder.decompress(compressedPath, databasePath)
+        } catch (error: NativeXzException) {
             logger.debug("Retrying Audiothek XZ archive with Tukaani", error)
             false
         }
