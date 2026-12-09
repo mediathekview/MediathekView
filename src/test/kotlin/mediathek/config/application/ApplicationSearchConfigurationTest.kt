@@ -17,4 +17,16 @@ internal class ApplicationSearchConfigurationTest {
         configuration.useLruSearchHistory = false
         assertFalse(ApplicationSearchConfiguration(xml).useLruSearchHistory)
     }
+
+    @Test
+    fun `Lucene syntax highlighting defaults to enabled and stores either choice`() {
+        val xml = XMLConfiguration()
+        val configuration = ApplicationSearchConfiguration(xml)
+
+        assertTrue(configuration.luceneSyntaxHighlightingEnabled)
+        configuration.luceneSyntaxHighlightingEnabled = false
+        assertFalse(ApplicationSearchConfiguration(xml).luceneSyntaxHighlightingEnabled)
+        configuration.luceneSyntaxHighlightingEnabled = true
+        assertTrue(ApplicationSearchConfiguration(xml).luceneSyntaxHighlightingEnabled)
+    }
 }

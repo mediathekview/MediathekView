@@ -108,6 +108,12 @@ class ApplicationConfiguration internal constructor(
             searchConfiguration.useModernSearch = value
         }
 
+    var luceneSyntaxHighlightingEnabled: Boolean
+        get() = searchConfiguration.luceneSyntaxHighlightingEnabled
+        set(value) {
+            searchConfiguration.luceneSyntaxHighlightingEnabled = value
+        }
+
     var darkMode: Boolean
         get() = generalConfiguration.darkMode
         set(value) {

@@ -23,12 +23,17 @@ import com.formdev.flatlaf.extras.FlatSVGIcon
 import com.formdev.flatlaf.icons.FlatSearchWithHistoryIcon
 import mediathek.config.MVColor
 import mediathek.config.application.ApplicationConfiguration
+import mediathek.gui.messages.LuceneSyntaxHighlightingChangedEvent
 import mediathek.gui.search.SearchHistoryModel
 import mediathek.gui.tabs.tab_film.EditHistoryDialog
+import mediathek.swing.onChange
 import mediathek.tool.*
+import net.engio.mbassy.listener.Handler
 import org.apache.logging.log4j.LogManager
 import java.awt.Color
 import java.awt.Dimension
+import java.awt.Graphics
+import java.awt.Shape
 import java.awt.Window
 import java.awt.event.KeyAdapter
 import java.awt.event.KeyEvent
@@ -38,7 +43,11 @@ import java.util.function.Consumer
 import javax.swing.*
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
+import javax.swing.text.DefaultHighlighter.DefaultHighlightPainter
+import javax.swing.text.Document
+import javax.swing.text.Highlighter
 import javax.swing.text.JTextComponent
+import javax.swing.text.View
 
 private val DEFAULT_DIMENSION = Dimension(500, 100)
 private val LUCENE_DEFAULT_DIMENSION = Dimension(700, 100)
@@ -232,11 +241,55 @@ abstract class SearchField(
 }
 
 class LuceneSearchField(host: Host) : SearchField(host, SearchControlFieldMode.LUCENE) {
+    private val configuration = ApplicationConfiguration.getInstance()
+    private val syntaxHighlightTags = mutableListOf<Any>()
+    private var syntaxHighlighter: Highlighter? = null
+    private var syntaxDocumentListener = document.onChange(::updateSyntaxHighlights)
+
     init {
         maximumSize = LUCENE_DEFAULT_DIMENSION
         setSearchMode(SearchControlFieldMode.LUCENE)
 
         putClientProperty(FlatClientProperties.PLACEHOLDER_TEXT, "Lucene Search Query")
+
+        addPropertyChangeListener("document") { event ->
+            (event.oldValue as? Document)?.removeDocumentListener(syntaxDocumentListener)
+            syntaxDocumentListener = document.onChange(::updateSyntaxHighlights)
+            updateSyntaxHighlights()
+        }
+        addPropertyChangeListener("highlighter") { updateSyntaxHighlights() }
+        updateSyntaxHighlights()
+    }
+
+    override fun addNotify() {
+        super.addNotify()
+        MessageBus.messageBus.subscribe(this)
+        updateSyntaxHighlights()
+    }
+
+    override fun removeNotify() {
+        MessageBus.messageBus.unsubscribe(this)
+        super.removeNotify()
+    }
+
+    @Handler
+    @Suppress("UNUSED_PARAMETER")
+    fun onLuceneSyntaxHighlightingChanged(event: LuceneSyntaxHighlightingChangedEvent) {
+        updateSyntaxHighlights()
+    }
+
+    private fun updateSyntaxHighlights() {
+        val currentHighlighter = highlighter
+        if (currentHighlighter != null && currentHighlighter === syntaxHighlighter) {
+            syntaxHighlightTags.forEach(currentHighlighter::removeHighlight)
+        }
+        syntaxHighlightTags.clear()
+        syntaxHighlighter = currentHighlighter
+        if (currentHighlighter == null || !configuration.luceneSyntaxHighlightingEnabled) return
+
+        for ((val kind, val start, val end) in LuceneSyntaxScanner.scan(text.orEmpty())) {
+            syntaxHighlightTags.add(currentHighlighter.addHighlight(start, end, syntaxPainters.getValue(kind)))
+        }
     }
 
     override fun createTrailingComponents() {
@@ -247,6 +300,38 @@ class LuceneSearchField(host: Host) : SearchField(host, SearchControlFieldMode.L
         luceneButton.text = null
         searchToolbar.add(luceneButton)
         putClientProperty(FlatClientProperties.TEXT_FIELD_TRAILING_COMPONENT, searchToolbar)
+    }
+
+    private companion object {
+        val syntaxPainters = LuceneSyntaxScanner.Kind.entries.associateWith(::SyntaxHighlightPainter)
+    }
+}
+
+private class SyntaxHighlightPainter(
+    private val kind: LuceneSyntaxScanner.Kind,
+) : DefaultHighlightPainter(null) {
+    override fun getColor(): Color = LuceneSyntaxColors.background(kind)
+
+    override fun paintLayer(
+        g: Graphics, start: Int, end: Int, bounds: Shape, field: JTextComponent, view: View,
+    ): Shape? {
+        val selectionStart = field.selectionStart
+        val selectionEnd = field.selectionEnd
+        if (!field.caret.isSelectionVisible || selectionStart == selectionEnd ||
+            selectionStart >= end || selectionEnd <= start
+        ) {
+            return super.paintLayer(g, start, end, bounds, field, view)
+        }
+
+        // Leave selection painting to Swing regardless of the order in which the tags were added.
+        val before = if (start < selectionStart) {
+            super.paintLayer(g, start, selectionStart, bounds, field, view)
+        } else null
+        val after = if (selectionEnd < end) {
+            super.paintLayer(g, selectionEnd, end, bounds, field, view)
+        } else null
+
+        return if (before != null && after != null) before.bounds.union(after.bounds) else before ?: after
     }
 }
 

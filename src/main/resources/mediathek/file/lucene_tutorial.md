@@ -14,6 +14,20 @@ Wichtig dabei:
 - Die GUI-Filter für Sender, Zeitraum, Filmlänge, ungesehen, Geo-Blockierung, Abos und Bookmarks werden zusätzlich zur Lucene-Abfrage angewendet.
 - Einige Felder sind echte Textfelder, andere Booleans, Datumswerte oder Integer-Felder.
 
+## Farben im Suchfeld
+
+Unter **Einstellungen → Allgemein → Suche → Moderne Suche** lässt sich die Option **Lucene-Syntax im Suchfeld farblich hervorheben** jederzeit umschalten.
+
+| Farbe | Bedeutung | Beispiel |
+|---|---|---|
+| Blau | Feldname | <span class="lucene-syntax-field">titel</span> |
+| Ocker | Boolesche Operatoren und Pflicht- oder Ausschlusszeichen | <span class="lucene-syntax-boolean">AND</span> |
+| Grün | Phrase in Anführungszeichen | <span class="lucene-syntax-phrase">"heute journal"</span> |
+| Violett | Bereichsabfrage | <span class="lucene-syntax-range">[10 TO 90]</span> |
+| Grau | Gruppierungsklammern | <span class="lucene-syntax-group">( )</span> |
+
+Einfache Suchbegriffe behalten die normale Darstellung. Die Farben ändern nur die Darstellung der Eingabe.
+
 ## Wie die Suche arbeitet
 
 Der Ablauf ist:

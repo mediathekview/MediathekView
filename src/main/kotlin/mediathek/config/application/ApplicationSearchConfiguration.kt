@@ -35,6 +35,12 @@ class ApplicationSearchConfiguration(
             config.setProperty(APPLICATION_USE_MODERN_SEARCH, newValue)
         }
 
+    var luceneSyntaxHighlightingEnabled: Boolean
+        get() = config.getBoolean(LUCENE_SYNTAX_HIGHLIGHTING, true)
+        set(value) {
+            config.setProperty(LUCENE_SYNTAX_HIGHLIGHTING, value)
+        }
+
     var searchUseFilmDescriptions: Boolean
         get() = config.getBoolean(SEARCH_USE_FILM_DESCRIPTIONS, false)
         set(newValue) {
@@ -56,6 +62,8 @@ class ApplicationSearchConfiguration(
         private const val SEARCH_HISTORY_LRU = "search.history.lru"
         @field:ApplicationConfigKey
         private const val APPLICATION_USE_MODERN_SEARCH = "application.use.modern_search"
+        @field:ApplicationConfigKey
+        private const val LUCENE_SYNTAX_HIGHLIGHTING = "searchfield.film.lucene_syntax_highlighting"
         @field:ApplicationConfigKey
         private const val SEARCH_USE_FILM_DESCRIPTIONS = "searchfield.film.search_through_description"
         @field:ApplicationConfigKey

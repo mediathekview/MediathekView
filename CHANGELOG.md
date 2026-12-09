@@ -4,13 +4,14 @@
 - **FEATURE:** Optionales Schreiben von MP4-Metadaten nach dem Download hinzugefügt. Die Funktion kann pro Download oder über ein Programmset aktiviert werden und schreibt Standard-MP4-Tags wieTitel, Sender, Thema, Sendedatum und Beschreibung in fertige MP4-Dateien.
 - **FEATURE:** verringerter Speicherverbrauch der intern genutzten Caches.
 - **FEATURE:** MediathekView benötigt beim Programmstart deutlich weniger Arbeitsspeicher, auch wenn die Filmliste dabei automatisch aktualisiert wird.
+- **FEATURE:** Die Lucene-Suche im Tab *Filme* hebt Feldnamen, Operatoren, Phrasen, Bereiche und Klammern farblich hervor. Die Hervorhebung lässt sich in den Einstellungen abschalten. Die Lucene-Hilfe erklärt die Farben.
 - **FEATURE:** Lokalisierte ARTE-Senderlogos im Tab *Filme* zeigen nun zusätzlich die jeweilige Sprachkennung an.
 - **FEATURE:** Via *Filme/Watchlist verwalten...*-Dialog sowie Kontextmenüeinträge unter `Watchlist` können nun für einzelne Themen/Titel Überwachungen eingerichet werden, sodass bei Neuerscheinungen in der Filmliste eine Benachrichtigung eingeblendet wird sowie ein roter Punkt am Glockensymbol im Tab Filme erscheint.
 - **FEATURE:** ARTE Onlinesuche durchsucht nun die Kataloge der Sprachen *Deutsch*, *Französisch*, *Englisch*, *Spanisch*, *Polnisch*, *Italienisch* und *Rumänisch*.
 - **FEATURE:** ARTE-Downloads verwenden in der höchsten Qualitätsstufe bevorzugt H.265 (HEVC) mit H.264 (AVC) als Fallback. Die mittlere und niedrige Qualitätsstufe bevorzugen H.264 (AVC).
 - **FEATURE:** MP4-Downloads mit dem FFmpeg-Standardbefehl werden zunächst als `.mp4.part` gespeichert. Die Zieldatei wird erst nach erfolgreichem Abschluss erstellt oder ersetzt.
 - **FEATURE:** FFmpeg-Speicher-Sets können mit `%arteHlsWithSubtitles` ARTE-HLS-Untertitel in die Video-Datei übernehmen. Die Download-Auflösung bleibt wählbar.
-- **FEATURE(macOS):** Die App nutzt nun wenn vorhanden die Apple Dekompressionsbibliothek für verbesserte Performance.
+- **FEATURE(macOS,Linux):** Die App nutzt nun wenn vorhanden die native Dekompressionsbibliothek für verbesserte Performance.
 - **BUGFIX:** `HQ`-, `UT`- und `Geo`-Spalten-Icons wurden nicht vollständig aus der `Titel`-Spalte ausgeblendet, wenn diese sichtbar waren.
 - **BUGFIX:** Sender-Checkboxliste reagiert nun weniger sensibel auf die Position der Mausklicks.
 - **BUGFIX:** Die App stürzt nicht mehr unter JDK 26 aufgrund der JIde-Bibliothek ab.

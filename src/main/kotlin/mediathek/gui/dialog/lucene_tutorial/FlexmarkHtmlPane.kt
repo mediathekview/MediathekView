@@ -17,10 +17,14 @@
  */
 package mediathek.gui.dialog.lucene_tutorial
 
+import com.formdev.flatlaf.FlatLaf
+import mediathek.gui.tabs.tab_film.search.LuceneSyntaxColors
+import mediathek.gui.tabs.tab_film.search.LuceneSyntaxScanner.Kind
 import org.jsoup.Jsoup
 import java.awt.Color
 import java.io.StringReader
 import javax.swing.JEditorPane
+import javax.swing.SwingUtilities
 import javax.swing.UIManager
 import javax.swing.text.Document
 import javax.swing.text.html.HTMLDocument
@@ -29,13 +33,43 @@ import javax.swing.text.html.StyleSheet
 import kotlin.math.roundToInt
 
 internal class FlexmarkHtmlPane : JEditorPane() {
-    private val editorKit: HTMLEditorKit = createEditorKit()
+    private var htmlEditorKit = createEditorKit()
+    private var darkTheme = FlatLaf.isLafDark()
+    private var sourceHtml: String? = null
 
     init {
         isEditable = false
         contentType = "text/html"
         putClientProperty(HONOR_DISPLAY_PROPERTIES, true)
-        super.editorKit = editorKit
+        installTheme()
+    }
+
+    override fun updateUI() {
+        // Swing calls this during construction too, before any tutorial HTML is loaded.
+        val html = sourceHtml
+        val isDark = FlatLaf.isLafDark()
+        if (html == null || isDark == darkTheme) {
+            super.updateUI()
+            return
+        }
+
+        val scrollPosition = visibleRect
+        val selectionAnchor = caret.mark
+        val selectionLead = caret.dot
+        val selectionVisible = caret.isSelectionVisible
+        super.updateUI()
+        darkTheme = isDark
+        htmlEditorKit = createEditorKit()
+        installTheme()
+        setHtml(html)
+        caret.setDot(selectionAnchor)
+        caret.moveDot(selectionLead)
+        caret.isSelectionVisible = selectionVisible
+        SwingUtilities.invokeLater { scrollRectToVisible(scrollPosition) }
+    }
+
+    private fun installTheme() {
+        editorKit = htmlEditorKit
         background = resolveColor("TextPane.background", "Panel.background", Color.WHITE)
         foreground = resolveColor("TextPane.foreground", "Label.foreground", Color.BLACK)
     }
@@ -46,8 +80,9 @@ internal class FlexmarkHtmlPane : JEditorPane() {
 
         try {
             StringReader(normalizeHtmlForSwing(html)).use { reader ->
-                editorKit.read(reader, document, 0)
+                htmlEditorKit.read(reader, document, 0)
             }
+            sourceHtml = html
             caretPosition = 0
         } catch (ex: Exception) {
             throw IllegalArgumentException("Failed to parse rendered HTML", ex)
@@ -95,6 +130,10 @@ internal class FlexmarkHtmlPane : JEditorPane() {
                 ".inline-code { font-family: Monospaced; background-color: ${codeBackground.toCssColor()}; " +
                     "border: 1px solid ${border.toCssColor()}; padding: 2px 6px; }"
             )
+            for (kind in Kind.entries) {
+                val color = LuceneSyntaxColors.background(kind).toCssColor()
+                addRule(".lucene-syntax-${kind.name.lowercase()} { font-family: Monospaced; background-color: $color; }")
+            }
             addRule("a { color: ${link.toCssColor()}; text-decoration: underline; }")
         }
 
@@ -104,7 +143,7 @@ internal class FlexmarkHtmlPane : JEditorPane() {
     }
 
     private fun createDocument(): Document {
-        val document = editorKit.createDefaultDocument() as HTMLDocument
+        val document = htmlEditorKit.createDefaultDocument() as HTMLDocument
         document.putProperty("IgnoreCharsetDirective", true)
         document.asynchronousLoadPriority = -1
         document.tokenThreshold = Int.MAX_VALUE
