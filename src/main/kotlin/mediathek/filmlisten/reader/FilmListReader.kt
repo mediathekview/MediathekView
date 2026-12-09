@@ -26,9 +26,9 @@ import mediathek.controller.SenderFilmlistLoadApprover
 import mediathek.daten.Country
 import mediathek.daten.DatenFilm
 import mediathek.daten.ListeFilme
+import mediathek.filmlisten.FilmListEtag
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
-import mediathek.filmlisten.FilmListMetadataStore
 import mediathek.mac.MacXzDecoder
 import mediathek.mac.MacXzException
 import mediathek.tool.ProgressMonitorInputStream
@@ -70,12 +70,10 @@ import java.util.Collections
 import java.util.Objects
 
 open class FilmListReader internal constructor(
-    private val writeEtag: (String, String?) -> Unit,
     private val preferNativeXz: Boolean,
     private val openReplayOutput: (Path) -> OutputStream = { Files.newOutputStream(it) },
 ) : AutoCloseable {
-    constructor() : this(FilmListMetadataStore::writeEtag)
-    internal constructor(writeEtag: (String, String?) -> Unit) : this(writeEtag, true)
+    constructor() : this(preferNativeXz = true)
 
     private val progressListeners = mutableListOf<FilmListLoadListener>()
     private val ttc = TrailerTeaserChecker()
@@ -544,15 +542,16 @@ open class FilmListReader internal constructor(
         }
     }
 
-    fun readFilmListe(source: String, listeFilme: ListeFilme, days: Int) {
+    internal fun readFilmListe(source: String, listeFilme: ListeFilme, days: Int): FilmListEtag? {
         val session = ReadSession(listeFilme, days)
+        var etag: FilmListEtag? = null
         try {
             logger.trace("Liste Filme lesen von: {}", source)
             listeFilme.clear()
             notifyStart(source)
 
             if (source.startsWith("http")) {
-                session.processFromWeb(URI(source).toURL())
+                etag = session.processFromWeb(URI(source).toURL())
             } else {
                 session.processFromFile(source)
             }
@@ -565,6 +564,7 @@ open class FilmListReader internal constructor(
         }
 
         notifyFertig(source, listeFilme, session.progress)
+        return etag
     }
 
     private fun parseSeasonAndEpisode(listeFilme: ListeFilme) {
@@ -672,14 +672,14 @@ open class FilmListReader internal constructor(
      *
      * @param source source url as string
      */
-    private fun ReadSession.processFromWeb(source: URL) {
+    private fun ReadSession.processFromWeb(source: URL): FilmListEtag? {
         val request = Request.Builder()
             .url(source)
             .header("MV-Client", buildClientInfo())
             .get()
             .build()
 
-        try {
+        return try {
             MVHttpClient.httpClient.newCall(request).execute().use { response ->
                 response.body.use { body ->
                     if (response.isSuccessful) {
@@ -688,7 +688,6 @@ open class FilmListReader internal constructor(
                             logger.trace("Final Endpoint URL for filmlist: {}", endRequest.url.toString())
                         }
                         val sourceName = source.toString()
-                        writeEtag(sourceName, response.header("ETag"))
                         val progress = progressMonitor(sourceName)
                         if (canUseNativeXz(sourceName)) {
                             readDownloadedArchive(sourceName, body.byteStream(), body.contentLength(), progress)
@@ -697,18 +696,21 @@ open class FilmListReader internal constructor(
                                 readStream(sourceName, it, streaming = true)
                             }
                         }
+                        FilmListEtag(sourceName, response.header("ETag"))
                     } else {
                         logger.warn(
                             "processFromWeb HTTP Response Code: {} for {}",
                             response.code,
                             response.request.url.toUrl(),
                         )
+                        null
                     }
                 }
             }
         } catch (ex: Exception) {
             logger.error("FilmListe: {}", source, ex)
             films.clear()
+            null
         }
     }
 
@@ -747,7 +749,7 @@ open class FilmListReader internal constructor(
                         return
                     }
                     replay.use {
-                        if (!tryNativeXz(TeeInputStream(monitored, replay))) {
+                        if (!tryNativeXz(TeeInputStream(monitored, replay), streaming = true)) {
                             replay.resume(prefix, monitored).use { readStream(source, it, streaming = true) }
                         }
                     }
@@ -775,12 +777,12 @@ open class FilmListReader internal constructor(
         openArchive().use { readStream(source, it) }
     }
 
-    private fun ReadSession.tryNativeXz(input: InputStream): Boolean {
+    private fun ReadSession.tryNativeXz(input: InputStream, streaming: Boolean = false): Boolean {
         var metadata: Pair<String, String>? = null
         try {
             val decoded = checkNotNull(MacXzDecoder.open(input))
             decoded.use {
-                parseStream(it) { date, id -> metadata = date to id }
+                parseStream(it, streaming) { date, id -> metadata = date to id }
             }
         } catch (error: Exception) {
             if (generateSequence<Throwable>(error) { it.cause }
@@ -836,18 +838,19 @@ open class FilmListReader internal constructor(
 
     private fun ReadSession.readStream(source: String, stream: InputStream, streaming: Boolean = false) {
         selectDecompressor(source, stream, streaming).use {
-            parseStream(it) { date, id -> publishMetadata(date, id) }
+            parseStream(it, streaming) { date, id -> publishMetadata(date, id) }
         }
     }
 
     private fun ReadSession.parseStream(
         decoded: InputStream,
+        streaming: Boolean,
         updateMetadata: (String, String) -> Unit,
     ) {
         JsonFactory().createParser(ObjectReadContext.empty(), decoded).use { parser ->
             readData(parser, updateMetadata)
-            if (decoded is StreamingXzInputStream && !parser.isClosed) {
-                // Finish reading the XZ footer and HTTP body after the JSON object ends.
+            if (streaming && !parser.isClosed) {
+                // Finish reading the HTTP body and any archive footer after the JSON object ends.
                 val _ = decoded.transferTo(OutputStream.nullOutputStream())
             }
         }

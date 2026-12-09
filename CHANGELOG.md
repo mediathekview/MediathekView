@@ -24,6 +24,7 @@
 - **BUGFIX:** Beim ersten Start führt *Weiter* bei leerem VLC-Pfad direkt zur Programmset-Auswahl, ohne erneut nach VLC zu fragen.
 - **BUGFIX:** Die Auswahl des Filters *Nur High-Quality-Filme(HQ) anzeigen* überschreibt nicht mehr die Voreinstellung der Programmsets.
 - **BUGFIX:** FFmpeg-Speicher-Sets, die mit `%u` nur Untertitel herunterladen, akzeptieren auch kleine Untertiteldateien.
+- **BUGFIX:** Nach einem unterbrochenen Filmlisten-Download kann die Aktualisierung erneut gestartet werden, ohne dass fälschlich „Es ist keine aktuellere Filmliste verfügbar“ angezeigt wird.
 - viele interne Änderungen
 
 # **15.0.0**

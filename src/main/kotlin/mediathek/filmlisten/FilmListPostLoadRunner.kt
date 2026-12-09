@@ -34,13 +34,14 @@ internal class FilmListPostLoadRunner(
     fun start(
         persistFilmList: Boolean,
         presenter: FilmListLoadPresenter,
+        etag: FilmListEtag? = null,
         notifyFinished: (FilmListLoadProgress) -> Unit,
     ) {
         scope.launch {
             var completionProgress: FilmListLoadProgress? = null
             try {
                 presenter.withStatusBarWidgets { widgets ->
-                    buildPostLoadWorkerChain(persistFilmList, widgets)
+                    buildPostLoadWorkerChain(persistFilmList, etag, widgets)
                 }
                 completionProgress = FilmListLoadProgress.completed(failed = false)
             } catch (ex: CancellationException) {
@@ -60,7 +61,11 @@ internal class FilmListPostLoadRunner(
         }
     }
 
-    private suspend fun buildPostLoadWorkerChain(persistFilmList: Boolean, widgets: FilmListStatusBarWidgets) =
+    private suspend fun buildPostLoadWorkerChain(
+        persistFilmList: Boolean,
+        etag: FilmListEtag?,
+        widgets: FilmListStatusBarWidgets,
+    ) =
         FilmlistPostLoadTasks(
             filmCatalog,
             abos,
@@ -68,7 +73,7 @@ internal class FilmListPostLoadRunner(
             widgets.label,
             widgets.progressBar,
             widgets.host,
-        ).run(persistFilmList)
+        ).run(persistFilmList, etag)
 
     private companion object {
         private val logger = LogManager.getLogger(FilmListPostLoadRunner::class.java)

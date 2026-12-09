@@ -39,6 +39,7 @@ internal data class FilmListImportOutcome(
     val result: FilmListImportResult,
     val oldFilmUrlKeys: Set<String> = emptySet(),
     val importedDiffList: ListeFilme = ListeFilme(),
+    val etag: FilmListEtag? = null,
 )
 
 internal interface FilmListImportFeedback {
@@ -75,6 +76,7 @@ internal interface FilmListImporter {
 internal class FilmListImportService(
     private val feedback: FilmListImportFeedback,
     progressListener: FilmListLoadListener,
+    private val filmListUrl: (FilmListDownloadType) -> String = StandardLocations::getFilmListUrl,
 ) : FilmListImporter {
     private val filmListReader = FilmListReader()
 
@@ -99,12 +101,16 @@ internal class FilmListImportService(
             listeFilme.clear()
         }
 
-        val diffList = ListeFilme()
-        return FilmListImportOutcome(
-            result = importFromUrlSynchronously(listeFilme, diffList, days).toImportResult(),
-            oldFilmUrlKeys = oldFilmUrlKeys,
-            importedDiffList = diffList,
-        )
+        if (listeFilme.isNotEmpty() && listeFilme.metaData.canUseDiffList()) {
+            val diffList = ListeFilme()
+            val diff = importFilmList(filmListUrl(FilmListDownloadType.DIFF_ONLY), diffList, days, oldFilmUrlKeys)
+            if (diff.result == FilmListImportResult.SUCCESS) {
+                return diff.copy(importedDiffList = diffList)
+            }
+        }
+
+        listeFilme.clear()
+        return importFilmList(filmListUrl(FilmListDownloadType.FULL), listeFilme, days, oldFilmUrlKeys)
     }
 
     override fun importFromFile(
@@ -119,10 +125,7 @@ internal class FilmListImportService(
 
         val oldFilmUrlKeys = prepareImport()
         listeFilme.clear()
-        return FilmListImportOutcome(
-            result = urlLaden(pfad, listeFilme, days).toImportResult(),
-            oldFilmUrlKeys = oldFilmUrlKeys,
-        )
+        return importFilmList(pfad, listeFilme, days, oldFilmUrlKeys)
     }
 
     override fun importAdditionalFromFile(
@@ -131,29 +134,17 @@ internal class FilmListImportService(
         oldFilmUrlKeys: Set<String>,
     ): FilmListImportOutcome {
         val importedList = ListeFilme()
-        return FilmListImportOutcome(
-            result = urlLaden(pfad, importedList, days).toImportResult(),
-            oldFilmUrlKeys = oldFilmUrlKeys,
-            importedDiffList = importedList,
-        )
+        return importFilmList(pfad, importedList, days, oldFilmUrlKeys).copy(importedDiffList = importedList)
     }
 
     override fun reloadSavedFilmList(listeFilme: ListeFilme, days: Int) {
         listeFilme.clear()
         FilmListReader().use { reader ->
-            reader.readFilmListe(StandardLocations.getFilmlistFilePathString(), listeFilme, days)
+            val _ = reader.readFilmListe(StandardLocations.getFilmlistFilePathString(), listeFilme, days)
         }
     }
 
-    /**
-     * Determine whether we want to perform a remote update check.
-     * This will be done if:
-     * 1. don´t have film entries
-     * 2. dateiUrl is either empty or string starts with http
-     * 3. our filmlist is old enough that we dont use diff list - we dont check them.
-     *
-     * @return true if we need to load a new list, false if we should not load a remote list
-     */
+    /** Check the remote source when a catalog is already loaded. */
     private fun performUpdateCheck(listeFilme: ListeFilme, dateiUrl: String): Boolean {
         if (listeFilme.isEmpty()) {
             return true
@@ -163,7 +154,7 @@ internal class FilmListImportService(
         // or somebody put a web adress into the text field
         if (dateiUrl.isEmpty() || dateiUrl.startsWith("http")) {
             val remoteSource = dateiUrl.ifEmpty {
-                StandardLocations.getFilmListUrl(
+                filmListUrl(
                     if (listeFilme.metaData.canUseDiffList()) FilmListDownloadType.DIFF_ONLY else FilmListDownloadType.FULL,
                 )
             }
@@ -178,10 +169,9 @@ internal class FilmListImportService(
         logger.trace("hasNewRemoteFilmList()")
         val showDialogs = FilmListUpdateType.fromConfig() != FilmListUpdateType.AUTOMATIC
 
-        val filmListUrl = sourceUrl.toHttpUrl()
         val storedEtag = FilmListMetadataStore.readEtag(sourceUrl)
         val requestBuilder = Request.Builder()
-            .url(filmListUrl)
+            .url(sourceUrl.toHttpUrl())
             .head()
         if (!storedEtag.isNullOrBlank()) {
             requestBuilder.header("If-None-Match", storedEtag)
@@ -228,46 +218,25 @@ internal class FilmListImportService(
         return result
     }
 
-    private fun importFromUrlSynchronously(listeFilme: ListeFilme, listeFilmeDiff: ListeFilme, days: Int): Boolean {
-        if (listeFilme.isEmpty() || !listeFilme.metaData.canUseDiffList()) {
-            return ladeKompletteListe(listeFilme, days)
-        }
-
-        if (ladeDiffListe(listeFilmeDiff, days)) {
-            return true
-        }
-
-        listeFilmeDiff.clear()
-        return ladeKompletteListe(listeFilme, days)
-    }
-
-    private fun ladeKompletteListe(listeFilme: ListeFilme, days: Int): Boolean {
-        listeFilme.clear()
-        return urlLaden(StandardLocations.getFilmListUrl(FilmListDownloadType.FULL), listeFilme, days)
-    }
-
-    private fun ladeDiffListe(listeFilmeDiff: ListeFilme, days: Int): Boolean =
-        urlLaden(StandardLocations.getFilmListUrl(FilmListDownloadType.DIFF_ONLY), listeFilmeDiff, days) &&
-            listeFilmeDiff.isNotEmpty()
-
-    private fun urlLaden(dateiUrl: String, listeFilme: ListeFilme, days: Int): Boolean {
-        var ret = false
+    private fun importFilmList(
+        source: String,
+        films: ListeFilme,
+        days: Int,
+        oldFilmUrlKeys: Set<String>,
+    ): FilmListImportOutcome {
         try {
-            if (dateiUrl.isNotEmpty()) {
-                logger.trace("Filmliste laden von: {}", dateiUrl)
-                filmListReader.readFilmListe(dateiUrl, listeFilme, days)
-                if (listeFilme.isNotEmpty()) {
-                    ret = true
+            if (source.isNotEmpty()) {
+                logger.trace("Filmliste laden von: {}", source)
+                val etag = filmListReader.readFilmListe(source, films, days)
+                if (films.isNotEmpty()) {
+                    return FilmListImportOutcome(FilmListImportResult.SUCCESS, oldFilmUrlKeys, etag = etag)
                 }
             }
         } catch (ex: Exception) {
-            logger.error("urlLaden", ex)
+            logger.error("Filmliste laden von: {}", source, ex)
         }
-        return ret
+        return FilmListImportOutcome(FilmListImportResult.FAILURE, oldFilmUrlKeys)
     }
-
-    private fun Boolean.toImportResult(): FilmListImportResult =
-        if (this) FilmListImportResult.SUCCESS else FilmListImportResult.FAILURE
 
     private companion object {
         private val logger = LogManager.getLogger(FilmListImportService::class.java)

@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer
 import mediathek.controller.SenderFilmlistLoadApprover
 import mediathek.daten.DatenFilm
 import mediathek.daten.ListeFilme
+import mediathek.filmlisten.FilmListEtag
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
 import org.junit.jupiter.api.AfterEach
@@ -218,18 +219,16 @@ class FilmListReaderTest {
         val file = Files.write(tempDir.resolve("filmlist.$extension"), bytes).toString()
         val local = ListeFilme()
         val remote = ListeFilme()
-        val etags = mutableMapOf<String, String?>()
         val listener = RecordingProgressListener()
-        FilmListReader(writeEtag = { source, etag -> etags[source] = etag }, preferNativeXz = false).use { reader ->
+        FilmListReader(preferNativeXz = false).use { reader ->
             reader.addProgressListener(listener)
-            reader.readFilmListe(file, local, 0)
+            assertNull(reader.readFilmListe(file, local, 0))
             withHttpFilmList(extension, serve = { exchange ->
                 exchange.responseHeaders.set("ETag", "\"same-catalog\"")
                 exchange.sendResponseHeaders(200, bytes.size.toLong())
                 exchange.responseBody.write(bytes)
             }) { url ->
-                reader.readFilmListe(url, remote, 0)
-                assertEquals(mapOf(url to "\"same-catalog\""), etags)
+                assertEquals(FilmListEtag(url, "\"same-catalog\""), reader.readFilmListe(url, remote, 0))
                 assertEquals(listOf(file, url), listener.startedSources)
                 assertEquals(listOf(file, url), listener.finishedSources)
                 assertEquals(listOf(100, 100), listener.finished.map { it.progress })
@@ -261,7 +260,7 @@ class FilmListReaderTest {
         }.toByteArray()
         val file = Files.write(tempDir.resolve("concatenated.xz"), archive)
         val requests = AtomicInteger()
-        FilmListReader { _, _ -> }.use { reader ->
+        FilmListReader().use { reader ->
             val local = ListeFilme()
             reader.readFilmListe(file.toString(), local, 0)
             assertEquals(titles, local.map { it.title })
@@ -290,7 +289,7 @@ class FilmListReaderTest {
         val finalChunk = filmEntry("", "", "Second") + "}"
         val films = ListeFilme()
 
-        val reader = object : FilmListReader({ _, _ -> }, preferNativeXz = false) {
+        val reader = object : FilmListReader(preferNativeXz = false) {
             override fun parseWebsiteLink(jp: JsonParser, datenFilm: DatenFilm) {
                 if (datenFilm.title == "First") firstRowParsed.countDown()
                 super.parseWebsiteLink(jp, datenFilm)
@@ -344,7 +343,7 @@ class FilmListReaderTest {
         val parsedBeforeTail = AtomicBoolean()
         val films = ListeFilme()
         val requests = AtomicInteger()
-        val reader = object : FilmListReader({ _, _ -> }) {
+        val reader = object : FilmListReader() {
             override fun parseWebsiteLink(jp: JsonParser, datenFilm: DatenFilm) {
                 if (datenFilm.title == "First") firstFilm.countDown()
                 super.parseWebsiteLink(jp, datenFilm)
@@ -384,7 +383,7 @@ class FilmListReaderTest {
         val third = filmEntry("", "", "Third") + "}"
         val films = ListeFilme()
 
-        val reader = object : FilmListReader({ _, _ -> }, preferNativeXz = true, openReplayOutput = { path ->
+        val reader = object : FilmListReader(preferNativeXz = true, openReplayOutput = { path ->
             val file = Files.newOutputStream(path)
             object : OutputStream() {
                 override fun write(value: Int) = write(byteArrayOf(value.toByte()), 0, 1)

@@ -217,7 +217,7 @@ class DownloadAndQuitRunner(
         logger.info("Reading local filmlist cache...")
         FilmListReader().use { reader ->
             val numDays = ApplicationConfiguration.getInstance().filmListLoadNumDays
-            reader.readFilmListe(StandardLocations.getFilmlistFilePathString(), filmCatalog.allFilms, numDays)
+            val _ = reader.readFilmListe(StandardLocations.getFilmlistFilePathString(), filmCatalog.allFilms, numDays)
         }
     }
 

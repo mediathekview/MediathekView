@@ -287,10 +287,8 @@ class FilmListLoadCoordinator(
                 return@launch
             }
             finishImport(
-                failed = outcome.result != FilmListImportResult.SUCCESS,
+                outcome,
                 persistAfterLoad,
-                outcome.oldFilmUrlKeys,
-                outcome.importedDiffList,
                 operation,
             )
         }
@@ -307,18 +305,17 @@ class FilmListLoadCoordinator(
     }
 
     private fun finishImport(
-        failed: Boolean,
+        outcome: FilmListImportOutcome,
         persistAfterLoad: Boolean,
-        oldFilmUrlKeys: Set<String>,
-        diffListe: ListeFilme,
         operation: FilmListLoadOperation,
     ) {
         // Abos eintragen in der gesamten Liste vor Blacklist da das nur beim Ändern der Filmliste oder
         // beim Ändern von Abos gemacht wird
 
         logger.debug("finishImport()")
+        val failed = outcome.result != FilmListImportResult.SUCCESS
         val listeFilme = filmCatalog.allFilms
-        FilmListImportApplier.applyImportedFilms(listeFilme, diffListe, oldFilmUrlKeys)
+        FilmListImportApplier.applyImportedFilms(listeFilme, outcome.importedDiffList, outcome.oldFilmUrlKeys)
 
         val persistFilmList = if (failed) restoreSavedFilmListAfterFailure(listeFilme) else persistAfterLoad
 
@@ -328,7 +325,7 @@ class FilmListLoadCoordinator(
         logger.info("")
 
         MessageBus.messageBus.publish(FilmListReadStopEvent())
-        startPostLoadWork(persistFilmList, operation, failed)
+        startPostLoadWork(persistFilmList, operation, failed, outcome.etag)
     }
 
     private fun restoreSavedFilmListAfterFailure(listeFilme: ListeFilme): Boolean {
@@ -360,9 +357,10 @@ class FilmListLoadCoordinator(
         persistFilmList: Boolean,
         operation: FilmListLoadOperation,
         failed: Boolean = false,
+        etag: FilmListEtag? = null,
     ) {
         operation.startPostLoad()
-        postLoadRunner.start(persistFilmList, presenter) { progress ->
+        postLoadRunner.start(persistFilmList, presenter, etag) { progress ->
             finishLoad(progress.copy(failed = progress.failed || failed), operation)
         }
     }

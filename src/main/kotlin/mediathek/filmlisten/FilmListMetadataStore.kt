@@ -27,6 +27,9 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.util.*
 
+/** A missing header clears the cached ETag once the downloaded catalog is saved. */
+internal data class FilmListEtag(val sourceUrl: String, val value: String?)
+
 object FilmListMetadataStore {
     private const val COMMENT = "MediathekView filmlist metadata"
     private const val ETAG_PREFIX = "etag."

@@ -85,7 +85,7 @@ class StartupFilmlistLoader(
         try {
             FilmListReader().use { reader ->
                 val loadNumDays = ApplicationConfiguration.getInstance().filmListLoadNumDays
-                reader.readFilmListe(StandardLocations.getFilmlistFilePathString(), filmCatalog.allFilms, loadNumDays)
+                val _ = reader.readFilmListe(StandardLocations.getFilmlistFilePathString(), filmCatalog.allFilms, loadNumDays)
             }
         } finally {
             MessageBus.messageBus.publishAsync(FilmListReadStopEvent())

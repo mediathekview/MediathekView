@@ -1,12 +1,15 @@
 package mediathek.filmlisten
 
+import com.sun.net.httpserver.HttpServer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import mediathek.config.StandardLocations
 import mediathek.controller.SenderFilmlistLoadApprover
+import mediathek.daten.ListeFilme
 import mediathek.daten.abo.AboServices
 import mediathek.daten.blacklist.BlacklistServices
+import mediathek.filmlisten.reader.FilmListReader
 import mediathek.tool.MessageBus
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.*
@@ -14,8 +17,18 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.api.parallel.ResourceLock
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
+import org.tukaani.xz.LZMA2Options
+import org.tukaani.xz.XZOutputStream
+import java.io.ByteArrayOutputStream
+import java.net.InetSocketAddress
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
+import java.time.format.DateTimeFormatter
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -41,6 +54,134 @@ class FilmListLoadCoordinatorTest {
         StandardLocations.portableBaseDirectory = previousPortableBaseDirectory
         SenderFilmlistLoadApprover.senderSet.clear()
         SenderFilmlistLoadApprover.senderSet.addAll(approvedSenders)
+    }
+
+    @ParameterizedTest
+    @EnumSource(FilmListDownloadType::class)
+    fun `interrupted download can be retried and publishes its ETag only on save`(type: FilmListDownloadType) = runBlocking {
+        val date = if (type == FilmListDownloadType.DIFF_ONLY) {
+            LocalDate.now().atTime(12, 0).format(DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm"))
+        } else {
+            "15.05.2026, 12:00"
+        }
+        val savedPath = Path.of(StandardLocations.getFilmlistFilePathString())
+        val previousCatalog = filmListPayload(date, filmEntry("Old title"))
+        Files.writeString(savedPath, previousCatalog)
+        val filmCatalog = FilmCatalog()
+        FilmListReader().use { assertNull(it.readFilmListe(savedPath.toString(), filmCatalog.allFilms, 0)) }
+
+        val archive = ByteArrayOutputStream().also { bytes ->
+            XZOutputStream(bytes, LZMA2Options()).use {
+                it.write(filmListPayload(date, filmEntry()).encodeToByteArray())
+            }
+        }.toByteArray()
+        val interrupted = AtomicBoolean(true)
+        val gets = ConcurrentLinkedQueue<FilmListDownloadType>()
+        val headEtags = ConcurrentLinkedQueue<String>()
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val oldEtag = "\"old\""
+        val newEtag = "\"new\""
+        try {
+            fun path(downloadType: FilmListDownloadType) = "/${downloadType.name}.xz"
+            fun url(downloadType: FilmListDownloadType) = "http://127.0.0.1:${server.address.port}${path(downloadType)}"
+            for (downloadType in FilmListDownloadType.entries) {
+                server.createContext(path(downloadType)) { exchange ->
+                    exchange.use {
+                        exchange.responseHeaders.set("ETag", newEtag)
+                        if (exchange.requestMethod == "HEAD") {
+                            val sentEtag = exchange.requestHeaders.getFirst("If-None-Match").orEmpty()
+                            headEtags.add(sentEtag)
+                            exchange.sendResponseHeaders(if (sentEtag == newEtag) 304 else 200, -1)
+                        } else {
+                            gets.add(downloadType)
+                            exchange.sendResponseHeaders(200, archive.size.toLong())
+                            // Cut off the XZ footer after sending the new ETag and catalog data.
+                            val size = if (interrupted.get()) archive.size - 12 else archive.size
+                            exchange.responseBody.write(archive, 0, size)
+                            exchange.responseBody.flush()
+                        }
+                    }
+                }
+                FilmListMetadataStore.writeEtag(url(downloadType), oldEtag)
+            }
+            server.start()
+            val presenter = BlockingFilmListLoadPresenter()
+            val importer = FilmListImportService(presenter, object : FilmListLoadListener {}, ::url)
+            val loader = FilmListLoadCoordinator(
+                filmCatalog, AboServices(filmCatalog.allFilms), BlacklistServices(filmCatalog), importer,
+            )
+            suspend fun load(): FilmListLoadResult = withTimeout(10.seconds) {
+                loader.startFilmlistLoad("", immerNeuLaden = false).completion.await()
+            }
+
+            assertTrue(load().failed)
+            val firstGets = if (type == FilmListDownloadType.DIFF_ONLY) {
+                listOf(type, FilmListDownloadType.FULL)
+            } else {
+                listOf(type)
+            }
+            assertEquals(firstGets, gets.toList())
+            assertEquals(listOf("Old title"), filmCatalog.allFilms.map { it.title })
+            assertEquals(previousCatalog, Files.readString(savedPath))
+            for (downloadType in FilmListDownloadType.entries) {
+                assertEquals(oldEtag, FilmListMetadataStore.readEtag(url(downloadType)))
+            }
+
+            interrupted.set(false)
+            loader.setLoadPresenter(presenter)
+            val retry = loader.startFilmlistLoad("", immerNeuLaden = false)
+            try {
+                presenter.awaitEntered()
+                assertEquals(firstGets + type, gets.toList())
+                assertEquals(oldEtag, FilmListMetadataStore.readEtag(url(type)))
+                assertEquals(previousCatalog, Files.readString(savedPath))
+            } finally {
+                presenter.release()
+            }
+            assertFalse(withTimeout(10.seconds) { retry.completion.await() }.failed)
+            assertEquals(newEtag, FilmListMetadataStore.readEtag(url(type)))
+            val saved = ListeFilme()
+            FilmListReader().use { assertNull(it.readFilmListe(savedPath.toString(), saved, 0)) }
+            val expectedTitles = if (type == FilmListDownloadType.DIFF_ONLY) {
+                setOf("Old title", "New title")
+            } else {
+                setOf("New title")
+            }
+            assertEquals(expectedTitles, saved.map { it.title }.toSet())
+            for (downloadType in FilmListDownloadType.entries - type) {
+                assertEquals(oldEtag, FilmListMetadataStore.readEtag(url(downloadType)))
+            }
+
+            assertFalse(load().failed)
+            assertEquals(firstGets + type, gets.toList())
+            assertEquals(listOf(oldEtag, oldEtag, newEtag), headEtags.toList())
+            assertEquals(1, presenter.noUpdateAvailableCount.get())
+        } finally {
+            server.stop(0)
+        }
+    }
+
+    @Test
+    fun `failed catalog save leaves the previous ETag in place`() = runBlocking {
+        val source = "https://example.test/filmlist.xz"
+        FilmListMetadataStore.writeEtag(source, "\"old\"")
+        val savedPath = Path.of(StandardLocations.getFilmlistFilePathString())
+        Files.createDirectory(savedPath)
+        Files.writeString(savedPath.resolve("existing"), "Blocks replacement with a file")
+        val filmCatalog = FilmCatalog()
+        val catalog = writeFilmList(filmEntry())
+        FilmListReader().use { assertNull(it.readFilmListe(catalog.toString(), filmCatalog.allFilms, 0)) }
+        val importer = RecordingFilmListImporter(
+            FilmListImportOutcome(FilmListImportResult.SUCCESS, etag = FilmListEtag(source, "\"new\"")),
+        )
+        val loader = FilmListLoadCoordinator(
+            filmCatalog, AboServices(filmCatalog.allFilms), BlacklistServices(filmCatalog), importer,
+        )
+        val result = withTimeout(10.seconds) {
+            loader.startFilmlistLoad("", immerNeuLaden = false).completion.await()
+        }
+        assertTrue(result.failed)
+        assertEquals("\"old\"", FilmListMetadataStore.readEtag(source))
     }
 
     @Test
@@ -324,22 +465,20 @@ class FilmListLoadCoordinatorTest {
 
     private fun writeFilmList(vararg entries: String): Path {
         val file = tempDir.resolve("progress.json")
-        Files.writeString(
-            file,
-            buildString {
-                append("{")
-                append("\"Filmliste\":[\"\",\"15.05.2026, 12:00\",\"\",\"\",\"test-list\"],")
-                append("\"Filmliste\":[\"\"],")
-                append(entries.joinToString(","))
-                append("}")
-            },
-        )
+        Files.writeString(file, filmListPayload("15.05.2026, 12:00", *entries))
         return file
     }
 
-    private fun filmEntry(): String {
+    private fun filmListPayload(date: String, vararg entries: String): String = buildString {
+        append("{")
+        append("\"Filmliste\":[\"\",\"$date\",\"\",\"\",\"test-list\"],")
+        append("\"Filmliste\":[\"\"],")
+        append(entries.joinToString(","))
+        append("}")
+    }
+
+    private fun filmEntry(title: String = "New title"): String {
         val sender = "APPROVED"
-        val title = "New title"
         return listOf(
             sender,
             "New",

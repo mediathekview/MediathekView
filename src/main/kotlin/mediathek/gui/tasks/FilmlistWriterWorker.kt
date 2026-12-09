@@ -26,17 +26,19 @@ import kotlinx.coroutines.swing.Swing
 import kotlinx.coroutines.withContext
 import mediathek.config.StandardLocations.getFilmlistFilePathString
 import mediathek.daten.ListeFilme
+import mediathek.filmlisten.FilmListEtag
+import mediathek.filmlisten.FilmListMetadataStore
 import mediathek.filmlisten.writer.FilmListWriter
 import javax.swing.JLabel
 import javax.swing.JProgressBar
 import kotlin.math.roundToInt
 
-class FilmlistWriterWorker(
+internal class FilmlistWriterWorker(
     private val films: ListeFilme,
     private val progLabel: JLabel,
     private val progressBar: JProgressBar,
 ) {
-    suspend fun run() = coroutineScope {
+    suspend fun run(etag: FilmListEtag?) = coroutineScope {
         val progressUpdates = Channel<Int>(Channel.CONFLATED)
         val progressJob = launch(Dispatchers.Swing) {
             for (progress in progressUpdates) {
@@ -59,6 +61,7 @@ class FilmlistWriterWorker(
                         progressUpdates.trySend(progress)
                     }
                 }
+                etag?.let { FilmListMetadataStore.writeEtag(it.sourceUrl, it.value) }
             }
             progressUpdates.trySend(100)
         } finally {

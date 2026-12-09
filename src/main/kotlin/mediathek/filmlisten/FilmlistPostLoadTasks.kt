@@ -39,7 +39,7 @@ class FilmlistPostLoadTasks(
     private val progressBar: JProgressBar,
     private val host: FilmListIndexingHost? = null,
 ) {
-    suspend fun run(persistFilmList: Boolean) {
+    internal suspend fun run(persistFilmList: Boolean, etag: FilmListEtag?) {
         RefreshAboWorker(abos, label, progressBar).execute()
         BlacklistFilterWorker(blacklist, label, progressBar).execute()
 
@@ -50,7 +50,7 @@ class FilmlistPostLoadTasks(
         CommonStatsEvaluationTask(filmCatalog).run()
 
         if (persistFilmList) {
-            FilmlistWriterWorker(filmCatalog.allFilms, label, progressBar).run()
+            FilmlistWriterWorker(filmCatalog.allFilms, label, progressBar).run(etag)
         }
         if (filmCatalog.filteredFilms is IndexedFilmList) {
             LuceneIndexWorker(filmCatalog, label, progressBar, host).execute()
