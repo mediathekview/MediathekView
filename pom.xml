@@ -110,7 +110,7 @@
         <okhttp.version>5.5.1</okhttp.version>
         <picocli.version>4.7.7</picocli.version>
         <radiance.version>9.0.0</radiance.version>
-        <sqlite-jdbc.version>3.54.1.0</sqlite-jdbc.version>
+        <sqlite-jdbc.version>3.55.0.0</sqlite-jdbc.version>
         <sqlite.cleanup.phase>none</sqlite.cleanup.phase>
         <sqlite.copy.excludeArtifactIds/>
         <sqlite.native.exclude.01>__unused__</sqlite.native.exclude.01>
