@@ -24,7 +24,6 @@ import mediathek.daten.FilmResolution
 import mediathek.gui.tabs.tab_film.table.FilmTableModelBinding
 import mediathek.tool.NoSelectionErrorDialog
 import java.awt.Component
-import java.util.*
 
 class FilmSelectionController(private val host: Host) {
     interface Host {
@@ -53,22 +52,21 @@ class FilmSelectionController(private val host: Host) {
                 ""
             }
 
-            getCurrentlySelectedFilm().ifPresent { film ->
+            getCurrentlySelectedFilm()?.let { film ->
                 host.startFilmWithProgram(pSet, film, resolution)
             }
         }
     }
 
-    fun getFilm(tableRow: Int): Optional<DatenFilm> {
-        return Optional.ofNullable(host.tableBinding().filmAtViewRow(tableRow))
-    }
+    fun getFilm(tableRow: Int): DatenFilm? =
+        host.tableBinding().filmAtViewRow(tableRow)
 
-    fun getCurrentlySelectedFilm(): Optional<DatenFilm> {
+    fun getCurrentlySelectedFilm(): DatenFilm? {
         val selectedTableRow = host.tableBinding().table.selectedRow
         return if (selectedTableRow != -1) {
-            Optional.ofNullable(host.tableBinding().filmAtViewRow(selectedTableRow))
+            host.tableBinding().filmAtViewRow(selectedTableRow)
         } else {
-            Optional.empty()
+            null
         }
     }
 
@@ -81,6 +79,6 @@ class FilmSelectionController(private val host: Host) {
     }
 
     fun updateFilmData() {
-        host.updateCurrentFilm(getCurrentlySelectedFilm().orElse(null))
+        host.updateCurrentFilm(getCurrentlySelectedFilm())
     }
 }

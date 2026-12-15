@@ -33,7 +33,6 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.util.*
-import java.util.function.BiConsumer
 import java.util.zip.ZipFile
 import javax.swing.JFrame
 import javax.swing.JOptionPane
@@ -110,7 +109,6 @@ object GuiFunktionenProgramme {
      *
      * @return Pfad als String
      */
-    @JvmStatic
     fun getMusterPfadVlc(): String {
         var pfad = ""
         try {
@@ -142,7 +140,6 @@ object GuiFunktionenProgramme {
      *
      * @return Pfad als String
      */
-    @JvmStatic
     fun getMusterPfadFFmpeg(): String {
         var pfad = ""
         try {
@@ -171,7 +168,7 @@ object GuiFunktionenProgramme {
         programSets: ProgramSetRepository,
         pSet: ListePset?,
         setVersion: Boolean,
-        programSetExporter: BiConsumer<Array<DatenPset>, String>,
+        programSetExporter: ProgramSetExporter,
     ): Boolean {
         if (pSet == null) {
             JOptionPane.showMessageDialog(
@@ -397,8 +394,8 @@ object GuiFunktionenProgramme {
             return true
         }
 
-        val lowerUrl = url.lowercase(Locale.getDefault())
-        val lowerPrefixes = prefixes.lowercase(Locale.getDefault())
+        val lowerUrl = url.lowercase(Locale.ROOT)
+        val lowerPrefixes = prefixes.lowercase(Locale.ROOT)
 
         val prefixesLen = lowerPrefixes.length
         var tokenStart = 0
@@ -430,8 +427,8 @@ object GuiFunktionenProgramme {
             return true
         }
 
-        val lowerUrl = url.lowercase(Locale.getDefault())
-        val lowerSuffixes = suffixes.lowercase(Locale.getDefault())
+        val lowerUrl = url.lowercase(Locale.ROOT)
+        val lowerSuffixes = suffixes.lowercase(Locale.ROOT)
 
         val urlLen = lowerUrl.length
         val suffixesLen = lowerSuffixes.length

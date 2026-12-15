@@ -19,6 +19,7 @@ package mediathek.daten.watchlist
 
 import mediathek.tool.FileUtils
 import mediathek.tool.sql.SqlDatabaseConfig
+import mediathek.tool.sql.inTransaction
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.Connection
@@ -325,21 +326,6 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
 
     private fun openConnection(databasePath: Path): Connection =
         SqlDatabaseConfig.createDataSource(databasePath, SqlDatabaseConfig.Profile.WATCHLIST).connection
-
-    private fun <T> Connection.inTransaction(block: () -> T): T {
-        val previousAutoCommit = autoCommit
-        autoCommit = false
-        return try {
-            val result = block()
-            commit()
-            result
-        } catch (exception: Exception) {
-            rollback()
-            throw exception
-        } finally {
-            autoCommit = previousAutoCommit
-        }
-    }
 
     private inline fun <T> protectedLoad(path: Path, operation: () -> T): T =
         try {

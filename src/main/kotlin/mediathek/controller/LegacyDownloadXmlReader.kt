@@ -19,7 +19,6 @@
 package mediathek.controller
 
 import mediathek.daten.DatenDownload
-import javax.xml.stream.XMLStreamConstants
 import javax.xml.stream.XMLStreamException
 import javax.xml.stream.XMLStreamReader
 
@@ -71,16 +70,10 @@ internal object LegacyDownloadXmlReader {
     fun read(parser: XMLStreamReader): DatenDownload {
         val download = DatenDownload()
 
-        while (parser.hasNext()) {
-            val event = parser.next()
-            if (event == XMLStreamConstants.END_ELEMENT && parser.localName == DatenDownload.TAG) {
-                break
-            }
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                val index = indexByXmlName[parser.localName] ?: -1
-                if (index in 0 until DownloadColumn.COUNT) {
-                    download.applyLegacyColumn(index, parser.elementText)
-                }
+        parser.readElement(DatenDownload.TAG, download) { name, target ->
+            val index = indexByXmlName[name] ?: -1
+            if (index in 0 until DownloadColumn.COUNT) {
+                target.applyLegacyColumn(index, parser.elementText)
             }
         }
 

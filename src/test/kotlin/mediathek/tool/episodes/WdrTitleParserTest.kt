@@ -26,53 +26,53 @@ class WdrTitleParserTest {
     @Test
     fun testParenthesizedSlashNotation() {
         val title = "Tatort Dortmund (S03/E07)"
-        val result = manager.parse("WDR", title)
-        assertTrue(result.isPresent, "Should detect parenthesized slash notation")
-        assertEquals(3, result.get().season)
-        assertEquals(7, result.get().episode)
+        val result = manager.parseOrNull("WDR", title)
+        assertNotNull(result, "Should detect parenthesized slash notation")
+        assertEquals(3, result!!.season)
+        assertEquals(7, result.episode)
     }
 
     @Test
     fun testParenthesizedContinuousNotation() {
         val title = "WDR Lokalzeit (S04E12) Spezial"
-        val result = manager.parse("WDR", title)
-        assertTrue(result.isPresent, "Should detect parenthesized continuous notation")
-        assertEquals(4, result.get().season)
-        assertEquals(12, result.get().episode)
+        val result = manager.parseOrNull("WDR", title)
+        assertNotNull(result, "Should detect parenthesized continuous notation")
+        assertEquals(4, result!!.season)
+        assertEquals(12, result.episode)
     }
 
     @Test
     fun testInlineSlashNotation() {
         val title = "Sport inside S05/E03 Bericht"
-        val result = manager.parse("WDR", title)
-        assertTrue(result.isPresent, "Should detect inline slash notation")
-        assertEquals(5, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("WDR", title)
+        assertNotNull(result, "Should detect inline slash notation")
+        assertEquals(5, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testInlineContinuousNotation() {
         val title = "Quiz Taxi S06E08 – beste Fragen"
-        val result = manager.parse("WDR", title)
-        assertTrue(result.isPresent, "Should detect inline continuous notation")
-        assertEquals(6, result.get().season)
-        assertEquals(8, result.get().episode)
+        val result = manager.parseOrNull("WDR", title)
+        assertNotNull(result, "Should detect inline continuous notation")
+        assertEquals(6, result!!.season)
+        assertEquals(8, result.episode)
     }
 
     @Test
     fun testStaffelFolgeNotation() {
         val title = "Dokumentation: Expedition 1, Staffel 2, Folge 5"
-        val result = manager.parse("WDR", title)
-        assertTrue(result.isPresent, "Should detect Staffel/Folge notation")
-        assertEquals(2, result.get().season)
-        assertEquals(5, result.get().episode)
+        val result = manager.parseOrNull("WDR", title)
+        assertNotNull(result, "Should detect Staffel/Folge notation")
+        assertEquals(2, result!!.season)
+        assertEquals(5, result.episode)
     }
 
     @Test
     fun testNoMatchReturnsEmpty() {
         val title = "WDR Aktuell am Abend"
-        val result = manager.parse("WDR", title)
-        assertFalse(result.isPresent, "Should return empty for titles without season/episode info")
+        val result = manager.parseOrNull("WDR", title)
+        assertNull(result, "Should return empty for titles without season/episode info")
     }
 
     companion object {

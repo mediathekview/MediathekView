@@ -19,18 +19,16 @@
 package mediathek.gui.dialog
 
 import mediathek.tool.EscapeKeyHandler
+import mediathek.tool.FileDialogs
 import mediathek.tool.SVGIconUtilities
 import org.apache.commons.lang3.SystemUtils
 import org.apache.logging.log4j.LogManager
-import java.awt.FileDialog
 import java.awt.Frame
 import java.awt.event.ActionEvent
 import java.awt.event.ActionListener
 import java.io.File
 import java.lang.reflect.InvocationTargetException
-import java.util.*
 import java.util.concurrent.atomic.AtomicReference
-import javax.swing.JFileChooser
 import javax.swing.JOptionPane
 import javax.swing.SwingUtilities
 
@@ -65,8 +63,6 @@ class DialogProgrammOrdnerOeffnen private constructor(
             dispose()
         }
     }
-
-    private fun selectedProgram(): Optional<String> = Optional.ofNullable(selectedProgramPath)
 
     private fun checkProgram(): Boolean {
         val program = jTextFieldProgramm.text.trim()
@@ -112,37 +108,12 @@ class DialogProgrammOrdnerOeffnen private constructor(
 
     private inner class ZielBeobachter : ActionListener {
         override fun actionPerformed(e: ActionEvent) {
-            // we can use native chooser on Mac...
-            if (SystemUtils.IS_OS_MAC_OSX) {
-                val chooser = FileDialog(parentComponent, "Dateimanager suchen")
-                chooser.mode = FileDialog.LOAD
-                chooser.isVisible = true
-                if (chooser.file != null) {
-                    try {
-                        val destination = File(chooser.directory + chooser.file)
-                        jTextFieldProgramm.text = destination.absolutePath
-                    } catch (ex: Exception) {
-                        logger.error(ex)
-                    }
-                }
-            } else {
-                val chooser = JFileChooser()
-                val directory = jTextFieldProgramm.text
-                if (directory.isNotEmpty()) {
-                    chooser.currentDirectory = File(directory)
-                } else {
-                    chooser.currentDirectory = File(SystemUtils.USER_HOME)
-                }
-                chooser.fileSelectionMode = JFileChooser.FILES_ONLY
-                val returnValue = chooser.showOpenDialog(this@DialogProgrammOrdnerOeffnen)
-                if (returnValue == JFileChooser.APPROVE_OPTION) {
-                    try {
-                        jTextFieldProgramm.text = chooser.selectedFile.absolutePath
-                    } catch (ex: Exception) {
-                        logger.error(ex)
-                    }
-                }
-            }
+            val selected = FileDialogs.chooseLoadFileLocation(
+                parent = this@DialogProgrammOrdnerOeffnen,
+                title = "Dateimanager suchen",
+                initialFile = jTextFieldProgramm.text.ifEmpty { SystemUtils.USER_HOME },
+            )
+            selected?.let { jTextFieldProgramm.text = it.absolutePath }
         }
     }
 
@@ -154,12 +125,12 @@ class DialogProgrammOrdnerOeffnen private constructor(
             initialProgram: String,
             title: String,
             text: String,
-        ): Optional<String> {
+        ): String? {
             if (SwingUtilities.isEventDispatchThread()) {
                 return showDialogOnEventDispatchThread(parent, initialProgram, title, text)
             }
 
-            val selectedProgram = AtomicReference(Optional.empty<String>())
+            val selectedProgram = AtomicReference<String?>()
             try {
                 SwingUtilities.invokeAndWait {
                     selectedProgram.set(showDialogOnEventDispatchThread(parent, initialProgram, title, text))
@@ -178,10 +149,10 @@ class DialogProgrammOrdnerOeffnen private constructor(
             initialProgram: String,
             title: String,
             text: String,
-        ): Optional<String> {
+        ): String? {
             val dialog = DialogProgrammOrdnerOeffnen(parent, true, initialProgram, title, text)
             dialog.isVisible = true
-            return dialog.selectedProgram()
+            return dialog.selectedProgramPath
         }
     }
 }

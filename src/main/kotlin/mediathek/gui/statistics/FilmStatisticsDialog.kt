@@ -49,6 +49,7 @@ import javax.swing.table.AbstractTableModel
 import javax.swing.table.TableCellRenderer
 import javax.swing.table.TableColumnModel
 import kotlin.coroutines.CoroutineContext
+import kotlin.math.TAU
 
 class FilmStatisticsDialog(
     owner: Window,
@@ -307,7 +308,7 @@ class FilmStatisticsDialog(
                 g2.paint = if (drawInsideBar) Color.WHITE else getItemLabelPaint(row, column)
                 val oldTransform = g2.transform
                 g2.translate(centerX, centerY)
-                g2.rotate(-Math.PI / 2)
+                g2.rotate(-TAU / 4)
                 g2.drawString(label, (-bounds.centerX).toFloat(), (-bounds.centerY).toFloat())
                 g2.transform = oldTransform
             }

@@ -2,7 +2,10 @@ package mediathek.gui.dialogEinstellungen.pset
 
 import ca.odell.glazedlists.swing.AdvancedTableModel
 import ca.odell.glazedlists.swing.eventTableModelWithThreadProxyList
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import mediathek.audiothek.ui.table.TriStateTableRowSorter
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
@@ -22,17 +25,11 @@ import java.io.File
 import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Paths
-import java.util.function.BiConsumer
-import java.util.function.Consumer
 import javax.swing.*
 import javax.swing.border.TitledBorder
 import javax.swing.event.DocumentEvent
 import javax.swing.event.DocumentListener
-import javax.swing.table.AbstractTableModel
-import javax.swing.table.DefaultTableColumnModel
-import javax.swing.table.DefaultTableModel
-import javax.swing.table.TableColumn
-import javax.swing.table.TableModel
+import javax.swing.table.*
 import javax.swing.text.JTextComponent
 import kotlin.reflect.KMutableProperty1
 
@@ -51,7 +48,7 @@ class PanelPsetLang(
     private val parentComponent: JFrame?,
     private val programSets: ProgramSetRepository,
     private val listePset: ListePset,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val replacementRules: ReplacementRules? = null,
 ) : PanelPsetLangBase() {
     private var neuZaehler = 0
@@ -513,10 +510,10 @@ class PanelPsetLang(
         }
     }
 
-    private fun updateSelectedProgramSet(update: Consumer<DatenPset>, notifyChange: Boolean) {
+    private fun updateSelectedProgramSet(update: (DatenPset) -> Unit, notifyChange: Boolean) {
         getPset()?.let { pset ->
             withoutObserving {
-                update.accept(pset)
+                update(pset)
                 if (notifyChange) {
                     notifyProgramSetChanged()
                 }
@@ -961,7 +958,7 @@ class PanelPsetLang(
             val resultFile = FileDialogs.chooseSaveFileLocation(parentFrame(), "PSet exportieren", fileName)
             if (resultFile != null) {
                 val ziel = resultFile.absolutePath
-                programSetExporter.accept(liste.toTypedArray(), ziel)
+                programSetExporter.export(liste.toTypedArray(), ziel)
                 JOptionPane.showMessageDialog(
                     this,
                     "Das Programmset wurde erfolgreich exportiert.",

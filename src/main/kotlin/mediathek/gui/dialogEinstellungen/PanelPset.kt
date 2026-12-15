@@ -19,20 +19,19 @@
 package mediathek.gui.dialogEinstellungen
 
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.gui.dialogEinstellungen.pset.PanelPsetKurz
 import mediathek.gui.dialogEinstellungen.pset.PanelPsetLang
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import java.awt.BorderLayout
-import java.util.function.BiConsumer
 import javax.swing.JFrame
 
 class PanelPset(
     private val parentComponent: JFrame?,
     private val programSets: ProgramSetRepository,
     private val replacementRules: ReplacementRules,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : PanelPsetBase() {
     init {
         configureComponentMetadata()

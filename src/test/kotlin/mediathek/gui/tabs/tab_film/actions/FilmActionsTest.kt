@@ -24,7 +24,6 @@ import mediathek.gui.bookmark.BookmarkData
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.awt.event.KeyEvent
-import java.util.*
 import javax.swing.JPanel
 
 internal class FilmActionsTest {
@@ -129,7 +128,7 @@ internal class FilmActionsTest {
             updatedFilms.addAll(films)
         }
 
-        override fun currentlySelectedFilm(): Optional<DatenFilm> = Optional.empty()
+        override fun currentlySelectedFilm(): DatenFilm? = null
 
         override fun toggleFilterDialogVisibility() {
             filterDialogVisibilityToggleCount++

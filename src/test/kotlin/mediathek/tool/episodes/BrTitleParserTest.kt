@@ -26,35 +26,35 @@ class BrTitleParserTest {
     @Test
     fun testParenthesizedSlashNotation() {
         val title = "Ein Haus am Berg (S03/E05)"
-        val result = manager.parse("BR", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S/E slash notation")
-        assertEquals(3, result.get().season)
-        assertEquals(5, result.get().episode)
+        val result = manager.parseOrNull("BR", title)
+        assertNotNull(result, "Should detect parenthesized S/E slash notation")
+        assertEquals(3, result!!.season)
+        assertEquals(5, result.episode)
     }
 
     @Test
     fun testPrefixColonPattern() {
         val title = "100: Türkisch für Fortgeschrittene (S04/E20)"
-        val result = manager.parse("BR", title)
-        assertTrue(result.isPresent, "Should detect prefix-colon pattern")
-        assertEquals(4, result.get().season)
-        assertEquals(20, result.get().episode)
+        val result = manager.parseOrNull("BR", title)
+        assertNotNull(result, "Should detect prefix-colon pattern")
+        assertEquals(4, result!!.season)
+        assertEquals(20, result.episode)
     }
 
     @Test
     fun testFolgeColonPattern() {
         val title = "Folge 5: Fluch vom Eckstein (S01/E05)"
-        val result = manager.parse("BR", title)
-        assertTrue(result.isPresent, "Should detect Folge-colon pattern")
-        assertEquals(1, result.get().season)
-        assertEquals(5, result.get().episode)
+        val result = manager.parseOrNull("BR", title)
+        assertNotNull(result, "Should detect Folge-colon pattern")
+        assertEquals(1, result!!.season)
+        assertEquals(5, result.episode)
     }
 
     @Test
     fun testNoMatchOnDateAndFolgeWithoutParentheses() {
         val title = "... Vater sein dagegen sehr · 07.04.08 | Folge 96"
-        val result = manager.parse("BR", title)
-        assertFalse(result.isPresent, "Should not detect season/episode in date and Folge-only titles")
+        val result = manager.parseOrNull("BR", title)
+        assertNull(result, "Should not detect season/episode in date and Folge-only titles")
     }
 
     companion object {

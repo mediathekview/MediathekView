@@ -29,6 +29,7 @@ import java.awt.event.MouseListener
 import java.awt.font.TextLayout
 import java.awt.geom.*
 import javax.swing.JComponent
+import kotlin.math.TAU
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
@@ -132,7 +133,7 @@ open class InfiniteProgressPanel(
 
     private fun buildTicker(): Array<Area> {
         val center = Point2D.Double(width.toDouble() / 2, height.toDouble() / 2)
-        val fixedAngle = 2.0 * Math.PI / barsCount
+        val fixedAngle = TAU / barsCount
 
         return Array(barsCount) { index ->
             buildPrimitive().apply {
@@ -163,7 +164,7 @@ open class InfiniteProgressPanel(
 
     private fun launchAnimator(rampUp: Boolean): Job = animationScope.launch {
         val center = Point2D.Double(width.toDouble() / 2, height.toDouble() / 2)
-        val fixedIncrement = 2.0 * Math.PI / barsCount
+        val fixedIncrement = TAU / barsCount
         val toCircle = AffineTransform.getRotateInstance(fixedIncrement, center.x, center.y)
 
         val start = System.currentTimeMillis()

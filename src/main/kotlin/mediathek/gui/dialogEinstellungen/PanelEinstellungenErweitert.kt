@@ -20,16 +20,14 @@ package mediathek.gui.dialogEinstellungen
 
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.gui.messages.ProgramLocationChangedEvent
+import mediathek.tool.FileDialogs
 import mediathek.tool.MessageBus
 import mediathek.tool.SVGIconUtilities
 import mediathek.tool.TextCopyPasteHandler
 import net.engio.mbassy.listener.Handler
 import org.apache.commons.lang3.SystemUtils
-import org.apache.logging.log4j.LogManager
-import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
-import javax.swing.JFileChooser
 import javax.swing.JOptionPane
 import javax.swing.JTextField
 import javax.swing.SwingUtilities
@@ -188,46 +186,16 @@ class PanelEinstellungenErweitert(
         title: String,
         textField: JTextField,
     ) {
-        if (SystemUtils.IS_OS_MAC_OSX) {
-            chooseProgramPathWithNativeDialog(title, textField)
-        } else {
-            chooseProgramPathWithSwingDialog(textField)
-        }
+        val selected = FileDialogs.chooseLoadFileLocation(
+            parent = this,
+            title = title,
+            initialFile = textField.text.ifEmpty { SystemUtils.USER_HOME },
+        )
+        selected?.let { textField.text = it.absolutePath }
 
         val program = textField.text
         valueWriter(program)
         validateProgramPath(program)
-    }
-
-    private fun chooseProgramPathWithNativeDialog(title: String, textField: JTextField) {
-        val chooser = FileDialog(owner, title).apply {
-            mode = FileDialog.LOAD
-            isVisible = true
-        }
-        val selectedFile = chooser.file ?: return
-        try {
-            textField.text = File(chooser.directory + selectedFile).absolutePath
-        } catch (ex: Exception) {
-            logger.error(PATH_ACTION_LOG_MESSAGE, ex)
-        }
-    }
-
-    private fun chooseProgramPathWithSwingDialog(textField: JTextField) {
-        val chooser = JFileChooser().apply {
-            currentDirectory = if (textField.text.isNotEmpty()) {
-                File(textField.text)
-            } else {
-                File(SystemUtils.USER_HOME)
-            }
-            fileSelectionMode = JFileChooser.FILES_ONLY
-        }
-        if (chooser.showOpenDialog(owner) == JFileChooser.APPROVE_OPTION) {
-            try {
-                textField.text = chooser.selectedFile.absolutePath
-            } catch (ex: Exception) {
-                logger.error(PATH_ACTION_LOG_MESSAGE, ex)
-            }
-        }
     }
 
     private fun validateProgramPath(program: String) {
@@ -278,8 +246,6 @@ class PanelEinstellungenErweitert(
     }
 
     private companion object {
-        private val logger = LogManager.getLogger(PanelEinstellungenErweitert::class.java)
-        private const val PATH_ACTION_LOG_MESSAGE = "BeobPfad.actionPerformed"
         private const val ERROR_DIALOG_TITLE = "Fehler"
     }
 }

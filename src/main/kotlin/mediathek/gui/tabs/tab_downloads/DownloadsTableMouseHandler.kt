@@ -33,13 +33,13 @@ import mediathek.gui.dialog.MissingProgramSetDialog
 import mediathek.swing.IconUtils
 import mediathek.tool.GuiFunktionen
 import mediathek.tool.GuiFunktionenProgramme
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.SVGIconUtilities
 import org.apache.commons.lang3.SystemUtils
 import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
 import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.util.function.BiConsumer
 import javax.swing.*
 
 internal class DownloadsTableMouseHandler(
@@ -49,7 +49,7 @@ internal class DownloadsTableMouseHandler(
     private val filmCatalog: FilmCatalog,
     private val abos: AboServices,
     private val downloads: DownloadServices,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val ownerFrame: JFrame,
     private val showFilmInformationAction: Action,
 ) : MouseAdapter() {

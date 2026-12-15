@@ -26,6 +26,7 @@ import mediathek.config.StandardLocations
 import mediathek.gui.messages.history.AboHistoryChangedEvent
 import mediathek.tool.MessageBus
 import mediathek.tool.sql.SqlDatabaseConfig
+import mediathek.tool.sql.inTransaction
 import org.apache.logging.log4j.LogManager
 import java.io.IOException
 import java.net.URI
@@ -289,21 +290,6 @@ class AboHistoryController(
         val title = metadata.substring(secondSeparatorIndex + LEGACY_FIELD_SEPARATOR.length).trim()
 
         return createEntryOrNull(date, theme, title, url)
-    }
-
-    private fun <T> Connection.inTransaction(block: Connection.() -> T): T {
-        val previousAutoCommit = autoCommit
-        autoCommit = false
-        return try {
-            val result = block()
-            commit()
-            result
-        } catch (e: SQLException) {
-            rollback()
-            throw e
-        } finally {
-            autoCommit = previousAutoCommit
-        }
     }
 
     private fun PreparedStatement.bindInsertEntry(entry: AboHistoryEntry) {

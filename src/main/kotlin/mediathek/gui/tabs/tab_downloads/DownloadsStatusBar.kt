@@ -4,12 +4,12 @@ import org.jdesktop.swingx.JXStatusBar
 
 class DownloadsStatusBar(startInfoProperty: DownloadStartInfoProperty) : JXStatusBar() {
     init {
-        add(TotalDownloadsLabel(startInfoProperty))
-        add(AboLabel(startInfoProperty))
-        add(ManualDownloadsInfoLabel(startInfoProperty))
-        add(ActiveDownloadsInfoLabel(startInfoProperty))
-        add(WaitingDownloadsInfoLabel(startInfoProperty))
-        add(FinishedDownloadsInfoLabel(startInfoProperty))
-        add(FailedDownloadsInfoLabel(startInfoProperty))
+        add(DownloadsInfoLabels.total(startInfoProperty))
+        add(DownloadsInfoLabels.abos(startInfoProperty))
+        add(DownloadsInfoLabels.manual(startInfoProperty))
+        add(DownloadsInfoLabels.active(startInfoProperty))
+        add(DownloadsInfoLabels.waiting(startInfoProperty))
+        add(DownloadsInfoLabels.finished(startInfoProperty))
+        add(DownloadsInfoLabels.failed(startInfoProperty))
     }
 }

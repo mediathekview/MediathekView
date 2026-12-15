@@ -983,7 +983,6 @@ class ApplicationConfiguration internal constructor(
         @field:ApplicationConfigKey
         private const val CONFIG_PATCH = "config.patch"
 
-        @JvmStatic
         fun getInstance(): ApplicationConfiguration = ConfigHolder.INSTANCE
 
         private fun createXmlConfiguration(): XMLConfiguration =

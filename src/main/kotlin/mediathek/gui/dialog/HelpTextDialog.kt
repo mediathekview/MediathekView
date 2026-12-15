@@ -25,7 +25,6 @@ object HelpTextDialog {
     private const val ROWS = 20
     private const val COLUMNS = 60
 
-    @JvmStatic
     fun show(parent: Component?, text: String) {
         if (SwingUtilities.isEventDispatchThread()) {
             showOnEventDispatchThread(parent, text)

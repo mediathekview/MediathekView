@@ -1,7 +1,6 @@
 package mediathek.daten.abo
 
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 
 class AboTagsTest {
@@ -9,30 +8,30 @@ class AboTagsTest {
     @Test
     fun fromXmlTag() {
         val r = AboTags.fromXmlTag("Sender")
-        assertTrue(r.isPresent)
-        assertEquals(AboTags.SENDER, r.get())
+        assertNotNull(r)
+        assertEquals(AboTags.SENDER, r!!)
     }
 
     @Test
     fun fromIndex() {
         val r = AboTags.fromIndex(DatenAbo.ABO_SENDER)
-        assertTrue(r.isPresent)
-        assertEquals(AboTags.SENDER, r.get())
+        assertNotNull(r)
+        assertEquals(AboTags.SENDER, r!!)
     }
 
     @Test
     fun doNotStartAutomaticallyTag() {
         val xmlTag = AboTags.fromXmlTag("nicht_automatisch_starten")
-        assertTrue(xmlTag.isPresent)
-        assertEquals(AboTags.DO_NOT_START_AUTOMATICALLY, xmlTag.get())
+        assertNotNull(xmlTag)
+        assertEquals(AboTags.DO_NOT_START_AUTOMATICALLY, xmlTag!!)
 
         val indexTag = AboTags.fromIndex(DatenAbo.ABO_DO_NOT_START_AUTOMATICALLY)
-        assertTrue(indexTag.isPresent)
-        assertEquals(AboTags.DO_NOT_START_AUTOMATICALLY, indexTag.get())
+        assertNotNull(indexTag)
+        assertEquals(AboTags.DO_NOT_START_AUTOMATICALLY, indexTag!!)
     }
 
     @Test
     fun filmCountColumnIsNotAConfigTag() {
-        assertTrue(AboTags.fromIndex(DatenAbo.ABO_FILM_COUNT).isEmpty)
+        assertNull(AboTags.fromIndex(DatenAbo.ABO_FILM_COUNT))
     }
 }

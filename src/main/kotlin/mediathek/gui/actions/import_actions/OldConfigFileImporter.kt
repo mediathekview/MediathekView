@@ -2,6 +2,7 @@ package mediathek.gui.actions.import_actions
 
 import mediathek.controller.LegacyAboRuleXml
 import mediathek.controller.LegacyBlacklistRuleXml
+import mediathek.controller.readElement
 import mediathek.daten.abo.AboServices
 import mediathek.daten.blacklist.BlacklistServices
 import mediathek.tool.ReplacementRules
@@ -103,19 +104,11 @@ class OldConfigFileImporter(
         val columnNames = replacementRules.columnNames()
 
         return try {
-            while (parser.hasNext()) {
-                val event = parser.next()
-                if (event == XMLStreamConstants.END_ELEMENT) {
-                    if (parser.localName == ReplacementRules.REPLACELIST) {
+            parser.readElement(ReplacementRules.REPLACELIST, strRet) { name, target ->
+                for (i in 0 until maxElem) {
+                    if (name == columnNames[i]) {
+                        target[i] = parser.elementText
                         break
-                    }
-                }
-                if (event == XMLStreamConstants.START_ELEMENT) {
-                    for (i in 0 until maxElem) {
-                        if (parser.localName == columnNames[i]) {
-                            strRet[i] = parser.elementText
-                            break
-                        }
                     }
                 }
             }

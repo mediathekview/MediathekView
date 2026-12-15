@@ -84,16 +84,13 @@ object SenderExpirationService {
 
     private fun fetchExpiryDateUncached(normalizedSender: String, websiteUrl: String): LocalDate? =
         when {
-            "arte" in normalizedSender -> ArteExpiryHelper.getExpiryInfo(websiteUrl).map { it.expiryDate }
-                .orElse(null)
+            "arte" in normalizedSender -> ArteExpiryHelper.getExpiryInfo(websiteUrl)?.expiryDate
 
-            normalizedSender == "3sat" -> ThreeSatExpiryHelper.getExpiryInfo(websiteUrl).map { it.expiryDate }
-                .orElse(null)
+            normalizedSender == "3sat" -> ThreeSatExpiryHelper.getExpiryInfo(websiteUrl)?.expiryDate
 
-            normalizedSender in ARD_SENDERS -> ArdMediathekExpiryHelper.getExpiryInfo(websiteUrl)
-                .map { it.expiryDate }.orElse(null)
+            normalizedSender in ARD_SENDERS -> ArdMediathekExpiryHelper.getExpiryInfo(websiteUrl)?.expiryDate
 
-            normalizedSender == "orf" -> OrfExpiryHelper.getExpiryInfo(websiteUrl).map { it.expiryDate }.orElse(null)
+            normalizedSender == "orf" -> OrfExpiryHelper.getExpiryInfo(websiteUrl)?.expiryDate
             else -> null
         }
 

@@ -26,7 +26,6 @@ import mediathek.config.*
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.IoXmlSchreiben
 import mediathek.daten.DatenFilm
-import mediathek.daten.DatenPset
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.gui.actions.*
 import mediathek.gui.bookmark.BookmarkDialog
@@ -57,10 +56,7 @@ import java.awt.event.KeyEvent
 import java.beans.PropertyChangeEvent
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.function.BiConsumer
-import java.util.function.Consumer
 import java.util.function.IntConsumer
-import java.util.function.Supplier
 import javax.swing.*
 
 open class MediathekGui private constructor(
@@ -76,7 +72,7 @@ open class MediathekGui private constructor(
     scrollBarConfigurator: MainWindowScrollBarConfigurator,
     systemTrayController: MainWindowSystemTrayController,
     private val disableF10MenuShortcut: Boolean,
-    private val afterMenusInitialized: Consumer<MainWindowQuitHost>,
+    private val afterMenusInitialized: (MainWindowQuitHost) -> Unit,
 ) : JFrame(),
     FilmBookmarkHost,
     DownloadControlHost,
@@ -109,8 +105,8 @@ open class MediathekGui private constructor(
         tabbedPane,
         jMenuFilme,
         jMenuDownload,
-        Supplier { tabs().films },
-        Supplier { tabs().downloads },
+        { tabs().films },
+        { tabs().downloads },
         automaticMenuTabSwitchingSupported,
     )
     private val loadFilmListAction: LoadFilmListAction
@@ -236,8 +232,8 @@ open class MediathekGui private constructor(
     )
     private val mainWindowLifecycle: MainWindowLifecycle
 
-    private fun programSetExporter(): BiConsumer<Array<DatenPset>, String> =
-        BiConsumer { programSets, target ->
+    private fun programSetExporter(): ProgramSetExporter =
+        ProgramSetExporter { programSets, target ->
             IoXmlSchreiben(DatenXmlConfigDataFactory.from(daten)).exportPset(programSets, target)
         }
 
@@ -260,7 +256,7 @@ open class MediathekGui private constructor(
         DefaultMainWindowScrollBarConfigurator,
         systemTrayController,
         true,
-        Consumer {},
+        {},
     )
 
     protected constructor(
@@ -275,7 +271,7 @@ open class MediathekGui private constructor(
         scrollBarConfigurator: MainWindowScrollBarConfigurator,
         systemTrayController: MainWindowSystemTrayController,
         disableF10MenuShortcut: Boolean,
-        afterMenusInitialized: Consumer<MainWindowQuitHost>,
+        afterMenusInitialized: (MainWindowQuitHost) -> Unit,
     ) : this(
         daten,
         notificationBackendFactory,
@@ -311,7 +307,7 @@ open class MediathekGui private constructor(
         DefaultMainWindowScrollBarConfigurator,
         DefaultMainWindowSystemTrayController,
         true,
-        Consumer {},
+        {},
     )
 
     init {
@@ -944,7 +940,7 @@ open class MediathekGui private constructor(
     private fun initMenus() {
         installMenuTabSwitchListener()
         menuBuilder.initializeMenus()
-        afterMenusInitialized.accept(this)
+        afterMenusInitialized(this)
     }
 
     private val settingsDialog: DialogEinstellungen

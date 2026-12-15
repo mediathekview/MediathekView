@@ -20,7 +20,6 @@ package mediathek.gui.tabs.tab_film.context
 
 import mediathek.daten.DatenFilm
 import mediathek.daten.ProgramSetRepository
-import java.util.*
 import javax.swing.JMenu
 import javax.swing.JMenuItem
 import javax.swing.JPopupMenu
@@ -31,20 +30,20 @@ class FilmContextMenuBuilder(
     private val aboAndBlacklistContextActions: FilmAboAndBlacklistContextActions,
     private val watchlistContextActions: FilmWatchlistContextActions,
     private val filmSpecificContextMenuBuilder: FilmSpecificContextMenuBuilder,
-    private val addPrintAndInfoActions: (JPopupMenu, Optional<DatenFilm>) -> Unit,
+    private val addPrintAndInfoActions: (JPopupMenu, DatenFilm?) -> Unit,
     private val addFileAndDuplicateActions: (JPopupMenu, DatenFilm) -> Unit,
 ) {
-    fun createContextMenu(selectedFilm: Optional<DatenFilm>): JPopupMenu =
+    fun createContextMenu(selectedFilm: DatenFilm?): JPopupMenu =
         JPopupMenu().apply {
             addPrimaryContextActions(this, selectedFilm)
             addFilmProgramsMenu(this)
             aboAndBlacklistContextActions.addBlacklistMenu(this)
-            selectedFilm.ifPresent { film -> filmSpecificContextMenuBuilder.addFilmSpecificContextActions(this, film) }
+            selectedFilm?.let { film -> filmSpecificContextMenuBuilder.addFilmSpecificContextActions(this, film) }
             addPrintAndInfoActions(this, selectedFilm)
-            selectedFilm.ifPresent { film -> addFileAndDuplicateActions(this, film) }
+            selectedFilm?.let { film -> addFileAndDuplicateActions(this, film) }
         }
 
-    private fun addPrimaryContextActions(popupMenu: JPopupMenu, selectedFilm: Optional<DatenFilm>) {
+    private fun addPrimaryContextActions(popupMenu: JPopupMenu, selectedFilm: DatenFilm?) {
         val actions = host.actions()
         popupMenu.add(actions.playFilm)
         popupMenu.add(actions.saveFilm)
@@ -60,9 +59,9 @@ class FilmContextMenuBuilder(
     private fun updateBookmarkMenuItem(
         popupMenu: JPopupMenu,
         bookmarkMenuItem: JMenuItem,
-        selectedFilm: Optional<DatenFilm>,
+        selectedFilm: DatenFilm?,
     ) {
-        selectedFilm.ifPresent { film ->
+        selectedFilm?.let { film ->
             if (film.isLivestream) {
                 popupMenu.remove(bookmarkMenuItem)
             } else {

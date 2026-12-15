@@ -21,15 +21,18 @@ package mediathek.update
 import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.daten.*
+import mediathek.daten.ListePset
+import mediathek.daten.ListePsetVorlagen
+import mediathek.daten.ProgramSetRepository
+import mediathek.daten.ProgramSetTemplateResolver
 import mediathek.gui.dialog.DialogNewSet
 import mediathek.tool.GuiFunktionen
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.NetUtils
+import mediathek.tool.ProgramSetExporter
 import org.apache.logging.log4j.LogManager
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.function.BiConsumer
 import javax.swing.JFrame
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.seconds
@@ -40,7 +43,7 @@ import kotlin.time.Duration.Companion.seconds
 class ProgramUpdateCheck(
     private val host: ProgramUpdateHost,
     private val programSets: ProgramSetRepository,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : AutoCloseable {
     private val job = SupervisorJob()
     private val scope = CoroutineScope(job + Dispatchers.IO + CoroutineExceptionHandler { _, ex ->

@@ -26,11 +26,8 @@ class RuleBasedTitleParser(
 ) {
     /**
      * Try to match each pattern against the title.
-     * @return Optional.of(SeasonEpisode) if a pattern matches; otherwise Optional.empty().
+     * @return the matching [SeasonEpisode], or null when no pattern matches.
      */
-    fun parse(title: String): Optional<SeasonEpisode> =
-        Optional.ofNullable(parseOrNull(title))
-
     fun parseOrNull(title: String): SeasonEpisode? {
         for (rulePattern in patterns) {
             if (!rulePattern.matchesGuards(title)) {

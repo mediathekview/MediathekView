@@ -27,7 +27,6 @@ import java.io.IOException
 object GetFile {
     private val logger = LogManager.getLogger()
 
-    @JvmStatic
     fun getHilfeSuchen(pfad: String?): String {
         if (pfad.isNullOrBlank()) {
             return ""

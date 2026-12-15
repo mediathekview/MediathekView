@@ -27,7 +27,7 @@ import mediathek.gui.dialog.add_download.DialogAddMoreDownload
 import mediathek.gui.messages.DownloadListChangedEvent
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.MessageBus
-import java.util.function.BiConsumer
+import mediathek.tool.ProgramSetExporter
 import javax.swing.JFrame
 import javax.swing.JOptionPane
 
@@ -37,7 +37,7 @@ fun startDownloads(
     parent: JFrame,
     films: List<DatenFilm>,
     pSet: DatenPset?,
-    programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    programSetExporter: ProgramSetExporter,
     showSingleDownloadDialog: (DatenFilm, DatenPset) -> Unit,
 ) {
     if (films.isEmpty()) {

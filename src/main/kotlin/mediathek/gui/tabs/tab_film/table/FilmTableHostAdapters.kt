@@ -31,10 +31,9 @@ import mediathek.gui.tabs.tab_film.actions.FilmUiActions
 import mediathek.gui.tabs.tab_film.context.TableContextMenuHandler
 import mediathek.gui.tabs.tab_film.filter.FilmFilterController
 import mediathek.gui.tabs.tab_film.search.SearchFieldData
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import java.awt.Component
-import java.util.*
-import java.util.function.BiConsumer
 import javax.swing.JFrame
 import javax.swing.JScrollPane
 import javax.swing.JTable
@@ -85,10 +84,10 @@ class TableContextMenuHostAdapter(
     private val watchlist: WatchlistServices,
     private val replacementRules: ReplacementRules,
     private val blacklist: BlacklistServices,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val tableProvider: () -> JTable,
-    private val currentlySelectedFilmProvider: () -> Optional<DatenFilm>,
-    private val filmAtRowProvider: (Int) -> Optional<DatenFilm>,
+    private val currentlySelectedFilmProvider: () -> DatenFilm?,
+    private val filmAtRowProvider: (Int) -> DatenFilm?,
     private val playSelectedFilmAction: () -> Unit,
     private val saveSelectedFilmAction: () -> Unit,
     private val startFilmWithPsetAction: (DatenPset) -> Unit,
@@ -113,11 +112,11 @@ class TableContextMenuHostAdapter(
 
     override fun blacklist(): BlacklistServices = blacklist
 
-    override fun programSetExporter(): BiConsumer<Array<DatenPset>, String> = programSetExporter
+    override fun programSetExporter(): ProgramSetExporter = programSetExporter
 
-    override fun getCurrentlySelectedFilm(): Optional<DatenFilm> = currentlySelectedFilmProvider()
+    override fun getCurrentlySelectedFilm(): DatenFilm? = currentlySelectedFilmProvider()
 
-    override fun getFilm(row: Int): Optional<DatenFilm> = filmAtRowProvider(row)
+    override fun getFilm(row: Int): DatenFilm? = filmAtRowProvider(row)
 
     override fun playSelectedFilm() {
         playSelectedFilmAction()

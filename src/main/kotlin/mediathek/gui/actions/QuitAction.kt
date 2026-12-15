@@ -20,12 +20,11 @@ package mediathek.gui.actions
 
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
-import java.util.function.BooleanSupplier
 import javax.swing.AbstractAction
 import javax.swing.KeyStroke
 
 class QuitAction(
-    private val quitApplication: BooleanSupplier,
+    private val quitApplication: () -> Boolean,
 ) : AbstractAction() {
     init {
         putValue(NAME, "Beenden")
@@ -33,6 +32,6 @@ class QuitAction(
     }
 
     override fun actionPerformed(event: ActionEvent?) {
-        quitApplication.asBoolean
+        val _ = quitApplication()
     }
 }

@@ -28,6 +28,7 @@ import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.gui.tabs.tab_film.filter_selection.FilterSelectionComboBoxModel
 import mediathek.swing.IconUtils
+import mediathek.swing.disposeResource
 import mediathek.tool.EventListWithEmptyFirstEntry
 import mediathek.tool.SVGIconUtilities
 import mediathek.tool.withWriteLock
@@ -232,11 +233,6 @@ class SwingFilterDialog internal constructor(
         } finally {
             super.dispose()
         }
-    }
-
-    private fun disposeResource(name: String, dispose: () -> Unit) {
-        runCatching(dispose)
-            .onFailure { failure -> logger.warn("Failed to dispose {}", name, failure) }
     }
 
     private fun configureComponents() {

@@ -17,7 +17,7 @@ import mediathek.config.application.ApplicationWindowStateConfiguration
 import mediathek.daten.DatenFilm
 import mediathek.filmlisten.FilmCatalog
 import mediathek.swing.bindPackedBoundsOnClose
-import org.apache.logging.log4j.LogManager
+import mediathek.swing.disposeResource
 import java.awt.Window
 import javax.swing.table.DefaultTableModel
 
@@ -77,11 +77,6 @@ class DuplicateFilmDetailsDialog(
         table1.columnModel.getColumn(6).preferredWidth = 400
     }
 
-    private fun disposeResource(name: String, dispose: () -> Unit) {
-        runCatching(dispose)
-            .onFailure { failure -> logger.warn("Failed to dispose {}", name, failure) }
-    }
-
     private fun loadDuplicates() {
         val url = film.urlNormalQuality
         dialogScope.launch {
@@ -97,6 +92,5 @@ class DuplicateFilmDetailsDialog(
     }
 
     private companion object {
-        private val logger = LogManager.getLogger()
-    }
+        }
 }

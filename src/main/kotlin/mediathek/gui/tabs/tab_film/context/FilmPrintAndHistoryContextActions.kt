@@ -26,7 +26,6 @@ import org.apache.logging.log4j.LogManager
 import java.awt.event.ActionEvent
 import java.awt.event.ActionListener
 import java.awt.print.PrinterException
-import java.util.*
 import javax.swing.JMenuItem
 import javax.swing.JPopupMenu
 
@@ -38,13 +37,13 @@ class FilmPrintAndHistoryContextActions(
     private val seenAction = MarkSingleFilmAsSeenAction { selectedFilmAtPopupPoint() }
     private val printActionListener = PrintActionListener()
 
-    fun addActions(popupMenu: JPopupMenu, selectedFilm: Optional<DatenFilm>) {
+    fun addActions(popupMenu: JPopupMenu, selectedFilm: DatenFilm?) {
         val printTableMenuItem = JMenuItem("Tabelle drucken")
         printTableMenuItem.addActionListener(printActionListener)
         popupMenu.add(printTableMenuItem)
 
         popupMenu.add(host.actions().showFilmInformation)
-        selectedFilm.ifPresent { film -> setupHistoryContextActions(popupMenu, film) }
+        selectedFilm?.let { film -> setupHistoryContextActions(popupMenu, film) }
     }
 
     private fun setupHistoryContextActions(popupMenu: JPopupMenu, film: DatenFilm) {

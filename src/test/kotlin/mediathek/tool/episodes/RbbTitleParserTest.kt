@@ -26,51 +26,51 @@ class RbbTitleParserTest {
     @Test
     fun testSeasonEpisodeSlashNotation() {
         val title = "Chez Krömer | Boris Palmer (S03/E04)"
-        val result = manager.parse("RBB", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S/E notation")
-        assertEquals(3, result.get().season)
-        assertEquals(4, result.get().episode)
+        val result = manager.parseOrNull("RBB", title)
+        assertNotNull(result, "Should detect parenthesized S/E notation")
+        assertEquals(3, result!!.season)
+        assertEquals(4, result.episode)
     }
 
     @Test
     fun testSeasonEpisodeLowercaseNotation() {
         val title = "Chez Krömer | Deniz Yücel (s06/e02)"
-        val result = manager.parse("RBB", title)
-        assertTrue(result.isPresent, "Should detect lowercase s/e notation")
-        assertEquals(6, result.get().season)
-        assertEquals(2, result.get().episode)
+        val result = manager.parseOrNull("RBB", title)
+        assertNotNull(result, "Should detect lowercase s/e notation")
+        assertEquals(6, result!!.season)
+        assertEquals(2, result.episode)
     }
 
     @Test
     fun testRatioOnlyPattern() {
         val title = "100xBrandenburg (1/4)"
-        val result = manager.parse("RBB", title)
-        assertTrue(result.isPresent, "Should detect ratio-only pattern")
-        assertEquals(1, result.get().season)
-        assertEquals(4, result.get().episode)
+        val result = manager.parseOrNull("RBB", title)
+        assertNotNull(result, "Should detect ratio-only pattern")
+        assertEquals(1, result!!.season)
+        assertEquals(4, result.episode)
     }
 
     @Test
     fun testRatioOnlyLastEpisode() {
         val title = "100xBrandenburg (4/4)"
-        val result = manager.parse("RBB", title)
-        assertTrue(result.isPresent, "Should detect last episode in ratio-only pattern")
-        assertEquals(4, result.get().season)
-        assertEquals(4, result.get().episode)
+        val result = manager.parseOrNull("RBB", title)
+        assertNotNull(result, "Should detect last episode in ratio-only pattern")
+        assertEquals(4, result!!.season)
+        assertEquals(4, result.episode)
     }
 
     @Test
     fun testNoMatchOnYearParentheses() {
         val title = "Brandenburg aktuell 08.07.2016 19:30"
-        val result = manager.parse("RBB", title)
-        assertFalse(result.isPresent, "Date patterns should not be interpreted as season/episode")
+        val result = manager.parseOrNull("RBB", title)
+        assertNull(result, "Date patterns should not be interpreted as season/episode")
     }
 
     @Test
     fun testNoMatchWithoutMetadata() {
         val title = "20 Jahre - 20 Gärten: Lieblingsgarten & Familiengarten Mixdorf"
-        val result = manager.parse("RBB", title)
-        assertFalse(result.isPresent, "Titles without S/E or ratio info should return empty")
+        val result = manager.parseOrNull("RBB", title)
+        assertNull(result, "Titles without S/E or ratio info should return empty")
     }
 
     companion object {

@@ -23,12 +23,16 @@ import mediathek.daten.DatenPset
 import mediathek.daten.ListePset
 import mediathek.gui.messages.ProgramSetChangedEvent
 import mediathek.swing.onChange
+import mediathek.tool.FileDialogs
 import mediathek.tool.MessageBus
 import mediathek.tool.SVGIconUtilities
 import mediathek.tool.TextCopyPasteHandler
 import net.engio.mbassy.listener.Handler
 import org.apache.commons.lang3.SystemUtils
-import java.awt.*
+import java.awt.Color
+import java.awt.GridBagConstraints
+import java.awt.GridBagLayout
+import java.awt.Insets
 import java.io.File
 import javax.swing.*
 import javax.swing.text.JTextComponent
@@ -257,50 +261,14 @@ class PanelPsetKurz(
         }
     }
 
-    private fun choosePath(file: Boolean, initialPath: String): File? =
-        if (SystemUtils.IS_OS_MAC_OSX) {
-            chooseNativePath(file, initialPath)
+    private fun choosePath(file: Boolean, initialPath: String): File? {
+        val owner = parentComponent ?: this
+        return if (file) {
+            FileDialogs.chooseLoadFileLocation(owner, CHOOSER_TITLE, initialPath)
         } else {
-            chooseSwingPath(file, initialPath)
-        }
-
-    private fun chooseNativePath(file: Boolean, initialPath: String): File? =
-        withMacDirectoryDialogProperty(file) {
-            FileDialog(parentComponent, CHOOSER_TITLE).apply {
-                mode = FileDialog.LOAD
-                initialPath.takeIf(String::isNotEmpty)?.let { directory = it }
-                isVisible = true
-            }.selectedFile
-        }
-
-    private fun chooseSwingPath(file: Boolean, initialPath: String): File? =
-        JFileChooser().apply {
-            initialPath.takeIf(String::isNotEmpty)?.let { currentDirectory = File(it) }
-            fileSelectionMode = if (file) JFileChooser.FILES_ONLY else JFileChooser.DIRECTORIES_ONLY
-        }.takeIf { chooser -> chooser.showOpenDialog(parentComponent) == JFileChooser.APPROVE_OPTION }
-            ?.selectedFile
-
-    private inline fun <T> withMacDirectoryDialogProperty(file: Boolean, block: () -> T): T {
-        if (file) {
-            return block()
-        }
-
-        val propertyName = "apple.awt.fileDialogForDirectories"
-        val previousValue = System.getProperty(propertyName)
-        System.setProperty(propertyName, true.toString())
-        return try {
-            block()
-        } finally {
-            if (previousValue == null) {
-                System.clearProperty(propertyName)
-            } else {
-                System.setProperty(propertyName, previousValue)
-            }
+            FileDialogs.chooseDirectoryLocation(owner, CHOOSER_TITLE, initialPath)
         }
     }
-
-    private val FileDialog.selectedFile: File?
-        get() = file?.let { selectedFile -> File(directory, selectedFile) }
 
     private fun installTextPopupMenu(textComponent: JTextComponent) {
         val handler = TextCopyPasteHandler(textComponent)

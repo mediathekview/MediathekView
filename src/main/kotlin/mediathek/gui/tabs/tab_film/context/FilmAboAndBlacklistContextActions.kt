@@ -25,7 +25,6 @@ import mediathek.daten.blacklist.BlacklistRule
 import mediathek.daten.blacklist.BlacklistServices
 import java.awt.event.ActionEvent
 import java.awt.event.ActionListener
-import java.util.*
 import javax.swing.JMenu
 import javax.swing.JMenuItem
 import javax.swing.JPopupMenu
@@ -40,14 +39,14 @@ class FilmAboAndBlacklistContextActions(
     private val aboWithoutTitleAction = AboActionListener(false)
     private val aboWithTitleAction = AboActionListener(true)
 
-    fun addAboMenu(popupMenu: JPopupMenu, selectedFilm: Optional<DatenFilm>) {
+    fun addAboMenu(popupMenu: JPopupMenu, selectedFilm: DatenFilm?) {
         val submenuAbo = JMenu("Abo")
         popupMenu.add(submenuAbo)
 
         val itemAbo = JMenuItem("Abo mit Sender und Thema anlegen")
         val itemAboMitTitel = JMenuItem("Abo mit Sender und Thema und Titel anlegen")
 
-        selectedFilm.ifPresent { film -> configureAboMenuItems(film, itemAbo, itemAboMitTitel) }
+        selectedFilm?.let { film -> configureAboMenuItems(film, itemAbo, itemAboMitTitel) }
 
         submenuAbo.add(itemAbo)
         submenuAbo.add(itemAboMitTitel)

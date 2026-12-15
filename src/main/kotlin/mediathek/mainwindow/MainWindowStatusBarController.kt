@@ -23,7 +23,6 @@ import mediathek.filmlisten.FilmCatalog
 import java.awt.BorderLayout
 import java.awt.Container
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.function.BiConsumer
 import javax.swing.JLabel
 import javax.swing.JProgressBar
 import javax.swing.SwingUtilities
@@ -34,7 +33,7 @@ class MainWindowStatusBarController(
     private val contentPane: Container,
     private val selectedListItemsProperty: ListSelectedItemsProperty,
     private val filmTableRowCount: FilmTableRowCountProperty,
-    private val runOnEventDispatchThreadAndWait: BiConsumer<String, Runnable>,
+    private val runOnEventDispatchThreadAndWait: (String, Runnable) -> Unit,
 ) {
     val startupProgressLabel: JLabel = JLabel()
     val startupProgressBar: JProgressBar = JProgressBar()
@@ -71,7 +70,7 @@ class MainWindowStatusBarController(
     }
 
     private fun installProgressOnEdt(label: JLabel, progressBar: JProgressBar) {
-        runOnEventDispatchThreadAndWait.accept("Install status bar progress", Runnable {
+        runOnEventDispatchThreadAndWait("Install status bar progress", Runnable {
             installProgress(label, progressBar)
         })
     }
@@ -87,7 +86,7 @@ class MainWindowStatusBarController(
     }
 
     private fun uninstallProgressOnEdt(label: JLabel, progressBar: JProgressBar) {
-        runOnEventDispatchThreadAndWait.accept("Uninstall status bar progress", Runnable {
+        runOnEventDispatchThreadAndWait("Uninstall status bar progress", Runnable {
             uninstallProgress(label, progressBar)
         })
     }

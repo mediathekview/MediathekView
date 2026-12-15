@@ -21,13 +21,12 @@ package mediathek.tool.cellrenderer
 import mediathek.tool.MVC
 import org.apache.logging.log4j.LogManager
 import java.awt.Component
-import java.util.function.BooleanSupplier
 import javax.swing.JTable
 
 import javax.swing.table.DefaultTableCellRenderer
 
 class CellRendererColor(
-    private val darkMode: BooleanSupplier,
+    private val darkMode: () -> Boolean,
 ) : DefaultTableCellRenderer() {
     override fun getTableCellRendererComponent(
         table: JTable,
@@ -42,7 +41,7 @@ class CellRendererColor(
         try {
             val color = value as MVC
             horizontalAlignment = CENTER
-            background = color.getColor(darkMode.asBoolean)
+            background = color.getColor(darkMode())
             text = ""
         } catch (ex: ClassCastException) {
             logger.error("unable to get color", ex)

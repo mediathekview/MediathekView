@@ -20,7 +20,6 @@ package mediathek.gui.tabs.tab_film.context
 
 import mediathek.daten.DatenFilm
 import mediathek.daten.watchlist.WatchlistServices
-import java.util.*
 import javax.swing.JMenu
 import javax.swing.JMenuItem
 import javax.swing.JPopupMenu
@@ -28,25 +27,22 @@ import javax.swing.JPopupMenu
 class FilmWatchlistContextActions(
     private val watchlist: WatchlistServices,
 ) {
-    fun addWatchlistMenu(popupMenu: JPopupMenu, selectedFilm: Optional<DatenFilm>) {
+    fun addWatchlistMenu(popupMenu: JPopupMenu, selectedFilm: DatenFilm?) {
         val submenu = JMenu("Watchlist")
         popupMenu.add(submenu)
 
         val itemWithoutTitle = JMenuItem()
         val itemWithTitle = JMenuItem()
 
-        selectedFilm.ifPresentOrElse(
-            { film ->
-                configureItem(itemWithoutTitle, film, withTitle = false)
-                configureItem(itemWithTitle, film, withTitle = true)
-            },
-            {
-                itemWithoutTitle.text = ADD_WITHOUT_TITLE_LABEL
-                itemWithoutTitle.isEnabled = false
-                itemWithTitle.text = ADD_WITH_TITLE_LABEL
-                itemWithTitle.isEnabled = false
-            },
-        )
+        if (selectedFilm != null) {
+            configureItem(itemWithoutTitle, selectedFilm, withTitle = false)
+            configureItem(itemWithTitle, selectedFilm, withTitle = true)
+        } else {
+            itemWithoutTitle.text = ADD_WITHOUT_TITLE_LABEL
+            itemWithoutTitle.isEnabled = false
+            itemWithTitle.text = ADD_WITH_TITLE_LABEL
+            itemWithTitle.isEnabled = false
+        }
 
         submenu.add(itemWithoutTitle)
         submenu.add(itemWithTitle)

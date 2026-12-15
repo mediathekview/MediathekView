@@ -21,14 +21,12 @@ package mediathek.daten.abo
 import kotlinx.coroutines.*
 import mediathek.daten.DatenFilm
 import mediathek.daten.ListeFilme
-import mediathek.tool.Filter
-import java.util.*
 
 class AboFilmAssignmentService {
     fun findAboForFilm(film: DatenFilm, checkLength: Boolean): DatenAbo? {
         val abo = film.abo ?: return null
 
-        if (checkLength && !matchesLength(abo, film)) {
+        if (checkLength && !aboLengthMatches(abo, film)) {
             return null
         }
 
@@ -61,32 +59,12 @@ class AboFilmAssignmentService {
         assignAbosToFilmSnapshot(films.snapshot(), indexedAboMatchers)
     }
 
-    private fun matchesLength(abo: DatenAbo, film: DatenFilm): Boolean =
-        Filter.laengePruefen(
-            abo.mindestDauerMinuten,
-            film.filmLength.toLong(),
-            abo.filmLengthState == FilmLengthState.MINIMUM,
-        )
-
     private fun clearAbo(film: DatenFilm) {
         film.abo = null
     }
 
     private fun createAboMatcher(index: Int, abo: DatenAbo): CompiledAboMatcher =
-        CompiledAboMatcher(
-            index = index,
-            abo = abo,
-            titelFilterPattern = createFilterPattern(abo.title),
-            themaFilterPattern = createFilterPattern(abo.themaTitel),
-            irgendwoFilterPattern = createFilterPattern(abo.irgendwo),
-        )
-
-    private fun createFilterPattern(value: String): Array<String> =
-        when {
-            value.isEmpty() -> LEER
-            Filter.isPattern(value) -> arrayOf(value)
-            else -> value.lowercase(Locale.ROOT).split(",").toTypedArray()
-        }
+        CompiledAboMatcher(index, AboFilmMatcher(abo))
 
     private fun assignAboToFilm(film: DatenFilm, aboMatchers: IndexedAboMatchers) {
         var textMatch: DatenAbo? = null
@@ -97,7 +75,7 @@ class AboFilmAssignmentService {
             val matcher = candidates[candidateIndex]
             candidateIndex++
             val abo = matcher.abo
-            if (!matcher.matches(film)) {
+            if (!matcher.matchesText(film)) {
                 continue
             }
 
@@ -105,7 +83,7 @@ class AboFilmAssignmentService {
                 textMatch = abo
             }
 
-            if (matchesLength(abo, film)) {
+            if (matcher.matchesLength(film)) {
                 film.abo = abo
                 return
             }
@@ -162,10 +140,6 @@ class AboFilmAssignmentService {
         }
     }
 
-    private companion object {
-        private val LEER = arrayOf("")
-    }
-
     private class IndexedAboMatchers(matchers: List<CompiledAboMatcher>) {
         private val globalMatchers = matchers.filter { matcher -> matcher.matchesAnySender }
         private val senderMatchers = matchers
@@ -215,39 +189,14 @@ class AboFilmAssignmentService {
 
     private class CompiledAboMatcher(
         val index: Int,
-        val abo: DatenAbo,
-        val titelFilterPattern: Array<String>,
-        val themaFilterPattern: Array<String>,
-        val irgendwoFilterPattern: Array<String>,
+        private val matcher: AboFilmMatcher,
     ) {
-        val sender: String = abo.sender
-        val matchesAnySender: Boolean = sender.isEmpty()
+        val abo: DatenAbo = matcher.abo
+        val sender: String = matcher.sender
+        val matchesAnySender: Boolean = matcher.matchesAnySender
 
-        fun matches(film: DatenFilm): Boolean =
-            themaConditionExists(film) &&
-                filterMatches(titelFilterPattern, film.title) &&
-                (filterMatches(themaFilterPattern, film.thema) ||
-                    filterMatches(themaFilterPattern, film.title)) &&
-                (filterMatches(irgendwoFilterPattern, film.description) ||
-                    filterMatches(irgendwoFilterPattern, film.thema) ||
-                    filterMatches(irgendwoFilterPattern, film.title))
+        fun matchesText(film: DatenFilm): Boolean = matcher.matchesText(film)
 
-        private fun themaConditionExists(film: DatenFilm): Boolean =
-            abo.thema.isEmpty() || film.thema.equals(abo.thema, ignoreCase = true)
-
-        private fun filterMatches(filter: Array<String>, text: String): Boolean {
-            val firstFilter = filter[0]
-            if (filter.size == 1) {
-                if (firstFilter.isEmpty()) {
-                    return true
-                }
-
-                Filter.makePattern(firstFilter)?.let { pattern ->
-                    return pattern.matcher(text).matches()
-                }
-            }
-
-            return Filter.checkContainsIgnoreCase(filter, text)
-        }
+        fun matchesLength(film: DatenFilm): Boolean = matcher.matchesLength(film)
     }
 }

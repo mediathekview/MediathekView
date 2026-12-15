@@ -13,8 +13,8 @@ import kotlinx.coroutines.swing.Swing
 import mediathek.daten.DatenFilm
 import mediathek.filmlisten.FilmCatalog
 import mediathek.gui.duplicates.details.DuplicateFilmDetailsTableFormat
+import mediathek.swing.disposeResource
 import mediathek.tool.EscapeKeyHandler
-import org.apache.logging.log4j.LogManager
 import java.awt.Window
 import javax.swing.ToolTipManager
 import javax.swing.table.DefaultTableModel
@@ -60,11 +60,6 @@ class FilmDuplicateOverviewDialog(
         )
         table.model = tableModel
         resetColumnWidths()
-    }
-
-    private fun disposeResource(name: String, dispose: () -> Unit) {
-        runCatching(dispose)
-            .onFailure { failure -> logger.warn("Failed to dispose {}", name, failure) }
     }
 
     private fun setupTree() {
@@ -189,6 +184,5 @@ class FilmDuplicateOverviewDialog(
         private const val ROOT_NODE_LABEL = "Filmduplikate"
         private const val DEFAULT_COLUMN_WIDTH = 90
         private val PENALIZED_SENDERS = setOf("ARD", "ZDF")
-        private val logger = LogManager.getLogger()
-    }
+        }
 }

@@ -18,13 +18,12 @@
 
 package mediathek.gui.dialogEinstellungen
 
-import mediathek.daten.DatenPset
 import mediathek.daten.ListePset
 import mediathek.daten.ProgramSetRepository
 import mediathek.gui.dialogEinstellungen.pset.PanelPsetKurz
 import mediathek.gui.dialogEinstellungen.pset.PanelPsetLang
 import mediathek.tool.EscapeKeyHandler
-import java.util.function.BiConsumer
+import mediathek.tool.ProgramSetExporter
 import javax.swing.JFrame
 
 class DialogImportPset(
@@ -32,7 +31,7 @@ class DialogImportPset(
     modal: Boolean,
     private val programSets: ProgramSetRepository,
     private val liste: ListePset,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : DialogImportPsetBase(parentComponent, modal) {
     var ok: Boolean = false
         private set

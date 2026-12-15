@@ -34,7 +34,6 @@ import org.apache.logging.log4j.LogManager
 import java.nio.file.Path
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
-import kotlin.io.path.*
 
 object AboRuleStorage {
     private const val FILE_VERSION = 1
@@ -48,30 +47,21 @@ object AboRuleStorage {
     }
 
     fun read(storagePath: Path): List<DatenAbo> {
-        if (!storagePath.exists()) {
-            return emptyList()
-        }
+        val content = FileUtils.readTextOrNull(storagePath) ?: return emptyList()
 
-        return json.decodeFromString<AboRulesFileDto>(storagePath.readText())
+        return json.decodeFromString<AboRulesFileDto>(content)
             .rules
             .mapNotNull(::ruleFromJson)
     }
 
     fun write(storagePath: Path, abos: Iterable<DatenAbo>) {
-        storagePath.parent?.createDirectories()
-        val temporaryPath = storagePath.resolveSibling(storagePath.fileName.toString() + ".tmp")
-        try {
-            val file = AboRulesFileDto(
-                version = FILE_VERSION,
-                rules = abos.map { abo ->
-                    json.encodeToJsonElement(ClassicAboRuleDto.fromAbo(abo)) as JsonObject
-                },
-            )
-            temporaryPath.writeText(json.encodeToString(file))
-            FileUtils.moveAtomicallyWithFallback(temporaryPath, storagePath)
-        } finally {
-            temporaryPath.deleteIfExists()
-        }
+        val file = AboRulesFileDto(
+            version = FILE_VERSION,
+            rules = abos.map { abo ->
+                json.encodeToJsonElement(ClassicAboRuleDto.fromAbo(abo)) as JsonObject
+            },
+        )
+        FileUtils.writeTextAtomically(storagePath, json.encodeToString(file))
     }
 
     private fun ruleFromJson(rule: JsonObject): DatenAbo? {

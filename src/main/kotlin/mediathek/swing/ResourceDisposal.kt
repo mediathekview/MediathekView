@@ -16,27 +16,20 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package mediathek.gui.tabs.tab_downloads
+package mediathek.swing
 
-import mediathek.controller.starter.DownloadStartInfo
-import javax.swing.JLabel
-import javax.swing.SwingUtilities
+import org.apache.logging.log4j.LogManager
 
-class ActiveDownloadsInfoLabel(startInfoProperty: DownloadStartInfoProperty) : JLabel() {
-    init {
-        toolTipText = "Anzahl der aktiven Downloads"
-        startInfoProperty.addStartInfoChangeListener { event ->
-            SwingUtilities.invokeLater {
-                process(event.newValue as DownloadStartInfo)
-            }
-        }
-    }
+private val logger = LogManager.getLogger()
 
-    private fun process(info: DownloadStartInfo) {
-        text = if (info.hasValues()) {
-            if (info.running == 1) "1 läuft" else "${info.running} laufen"
-        } else {
-            "0 laufen"
-        }
-    }
+/**
+ * Disposes one UI resource and swallows failures.
+ *
+ * Swing dialogs own several disposable Glazed Lists objects; one failing disposal must not prevent
+ * the remaining ones from being released. This helper was previously copied privately into every
+ * dialog that disposes such resources.
+ */
+internal fun disposeResource(name: String, dispose: () -> Unit) {
+    runCatching(dispose)
+        .onFailure { failure -> logger.warn("Failed to dispose {}", name, failure) }
 }

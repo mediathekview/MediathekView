@@ -26,53 +26,53 @@ class ZdfTitleParserTest {
     @Test
     fun testParenthesizedSlashYearPattern() {
         val title = "heute-show vom 14. Februar 2025 - Nachrichtensatire mit Oliver Welke (S2025/E03)"
-        val result = manager.parse("ZDF", title)
-        assertTrue(result.isPresent, "Should detect parenthesized slash year pattern")
-        assertEquals(2025, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("ZDF", title)
+        assertNotNull(result, "Should detect parenthesized slash year pattern")
+        assertEquals(2025, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testParenthesizedContinuousYearPattern() {
         val title = "April 2024 (S2024E11) (Gebärdensprache)"
-        val result = manager.parse("ZDF", title)
-        assertTrue(result.isPresent, "Should detect parenthesized continuous year pattern")
-        assertEquals(2024, result.get().season)
-        assertEquals(11, result.get().episode)
+        val result = manager.parseOrNull("ZDF", title)
+        assertNotNull(result, "Should detect parenthesized continuous year pattern")
+        assertEquals(2024, result!!.season)
+        assertEquals(11, result.episode)
     }
 
     @Test
     fun testParenthesizedSlashNonYearPattern() {
         val title = "Eine kleine Sehnsucht (S07/E10)"
-        val result = manager.parse("ZDF", title)
-        assertTrue(result.isPresent, "Should detect parenthesized slash non-year pattern")
-        assertEquals(7, result.get().season)
-        assertEquals(10, result.get().episode)
+        val result = manager.parseOrNull("ZDF", title)
+        assertNotNull(result, "Should detect parenthesized slash non-year pattern")
+        assertEquals(7, result!!.season)
+        assertEquals(10, result.episode)
     }
 
     @Test
     fun testParenthesizedContinuousNonYearPattern() {
         val title = "Ein heißer Tanz (S01E16)"
-        val result = manager.parse("ZDF", title)
-        assertTrue(result.isPresent, "Should detect parenthesized continuous non-year pattern")
-        assertEquals(1, result.get().season)
-        assertEquals(16, result.get().episode)
+        val result = manager.parseOrNull("ZDF", title)
+        assertNotNull(result, "Should detect parenthesized continuous non-year pattern")
+        assertEquals(1, result!!.season)
+        assertEquals(16, result.episode)
     }
 
     @Test
     fun testUnparenthesizedSlashPattern() {
         val title = "heute journal update vom 2. Juni 2025 S2025/E102"
-        val result = manager.parse("ZDF", title)
-        assertTrue(result.isPresent, "Should detect un-parenthesized slash pattern")
-        assertEquals(2025, result.get().season)
-        assertEquals(102, result.get().episode)
+        val result = manager.parseOrNull("ZDF", title)
+        assertNotNull(result, "Should detect un-parenthesized slash pattern")
+        assertEquals(2025, result!!.season)
+        assertEquals(102, result.episode)
     }
 
     @Test
     fun testNegativeCaseNoMatch() {
         val title = "heute-show vom 13. September 2024 - Nachrichtensatire mit Oliver Welke"
-        val result = manager.parse("ZDF", title)
-        assertFalse(result.isPresent, "Should return empty for titles without S/E info")
+        val result = manager.parseOrNull("ZDF", title)
+        assertNull(result, "Should return empty for titles without S/E info")
     }
 
     companion object {

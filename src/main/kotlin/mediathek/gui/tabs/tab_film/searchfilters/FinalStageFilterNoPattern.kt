@@ -19,12 +19,11 @@
 package mediathek.gui.tabs.tab_film.searchfilters
 
 import mediathek.daten.DatenFilm
-import java.util.function.Predicate
 
-class FinalStageFilterNoPattern(searchStr: Array<String>) : Predicate<DatenFilm> {
+class FinalStageFilterNoPattern(searchStr: Array<String>) : (DatenFilm) -> Boolean {
     private val searchText = searchStr[0]
 
-    override fun test(film: DatenFilm): Boolean = film.matchesTopicOrTitle(searchText)
+    override fun invoke(film: DatenFilm): Boolean = film.matchesTopicOrTitle(searchText)
 }
 
 internal fun DatenFilm.matchesTopicOrTitle(searchText: String): Boolean =

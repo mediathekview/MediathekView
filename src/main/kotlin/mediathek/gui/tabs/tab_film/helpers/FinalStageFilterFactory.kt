@@ -24,12 +24,11 @@ import mediathek.gui.tabs.tab_film.searchfilters.FinalStageFilterNoPatternWithDe
 import mediathek.gui.tabs.tab_film.searchfilters.FinalStagePatternFilter
 import mediathek.gui.tabs.tab_film.searchfilters.FinalStagePatternFilterWithDescription
 import mediathek.tool.Filter
-import java.util.function.Predicate
 
 fun createFinalStageFilter(
     searchThroughDescription: Boolean,
     arrIrgendwo: Array<String>,
-): Predicate<DatenFilm> {
+): (DatenFilm) -> Boolean {
     // if arrIrgendwo contains more than one search fields fall back to "old" pattern search
     // otherwise use more optimized search
     val usePatternFilter = arrIrgendwo.size > 1 || Filter.isPattern(arrIrgendwo[0])

@@ -152,16 +152,10 @@ class IoXmlLesen(
         result: Array<String>,
     ): Boolean {
         return try {
-            while (parser.hasNext()) {
-                val event = parser.next()
-                if (event == XMLStreamConstants.END_ELEMENT && parser.localName == ReplacementRules.REPLACELIST) {
-                    break
-                }
-                if (event == XMLStreamConstants.START_ELEMENT) {
-                    val index = xmlNames.indexOf(parser.localName)
-                    if (index in result.indices) {
-                        result[index] = parser.elementText
-                    }
+            parser.readElement(ReplacementRules.REPLACELIST, result) { name, target ->
+                val index = xmlNames.indexOf(name)
+                if (index in target.indices) {
+                    target[index] = parser.elementText
                 }
             }
             true

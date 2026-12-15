@@ -24,7 +24,6 @@ import okhttp3.Request
 import org.apache.logging.log4j.LogManager
 import org.jsoup.Jsoup
 import java.time.LocalDate
-import java.util.*
 import java.util.regex.Pattern
 
 object OrfExpiryHelper {
@@ -35,7 +34,7 @@ object OrfExpiryHelper {
     )
     private val LOG = LogManager.getLogger()
 
-    fun getExpiryInfo(url: String): Optional<ExpiryInfo> {
+    fun getExpiryInfo(url: String): ExpiryInfo? {
         val request = Request.Builder()
             .url(url)
             .get()
@@ -54,7 +53,7 @@ object OrfExpiryHelper {
                         val month = matcher.group(2).toInt()
                         val year = matcher.group(3).toInt()
 
-                        return Optional.of(ExpiryInfo(LocalDate.of(year, month, day)))
+                        return ExpiryInfo(LocalDate.of(year, month, day))
                     }
                 } else {
                     LOG.error("Could not fetch expiry data from {}", url)
@@ -63,6 +62,6 @@ object OrfExpiryHelper {
         } catch (_: Exception) {
         }
 
-        return Optional.empty()
+        return null
     }
 }

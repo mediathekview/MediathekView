@@ -19,10 +19,7 @@
 package mediathek.tool
 
 import org.apache.commons.lang3.SystemUtils
-import java.awt.Component
-import java.awt.Dialog
-import java.awt.FileDialog
-import java.awt.Frame
+import java.awt.*
 import java.io.File
 import javax.swing.JDialog
 import javax.swing.JFileChooser
@@ -93,6 +90,26 @@ object FileDialogs {
             )
         }
 
+    /** Windows needs the Swing chooser when hidden files must be visible. macOS keeps its native picker. */
+    fun chooseLoadFileLocation(
+        parent: Component,
+        title: String,
+        initialFile: String,
+        showHiddenFiles: Boolean = false,
+    ): File? =
+        if (SystemUtils.IS_OS_MAC_OSX || (SystemUtils.IS_OS_WINDOWS && !showHiddenFiles)) {
+            showNativeDialog(parent, title, mode = FileDialog.LOAD, initialDirectory = initialFile)
+        } else {
+            showSwingDialog(
+                parent = parent,
+                title = title,
+                selectionMode = JFileChooser.FILES_ONLY,
+                initialDirectory = initialFile,
+                showHiddenFiles = showHiddenFiles,
+                showDialog = JFileChooser::showOpenDialog
+            )
+        }
+
     /**
      * Show a native file dialog where possible, otherwise use the crappy swing file dialog.
      * @param parent the parent for the dialog. Used only for native dialogs
@@ -128,6 +145,24 @@ object FileDialogs {
             )
         }
 
+    /**
+     * Select a file to save. The window ancestor of [parent] owns the dialog, so pass the panel
+     * itself rather than a possibly null owner.
+     */
+    fun chooseSaveFileLocation(parent: Component, title: String, initialFile: String): File? =
+        if (prefersNativeFileDialogs) {
+            showNativeDialog(parent, title, mode = FileDialog.SAVE, initialFile = initialFile)
+        } else {
+            // Linux HiDPI does not work with either AWT FileDialog or JavaFX FileChooser as of JFX 14.0.1.
+            showSwingDialog(
+                parent = parent,
+                title = title,
+                selectionMode = JFileChooser.FILES_ONLY,
+                initialFile = initialFile,
+                showDialog = JFileChooser::showSaveDialog
+            )
+        }
+
     private fun showNativeDialog(
         parent: Frame,
         title: String,
@@ -144,13 +179,16 @@ object FileDialogs {
         initialFile: String = ""
     ): File? = showNativeDialog(FileDialog(parent, title), mode, initialDirectory, initialFile)
 
+    internal fun dialogOwner(parent: Component): Window? =
+        parent as? Window ?: SwingUtilities.getWindowAncestor(parent)
+
     private fun showNativeDialog(
         parent: Component,
         title: String,
         mode: Int,
         initialDirectory: String = "",
         initialFile: String = ""
-    ): File? = when (val owner = SwingUtilities.getWindowAncestor(parent)) {
+    ): File? = when (val owner = dialogOwner(parent)) {
         is Dialog -> showNativeDialog(owner, title, mode, initialDirectory, initialFile)
         is Frame -> showNativeDialog(owner, title, mode, initialDirectory, initialFile)
         else -> showNativeDialog(FileDialog(null as Frame?, title), mode, initialDirectory, initialFile)
@@ -175,14 +213,24 @@ object FileDialogs {
         selectionMode: Int,
         initialDirectory: String = "",
         initialFile: String = "",
+        showHiddenFiles: Boolean = false,
         showDialog: JFileChooser.(Component?) -> Int
-    ): File? = JFileChooser().apply {
+    ): File? = createSwingChooser(title, selectionMode, initialDirectory, initialFile, showHiddenFiles)
+        .takeIf { it.showDialog(parent) == JFileChooser.APPROVE_OPTION }?.selectedFile
+
+    internal fun createSwingChooser(
+        title: String,
+        selectionMode: Int,
+        initialDirectory: String = "",
+        initialFile: String = "",
+        showHiddenFiles: Boolean = false,
+    ): JFileChooser = JFileChooser().apply {
         initialDirectory.takeIf(String::isNotEmpty)?.let { currentDirectory = File(it) }
         initialFile.takeIf(String::isNotEmpty)?.let { selectedFile = File(it) }
         fileSelectionMode = selectionMode
         dialogTitle = title
-        isFileHidingEnabled = true
-    }.takeIf { it.showDialog(parent) == JFileChooser.APPROVE_OPTION }?.selectedFile
+        isFileHidingEnabled = !showHiddenFiles
+    }
 
     private inline fun <T> withMacDirectoryDialogEnabled(block: () -> T): T {
         val previousValue = System.getProperty(MAC_DIRECTORY_DIALOG_PROPERTY)

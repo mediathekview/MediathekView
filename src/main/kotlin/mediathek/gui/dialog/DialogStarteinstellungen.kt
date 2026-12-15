@@ -3,7 +3,6 @@ package mediathek.gui.dialog
 import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.daten.DatenPset
 import mediathek.daten.ListePsetVorlagen
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.ProgramSetTemplateResolver
@@ -13,11 +12,11 @@ import mediathek.gui.dialogEinstellungen.PanelProgrammPfade
 import mediathek.gui.dialogEinstellungen.pset.PanelPsetKurz
 import mediathek.gui.dialogEinstellungen.pset.PanelPsetLang
 import mediathek.tool.GuiFunktionenProgramme
+import mediathek.tool.ProgramSetExporter
 import org.apache.commons.lang3.SystemUtils
 import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import java.awt.BorderLayout
 import java.awt.Component
-import java.util.function.BiConsumer
 import javax.swing.JFrame
 import kotlin.coroutines.CoroutineContext
 
@@ -25,7 +24,7 @@ class DialogStarteinstellungen(
     parent: JFrame?,
     private val programSets: ProgramSetRepository,
     private val blacklist: BlacklistServices,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : DialogStarteinstellungenBase(parent), CoroutineScope {
     private enum class State { START, PFAD, PSET, FERTIG }
 

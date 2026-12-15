@@ -20,7 +20,6 @@ package mediathek.mainwindow
 
 import mediathek.controller.starter.DownloadServices
 import mediathek.daten.DatenFilm
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.gui.actions.UrlHyperlinkAction
 import mediathek.gui.dialog.add_download.DialogAddDownload
@@ -28,20 +27,19 @@ import mediathek.gui.tabs.tab_film.startDownloads
 import mediathek.gui.tabs.tab_online_search.OnlineSearchFilmAdapter
 import mediathek.gui.tabs.tab_online_search.OnlineSearchHost
 import mediathek.gui.tabs.tab_online_search.OnlineSearchResult
-import java.util.function.BiConsumer
-import java.util.function.Consumer
+import mediathek.tool.ProgramSetExporter
 import javax.swing.JFrame
 
 class MainWindowOnlineSearchHost(
     private val programSets: ProgramSetRepository,
     private val downloads: DownloadServices,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val ownerFrame: JFrame,
-    private val updateCurrentFilm: Consumer<DatenFilm?>,
+    private val updateCurrentFilm: (DatenFilm?) -> Unit,
     private val showFilmInfoAction: Runnable,
 ) : OnlineSearchHost {
     override fun updateCurrentResult(result: OnlineSearchResult?) {
-        updateCurrentFilm.accept(result?.toDatenFilm())
+        updateCurrentFilm(result?.toDatenFilm())
     }
 
     override fun showFilmInfo(result: OnlineSearchResult) {

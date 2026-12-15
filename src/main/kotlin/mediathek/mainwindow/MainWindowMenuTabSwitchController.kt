@@ -21,7 +21,6 @@ package mediathek.mainwindow
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.gui.messages.InstallTabSwitchListenerEvent
 import java.awt.Component
-import java.util.function.Supplier
 import javax.swing.JMenu
 import javax.swing.JTabbedPane
 import javax.swing.SwingUtilities
@@ -30,8 +29,8 @@ class MainWindowMenuTabSwitchController(
     private val tabbedPane: JTabbedPane,
     private val filmMenu: JMenu,
     private val downloadMenu: JMenu,
-    private val filmTab: Supplier<out Component?>,
-    private val downloadTab: Supplier<out Component?>,
+    private val filmTab: () -> Component?,
+    private val downloadTab: () -> Component?,
     private val automaticSwitchingSupported: Boolean,
 ) {
     private var filmMenuListener: MenuTabSwitchListener? = null
@@ -46,10 +45,10 @@ class MainWindowMenuTabSwitchController(
         }
 
         if (filmMenuListener == null) {
-            filmMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(filmTab.get()))
+            filmMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(filmTab()))
         }
         if (downloadMenuListener == null) {
-            downloadMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(downloadTab.get()))
+            downloadMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(downloadTab()))
         }
 
         if (ApplicationConfiguration.getInstance().installTabSwitchListener) {

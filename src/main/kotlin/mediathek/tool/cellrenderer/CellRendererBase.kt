@@ -85,7 +85,7 @@ open class CellRendererBase : DefaultTableCellRenderer() {
         val key = SenderCacheKey(sender, targetDim, useLocalSenderIcons, isSelected)
         var cachedIcon = senderCellIconCache[key]
         if (cachedIcon == null) {
-            val sourceIcon = MVSenderIconCache[sender].orElse(null)
+            val sourceIcon = MVSenderIconCache[sender]
             if (sourceIcon != null) {
                 var renderedIcon = renderSenderIcon(sourceIcon, targetDim, normalizedSender)
                 if (isSelected && shouldApplySelectionContrast(normalizedSender)) {

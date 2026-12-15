@@ -1,15 +1,14 @@
 package mediathek.gui.dialog.reset
 
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.gui.dialog.StandardCloseDialog
 import mediathek.mainwindow.SettingsResetHost
-import java.util.function.BiConsumer
+import mediathek.tool.ProgramSetExporter
 
 class ResetSettingsDialog(
     host: SettingsResetHost,
     programSets: ProgramSetRepository,
-    programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    programSetExporter: ProgramSetExporter,
 ) : StandardCloseDialog(
     host.ownerFrame(),
     "Programm zurücksetzen",

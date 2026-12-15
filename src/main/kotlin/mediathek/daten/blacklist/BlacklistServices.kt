@@ -9,7 +9,6 @@ import mediathek.filmlisten.FilmCatalog
 import mediathek.gui.messages.BlacklistChangedEvent
 import mediathek.gui.tabs.tab_film.filter.ZeitraumSpinner
 import mediathek.tool.MessageBus
-import java.util.function.Predicate
 import kotlin.time.Duration.Companion.days
 
 class BlacklistServices(
@@ -82,36 +81,35 @@ class BlacklistServices(
      * Create a reusable blacklist predicate for Abo/download searches.
      */
     @Synchronized
-    fun createDownloadsPredicate(): Predicate<DatenFilm> {
+    fun createDownloadsPredicate(): (DatenFilm) -> Boolean {
         loadCurrentFilterSettings()
 
         val filterGeoBlockedFilms = doNotShowGeoBlockedFilms
         val filterFutureFilms = doNotShowFutureFilms
         val minimumLength = minimumFilmLength
         val downloadsGeoblockingPredicate = GeoblockingPredicate()
-        val blacklistPredicate: Predicate<DatenFilm> =
-            if (rules.isEmpty()) Predicate { true } else ApplyBlacklistFilterPredicate(rules.toList())
+        val blacklistPredicate: (DatenFilm) -> Boolean =
+            if (rules.isEmpty()) {
+                { _ -> true }
+            } else {
+                ApplyBlacklistFilterPredicate(rules.toList())
+            }
 
-        return Predicate { film ->
-            if (filterGeoBlockedFilms && !downloadsGeoblockingPredicate.test(film)) {
-                return@Predicate false
-            }
-            if (filterFutureFilms && !checkIfFilmIsInFuture(film)) {
-                return@Predicate false
-            }
-            if (minimumLength != 0L && !checkFilmLength(film, minimumLength)) {
+        return { film ->
+            when {
+                filterGeoBlockedFilms && !downloadsGeoblockingPredicate(film) -> false
+                filterFutureFilms && !checkIfFilmIsInFuture(film) -> false
                 // wegen der Möglichkeit "Whiteliste" muss das extra geprüft werden
-                return@Predicate false
+                minimumLength != 0L && !checkFilmLength(film, minimumLength) -> false
+                else -> blacklistPredicate(film)
             }
-
-            blacklistPredicate.test(film)
         }
     }
 
     /**
      * Setup dynamically the list of filter to be applied to blacklist film list.
      */
-    private fun createPredicate(blacklistSnapshot: List<BlacklistRule>): Predicate<DatenFilm> {
+    private fun createPredicate(blacklistSnapshot: List<BlacklistRule>): (DatenFilm) -> Boolean {
         val filters = mutableListOf<(DatenFilm) -> Boolean>()
 
         // Keep it for the old-style search. It is useless for Lucene.
@@ -121,7 +119,7 @@ class BlacklistServices(
 
         if (blacklistIsActive) {
             if (doNotShowGeoBlockedFilms) {
-                filters.add(geoblockingPredicate::test)
+                filters.add(geoblockingPredicate)
             }
             if (doNotShowFutureFilms) {
                 filters.add(::checkIfFilmIsInFuture)
@@ -130,26 +128,17 @@ class BlacklistServices(
                 filters.add(::checkFilmLength)
             }
             if (blacklistSnapshot.isNotEmpty()) {
-                filters.add(ApplyBlacklistFilterPredicate(blacklistSnapshot)::test)
+                filters.add(ApplyBlacklistFilterPredicate(blacklistSnapshot))
             }
         }
 
-        return Predicate { film ->
-            var index = 0
-            while (index < filters.size) {
-                if (!filters[index](film)) {
-                    return@Predicate false
-                }
-                index++
-            }
-            true
-        }
+        return { film -> filters.all { it(film) } }
     }
 
     private fun filterFilmSnapshot(
         filmSnapshot: List<DatenFilm>,
         filterDuplicates: Boolean,
-        predicate: Predicate<DatenFilm>,
+        predicate: (DatenFilm) -> Boolean,
     ): List<DatenFilm> {
         if (filmSnapshot.size < COROUTINE_FILTER_THRESHOLD) {
             return filterFilmRange(filmSnapshot, 0, filmSnapshot.size, filterDuplicates, predicate)
@@ -187,7 +176,7 @@ class BlacklistServices(
         startIndex: Int,
         endIndex: Int,
         filterDuplicates: Boolean,
-        predicate: Predicate<DatenFilm>,
+        predicate: (DatenFilm) -> Boolean,
     ): List<DatenFilm> {
         val filteredFilms = ArrayList<DatenFilm>(endIndex - startIndex)
         var index = startIndex
@@ -264,7 +253,7 @@ class BlacklistServices(
     private fun checkFilmLength(film: DatenFilm): Boolean =
         checkFilmLength(film, minimumFilmLength)
 
-    private class GeoblockingPredicate : Predicate<DatenFilm> {
+    private class GeoblockingPredicate : (DatenFilm) -> Boolean {
         /**
          * Stores the current user's location. Can be modified by another thread.
          */
@@ -274,7 +263,7 @@ class BlacklistServices(
             geoLocation = ApplicationConfiguration.getInstance().geographicLocation
         }
 
-        override fun test(film: DatenFilm): Boolean =
+        override fun invoke(film: DatenFilm): Boolean =
             !film.hasCountries() || film.hasCountry(geoLocation)
     }
 
@@ -286,9 +275,9 @@ class BlacklistServices(
         private fun shouldKeepFilm(
             film: DatenFilm,
             filterDuplicates: Boolean,
-            predicate: Predicate<DatenFilm>,
+            predicate: (DatenFilm) -> Boolean,
         ): Boolean =
-            (!filterDuplicates || !film.isDuplicate) && predicate.test(film)
+            (!filterDuplicates || !film.isDuplicate) && predicate(film)
 
         private fun checkFilmLength(film: DatenFilm, minimumFilmLength: Long): Boolean {
             val filmLength = film.filmLength

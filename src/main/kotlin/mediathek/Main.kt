@@ -32,7 +32,6 @@ import mediathek.controller.IoXmlSchreiben
 import mediathek.controller.SenderFilmlistLoadApprover
 import mediathek.controller.history.SeenHistoryController
 import mediathek.controller.history.SeenHistoryMigrator
-import mediathek.daten.DatenPset
 import mediathek.daten.IndexedFilmList
 import mediathek.daten.abo.AboServices
 import mediathek.gui.dialog.DialogStarteinstellungen
@@ -67,7 +66,6 @@ import java.nio.file.Path
 import java.security.Security
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.ExecutionException
-import java.util.function.BiConsumer
 import javax.imageio.ImageIO
 import javax.swing.*
 import kotlin.system.exitProcess
@@ -712,7 +710,7 @@ object Main {
                 daten.replacementRules.initDefaults() // einmal ein Muster anlegen, für Linux/OS X ist es bereits aktiv!
                 SplashScreenLifecycle.close()
 
-                val programSetExporter = BiConsumer<Array<DatenPset>, String> { programSets, target ->
+                val programSetExporter = ProgramSetExporter { programSets, target ->
                     IoXmlSchreiben(DatenXmlConfigDataFactory.from(daten)).exportPset(programSets, target)
                 }
                 val dialog = DialogStarteinstellungen(null, daten.programSets, daten.blacklist, programSetExporter)

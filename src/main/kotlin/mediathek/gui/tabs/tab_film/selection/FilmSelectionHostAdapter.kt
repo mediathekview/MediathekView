@@ -22,7 +22,6 @@ import mediathek.daten.DatenFilm
 import mediathek.daten.DatenPset
 import mediathek.gui.tabs.tab_film.table.FilmTableModelBinding
 import java.awt.Component
-import java.util.function.Consumer
 
 class FilmSelectionHostAdapter(
     private val tableBindingProvider: () -> FilmTableModelBinding,
@@ -30,7 +29,7 @@ class FilmSelectionHostAdapter(
     private val saveFilmsAction: (List<DatenFilm>, DatenPset?) -> Unit,
     private val startFilmWithProgramAction: (DatenPset, DatenFilm, String) -> Unit,
     private val showHighQualityOnlyProvider: () -> Boolean,
-    private val currentFilm: Consumer<DatenFilm?>,
+    private val currentFilm: (DatenFilm?) -> Unit,
 ) : FilmSelectionController.Host {
     override fun tableBinding(): FilmTableModelBinding = tableBindingProvider()
 
@@ -47,6 +46,6 @@ class FilmSelectionHostAdapter(
     override fun showHighQualityOnly(): Boolean = showHighQualityOnlyProvider()
 
     override fun updateCurrentFilm(film: DatenFilm?) {
-        currentFilm.accept(film)
+        currentFilm(film)
     }
 }

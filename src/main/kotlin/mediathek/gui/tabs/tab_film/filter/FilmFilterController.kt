@@ -23,7 +23,6 @@ import mediathek.tool.FilterDTO
 import org.apache.logging.log4j.LogManager
 import java.util.*
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.function.Consumer
 
 class FilmFilterController(
     private val filterConfig: FilterConfiguration,
@@ -33,7 +32,7 @@ class FilmFilterController(
     private var currentState: FilmFilterState = FilmFilterState.from(filterConfig)
     private var filmDataState: FilmDataState = FilmDataState.Loading
     private val availableFiltersObservers = CopyOnWriteArraySet<Runnable>()
-    private val currentFilterObservers = CopyOnWriteArraySet<Consumer<FilterDTO>>()
+    private val currentFilterObservers = CopyOnWriteArraySet<(FilterDTO) -> Unit>()
     private val selectionObserverRegistry = object : SelectionObserverRegistry {
         override fun addAvailableFiltersObserver(observer: Runnable) {
             availableFiltersObservers.add(observer)
@@ -43,11 +42,11 @@ class FilmFilterController(
             availableFiltersObservers.remove(observer)
         }
 
-        override fun addCurrentFilterObserver(observer: Consumer<FilterDTO>) {
+        override fun addCurrentFilterObserver(observer: (FilterDTO) -> Unit) {
             currentFilterObservers.add(observer)
         }
 
-        override fun removeCurrentFilterObserver(observer: Consumer<FilterDTO>) {
+        override fun removeCurrentFilterObserver(observer: (FilterDTO) -> Unit) {
             currentFilterObservers.remove(observer)
         }
     }
@@ -76,8 +75,8 @@ class FilmFilterController(
     interface SelectionObserverRegistry {
         fun addAvailableFiltersObserver(observer: Runnable)
         fun removeAvailableFiltersObserver(observer: Runnable)
-        fun addCurrentFilterObserver(observer: Consumer<FilterDTO>)
-        fun removeCurrentFilterObserver(observer: Consumer<FilterDTO>)
+        fun addCurrentFilterObserver(observer: (FilterDTO) -> Unit)
+        fun removeCurrentFilterObserver(observer: (FilterDTO) -> Unit)
     }
 
     private object NoOpReloadRequester : ReloadRequester {
@@ -117,7 +116,7 @@ class FilmFilterController(
 
     fun setCurrentFilterChangesLocked(locked: Boolean) {
         filterConfig.setCurrentFilterLocked(locked)
-        currentFilterObservers.forEach { it.accept(currentState.currentFilter) }
+        currentFilterObservers.forEach { it(currentState.currentFilter) }
     }
 
     fun currentFilter(): FilterDTO = currentState.currentFilter
@@ -288,7 +287,7 @@ class FilmFilterController(
     fun nextFilterNameSuggestion(): String = "Filter ${filterConfig.availableFilters.size + 1}"
 
     fun addFilter(name: String): AddFilterResult {
-        if (filterConfig.findFilterForName(name).isPresent) {
+        if (filterConfig.findFilterForName(name) != null) {
             return AddFilterResult.NameAlreadyExists
         }
 
@@ -335,7 +334,7 @@ class FilmFilterController(
         if (currentState.currentFilter.name == newName) {
             return RenameFilterResult.Renamed
         }
-        if (filterConfig.findFilterForName(newName).isPresent) {
+        if (filterConfig.findFilterForName(newName) != null) {
             return RenameFilterResult.NameAlreadyExists
         }
 
@@ -384,20 +383,20 @@ class FilmFilterController(
             availableFiltersObservers.forEach(Runnable::run)
         }
         if (previousState.currentFilter != currentState.currentFilter) {
-            currentFilterObservers.forEach { it.accept(currentState.currentFilter) }
+            currentFilterObservers.forEach { it(currentState.currentFilter) }
         }
     }
 
     private fun nextCloneFilterName(sourceName: String): String {
         val baseName = "$sourceName$COPY_SUFFIX"
-        if (filterConfig.findFilterForName(baseName).isEmpty) {
+        if (filterConfig.findFilterForName(baseName) == null) {
             return baseName
         }
 
         var suffixIndex = 2
         while (true) {
             val candidate = "$baseName $suffixIndex"
-            if (filterConfig.findFilterForName(candidate).isEmpty) {
+            if (filterConfig.findFilterForName(candidate) == null) {
                 return candidate
             }
             suffixIndex++

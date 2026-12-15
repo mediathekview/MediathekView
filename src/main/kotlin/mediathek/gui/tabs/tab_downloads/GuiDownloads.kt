@@ -26,7 +26,6 @@ import mediathek.controller.history.AboHistoryEntry
 import mediathek.controller.starter.*
 import mediathek.daten.DatenDownload
 import mediathek.daten.DatenFilm
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.abo.AboServices
 import mediathek.filmlisten.FilmCatalog
@@ -42,10 +41,7 @@ import mediathek.gui.tabs.DescriptionTabController
 import mediathek.gui.tabs.actions.MarkFilmAsSeenAction
 import mediathek.gui.tabs.actions.MarkFilmAsUnseenAction
 import mediathek.swing.SwingDispatch
-import mediathek.tool.DirOpenAction
-import mediathek.tool.DownloadSizeState
-import mediathek.tool.MessageBus
-import mediathek.tool.ReplacementRules
+import mediathek.tool.*
 import mediathek.tool.cellrenderer.CellRendererDownloads
 import mediathek.tool.datum.Datum
 import net.engio.mbassy.listener.Handler
@@ -55,14 +51,8 @@ import java.awt.*
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
 import java.io.File
-import java.util.*
 import java.util.concurrent.atomic.AtomicLong
-import java.util.function.BiConsumer
-import java.util.function.Consumer
-import java.util.function.LongConsumer
-import java.util.function.Predicate
 import javax.swing.*
-import javax.swing.Timer
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.toJavaDuration
@@ -75,12 +65,12 @@ class GuiDownloads(
     private val replacementRules: ReplacementRules,
     private val filmListLoader: FilmListLoadCoordinator,
     private val configurationPersistence: DatenConfigurationPersistence,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val ownerFrame: JFrame,
     private val showFilmInformationAction: Action,
-    private val selectedListItemsCount: LongConsumer,
-    private val selectedFilm: Consumer<DatenFilm?>,
-    private val quitApplication: Predicate<Boolean>,
+    private val selectedListItemsCount: (Long) -> Unit,
+    private val selectedFilm: (DatenFilm?) -> Unit,
+    private val quitApplication: (Boolean) -> Boolean,
 ) : JPanel() {
     val startAllDownloadsAction = StartAllDownloadsAction(this)
     val startAllDownloadsTimedAction = StartAllDownloadsTimedAction(this)
@@ -265,7 +255,7 @@ class GuiDownloads(
     }
 
     private fun updateSelectedListItemsCount(table: JTable) {
-        selectedListItemsCount.accept(table.selectedRowCount.toLong())
+        selectedListItemsCount(table.selectedRowCount.toLong())
     }
 
     private fun updateStartInfoProperty() {
@@ -562,7 +552,7 @@ class GuiDownloads(
 
     private fun getSelDownloads(): ArrayList<DatenDownload> = tableSelection.selectedDownloadsOrShowError()
 
-    fun getCurrentlySelectedFilm(): Optional<DatenFilm> = tableSelection.currentlySelectedFilm()
+    fun getCurrentlySelectedFilm(): DatenFilm? = tableSelection.currentlySelectedFilm()
 
     private fun getSelDownload(): DatenDownload? = tableSelection.selectedDownloadOrShowError()
 
@@ -744,7 +734,7 @@ class GuiDownloads(
         val dialogBeenden = DialogBeendenZeit(ownerFrame, downloads, downloadsToStart)
         dialogBeenden.isVisible = true
         if (dialogBeenden.applicationCanTerminate()) {
-            quitApplication.test(dialogBeenden.isShutdownRequested())
+            val _ = quitApplication(dialogBeenden.isShutdownRequested())
         }
 
         reloadTable()
@@ -847,7 +837,7 @@ class GuiDownloads(
             return
         }
 
-        selectedFilm.accept(getCurrentlySelectedFilm().orElse(null))
+        selectedFilm(getCurrentlySelectedFilm())
     }
 
     private fun createDismissableMessageDialog(

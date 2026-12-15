@@ -47,14 +47,14 @@ class FilmTableButtonClickHandler(
         }
 
         when (FilmColumn.fromIndex(host.table().convertColumnIndexToModel(column))) {
-            FilmColumn.PLAY -> host.getCurrentlySelectedFilm().ifPresent { film ->
+            FilmColumn.PLAY -> host.getCurrentlySelectedFilm()?.let { film ->
                 if (!downloads.cancelRunningButtonDownloadByFilmUrl(film.urlNormalQuality)) {
                     host.playSelectedFilm()
                 }
             }
 
             FilmColumn.SAVE -> host.saveSelectedFilm()
-            FilmColumn.BOOKMARK -> host.getCurrentlySelectedFilm().ifPresent { film ->
+            FilmColumn.BOOKMARK -> host.getCurrentlySelectedFilm()?.let { film ->
                 if (!film.isLivestream) {
                     if (film.isBookmarked) {
                         host.actions().bookmarkRemoveFilm.actionPerformed(null)

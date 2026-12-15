@@ -28,35 +28,35 @@ internal class FinalStageFilterNoPatternTest {
     fun matchesWhenTopicContainsSearchTextCaseInsensitive() {
         val filter = FinalStageFilterNoPattern(arrayOf("sendung"))
         val film = film(thema = "Meine Sendung", title = "Folge 1")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun matchesWhenTitleContainsSearchTextCaseInsensitive() {
         val filter = FinalStageFilterNoPattern(arrayOf("folge"))
         val film = film(thema = "Thema", title = "Große Folge")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun doesNotMatchWhenNeitherTopicNorTitleContainsSearchText() {
         val filter = FinalStageFilterNoPattern(arrayOf("nichtvorhanden"))
         val film = film(thema = "Thema", title = "Titel")
-        assertFalse(filter.test(film))
+        assertFalse(filter(film))
     }
 
     @Test
     fun matchesWhenSearchTextIsLowerCaseAndTopicIsMixedCase() {
         val filter = FinalStageFilterNoPattern(arrayOf("sendung"))
         val film = film(thema = "Meine SENDUNG", title = "Titel")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun doesNotMatchWhenSearchTextIsSubstringButNotPresent() {
         val filter = FinalStageFilterNoPattern(arrayOf("xyz"))
         val film = film(thema = "Thema", title = "Titel")
-        assertFalse(filter.test(film))
+        assertFalse(filter(film))
     }
 
     private fun film(thema: String, title: String) = DatenFilm().apply {
@@ -71,42 +71,42 @@ internal class FinalStageFilterNoPatternWithDescriptionTest {
     fun matchesWhenTopicContainsSearchText() {
         val filter = FinalStageFilterNoPatternWithDescription(arrayOf("sendung"))
         val film = film(thema = "Meine Sendung", title = "Folge 1", description = "")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun matchesWhenTitleContainsSearchText() {
         val filter = FinalStageFilterNoPatternWithDescription(arrayOf("folge"))
         val film = film(thema = "Thema", title = "Große Folge", description = "")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun matchesWhenDescriptionContainsSearchText() {
         val filter = FinalStageFilterNoPatternWithDescription(arrayOf("beschreibung"))
         val film = film(thema = "Thema", title = "Titel", description = "Eine Beschreibung hier")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun doesNotMatchWhenDescriptionEmptyAndNoTopicOrTitleMatch() {
         val filter = FinalStageFilterNoPatternWithDescription(arrayOf("nichtvorhanden"))
         val film = film(thema = "Thema", title = "Titel", description = "")
-        assertFalse(filter.test(film))
+        assertFalse(filter(film))
     }
 
     @Test
     fun matchesWhenSearchTextIsLowerCaseAndDescriptionIsMixedCase() {
         val filter = FinalStageFilterNoPatternWithDescription(arrayOf("beschreibung"))
         val film = film(thema = "Thema", title = "Titel", description = "Eine BESCHREIBUNG hier")
-        assertTrue(filter.test(film))
+        assertTrue(filter(film))
     }
 
     @Test
     fun doesNotMatchWhenDescriptionIsNullAndNoTopicOrTitleMatch() {
         val filter = FinalStageFilterNoPatternWithDescription(arrayOf("nichtvorhanden"))
         val film = film(thema = "Thema", title = "Titel", description = null)
-        assertFalse(filter.test(film))
+        assertFalse(filter(film))
     }
 
     private fun film(thema: String, title: String, description: String?) = DatenFilm().apply {

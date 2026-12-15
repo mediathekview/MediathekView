@@ -19,7 +19,6 @@
 package mediathek.gui.dialog.reset
 
 import mediathek.config.Konstanten
-import mediathek.daten.DatenPset
 import mediathek.daten.ListePset
 import mediathek.daten.ListePsetVorlagen
 import mediathek.daten.ProgramSetRepository
@@ -27,14 +26,14 @@ import mediathek.gui.dialog.HelpTextDialog
 import mediathek.mainwindow.SettingsResetHost
 import mediathek.tool.GetFile
 import mediathek.tool.GuiFunktionenProgramme
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.SVGIconUtilities
-import java.util.function.BiConsumer
 import javax.swing.JOptionPane
 
 class ResetSettingsPanel(
     private val host: SettingsResetHost,
     private val programSets: ProgramSetRepository,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : ResetSettingsPanelBase() {
     private val parent = host.ownerFrame()
 

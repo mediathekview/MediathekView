@@ -9,12 +9,11 @@ import org.jdesktop.swingx.WrapLayout
 import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
-import java.util.function.Consumer
 import javax.swing.*
 
 class PsetButtonsPanel(
     private val programSets: ProgramSetRepository,
-    private val startFilmWithPset: Consumer<DatenPset>,
+    private val startFilmWithPset: (DatenPset) -> Unit,
 ) : JPanel() {
     private val btnPanel = JPanel()
 
@@ -53,7 +52,7 @@ class PsetButtonsPanel(
                     JLabel(pset.name)
                 } else {
                     JButton(pset.name).apply {
-                        addActionListener { startFilmWithPset.accept(pset) }
+                        addActionListener { startFilmWithPset(pset) }
                     }
                 }
 

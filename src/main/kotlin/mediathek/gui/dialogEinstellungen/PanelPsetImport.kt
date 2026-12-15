@@ -20,24 +20,20 @@ package mediathek.gui.dialogEinstellungen
 
 import kotlinx.coroutines.*
 import mediathek.config.CommandLineOptions
-import mediathek.daten.*
+import mediathek.daten.ListePset
+import mediathek.daten.ListePsetVorlagen
+import mediathek.daten.ProgramSetRepository
+import mediathek.daten.ProgramSetTemplateResolver
 import mediathek.swing.IconUtils
 import mediathek.swing.onChange
 import mediathek.swing.swingCoroutineScope
-import mediathek.tool.GuiFunktionenProgramme
-import mediathek.tool.SVGIconUtilities
-import mediathek.tool.TextCopyPasteHandler
+import mediathek.tool.*
 import mediathek.tool.models.NonEditableTableModel
 import org.apache.commons.lang3.SystemUtils
-import org.apache.logging.log4j.LogManager
 import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
 import java.awt.Color
 import java.awt.Cursor
-import java.awt.FileDialog
-import java.io.File
-import java.util.function.BiConsumer
 import javax.swing.DefaultComboBoxModel
-import javax.swing.JFileChooser
 import javax.swing.JFrame
 import javax.swing.UIManager
 import javax.swing.event.ListSelectionEvent
@@ -45,7 +41,7 @@ import kotlin.time.Duration.Companion.milliseconds
 
 class PanelPsetImport(
     private val programSets: ProgramSetRepository,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val parentComponent: JFrame?,
 ) : PanelPsetImportBase() {
     private val listePsetVorlagen = ListePsetVorlagen()
@@ -247,32 +243,14 @@ class PanelPsetImport(
     }
 
     private fun chooseProgramSetFile() {
-        val selectedFile = if (SystemUtils.IS_OS_MAC_OSX) {
-            chooseNativeFile()
-        } else {
-            chooseSwingFile()
-        }
-
-        selectedFile?.let { file ->
-            try {
-                jTextFieldDatei.text = file.absolutePath
-            } catch (ex: Exception) {
-                logger.error(ex)
-            }
-        }
+        val selectedFile = FileDialogs.chooseLoadFileLocation(
+            parent = this,
+            title = "Programmset auswählen",
+            initialFile = initialDirectory(),
+            showHiddenFiles = true,
+        )
+        selectedFile?.let { file -> jTextFieldDatei.text = file.absolutePath }
     }
-
-    private fun chooseNativeFile(): File? = FileDialog(parentComponent, "Programmset auswählen").apply {
-        mode = FileDialog.LOAD
-        isVisible = true
-    }.takeIf { chooser -> chooser.file != null }
-        ?.let { chooser -> File(chooser.directory + chooser.file) }
-
-    private fun chooseSwingFile(): File? = JFileChooser().apply {
-        fileSelectionMode = JFileChooser.FILES_ONLY
-        isFileHidingEnabled = false
-        currentDirectory = File(initialDirectory())
-    }.takeIf { chooser -> chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION }?.selectedFile
 
     private fun initialDirectory(): String =
         jTextFieldDatei.text.ifEmpty { SystemUtils.USER_HOME }
@@ -293,7 +271,6 @@ class PanelPsetImport(
     }
 
     private companion object {
-        private val logger = LogManager.getLogger()
         private val INVALID_INPUT_BACKGROUND = Color(255, 200, 200)
         private val INPUT_VALIDATION_DELAY = 150.milliseconds
     }

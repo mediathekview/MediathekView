@@ -23,7 +23,6 @@ import kotlinx.serialization.json.Json
 import mediathek.daten.DatenDownload
 import mediathek.tool.FileUtils
 import java.nio.file.Path
-import kotlin.io.path.*
 
 object DownloadStorage {
     private const val FILE_VERSION = 1
@@ -34,28 +33,19 @@ object DownloadStorage {
     }
 
     fun read(storagePath: Path): List<DatenDownload> {
-        if (!storagePath.exists()) {
-            return emptyList()
-        }
+        val content = FileUtils.readTextOrNull(storagePath) ?: return emptyList()
 
-        return json.decodeFromString<DownloadFileDto>(storagePath.readText())
+        return json.decodeFromString<DownloadFileDto>(content)
             .downloads
             .map(DatenDownload::fromConfig)
     }
 
     fun write(storagePath: Path, downloads: Iterable<DatenDownload>) {
-        storagePath.parent?.createDirectories()
-        val temporaryPath = storagePath.resolveSibling(storagePath.fileName.toString() + ".tmp")
-        try {
-            val file = DownloadFileDto(
-                version = FILE_VERSION,
-                downloads = downloadsToSave(downloads).map(DatenDownload::toConfig),
-            )
-            temporaryPath.writeText(json.encodeToString(file))
-            FileUtils.moveAtomicallyWithFallback(temporaryPath, storagePath)
-        } finally {
-            temporaryPath.deleteIfExists()
-        }
+        val file = DownloadFileDto(
+            version = FILE_VERSION,
+            downloads = downloadsToSave(downloads).map(DatenDownload::toConfig),
+        )
+        FileUtils.writeTextAtomically(storagePath, json.encodeToString(file))
     }
 
     private fun downloadsToSave(downloads: Iterable<DatenDownload>): List<DatenDownload> =

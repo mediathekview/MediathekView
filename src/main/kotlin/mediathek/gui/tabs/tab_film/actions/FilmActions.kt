@@ -29,7 +29,6 @@ import org.kordamp.ikonli.materialdesign2.MaterialDesignF
 import java.awt.KeyEventDispatcher
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
-import java.util.*
 import javax.swing.AbstractAction
 import javax.swing.Action
 import javax.swing.KeyStroke
@@ -38,7 +37,7 @@ interface FilmActionHost {
     fun saveFilm(pSet: DatenPset?)
     fun selectedFilms(): List<DatenFilm>
     fun updateBookmarkListAndRefresh(films: List<DatenFilm>)
-    fun currentlySelectedFilm(): Optional<DatenFilm>
+    fun currentlySelectedFilm(): DatenFilm?
     fun toggleFilterDialogVisibility()
 }
 
@@ -150,7 +149,7 @@ class CopyUrlToClipboardAction(
     private val resolution: FilmResolution.Enum
 ) : AbstractAction() {
     override fun actionPerformed(e: ActionEvent?) {
-        host.currentlySelectedFilm().ifPresent { film ->
+        host.currentlySelectedFilm()?.let { film ->
             GuiFunktionen.copyToClipboard(film.getUrlFuerAufloesung(resolution))
         }
     }

@@ -5,6 +5,7 @@ import kotlinx.coroutines.withContext
 import mediathek.config.StandardLocations
 import mediathek.tool.FileUtils
 import mediathek.tool.sql.SqlDatabaseConfig
+import mediathek.tool.sql.inTransaction
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.apache.logging.log4j.LogManager
 import java.io.InputStreamReader
@@ -139,21 +140,6 @@ class SeenHistoryMigrator(
         ).trim()
         val title = metadata.substring(secondFieldSeparatorIndex + LEGACY_FIELD_SEPARATOR.length).trim()
         return MigratedSeenHistoryEntry(date, theme, title, url)
-    }
-
-    private fun <T> Connection.inTransaction(block: Connection.() -> T): T {
-        val previousAutoCommit = autoCommit
-        autoCommit = false
-        return try {
-            val result = block()
-            commit()
-            result
-        } catch (ex: Exception) {
-            rollback()
-            throw ex
-        } finally {
-            autoCommit = previousAutoCommit
-        }
     }
 
     private data class MigratedSeenHistoryEntry(

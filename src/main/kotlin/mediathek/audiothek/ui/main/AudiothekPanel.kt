@@ -625,15 +625,13 @@ class AudiothekPanel(
                     UrlHyperlinkAction.openURI(url)
                 }
             } else {
-                MacMultimediaPlayerLocator.findIinaPlayer().ifPresentOrElse({
+                if (MacMultimediaPlayerLocator.findIinaPlayer() != null) {
                     iinaPlayer.play(url.toString())
-                }, {
-                    MacMultimediaPlayerLocator.findVlcPlayer().ifPresentOrElse({
-                        ProcessBuilder("open", "-a", "VLC", url.toString()).start()
-                    }, {
-                        Desktop.getDesktop().browse(url)
-                    })
-                })
+                } else if (MacMultimediaPlayerLocator.findVlcPlayer() != null) {
+                    ProcessBuilder("open", "-a", "VLC", url.toString()).start()
+                } else {
+                    Desktop.getDesktop().browse(url)
+                }
             }
         }.onFailure {
             JOptionPane.showMessageDialog(

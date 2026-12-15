@@ -3,7 +3,6 @@ package mediathek.gui.dialogEinstellungen
 import mediathek.config.DatenConfigurationPersistence
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.blacklist.BlacklistServices
 import mediathek.filmlisten.FilmCatalog
@@ -14,12 +13,12 @@ import mediathek.gui.dialogEinstellungen.blacklist.PanelBlacklist
 import mediathek.mainwindow.SettingsDialogHost
 import mediathek.tool.EscapeKeyHandler
 import mediathek.tool.GetIcon
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import java.awt.BorderLayout
 import java.awt.Component
 import java.util.*
-import java.util.function.BiConsumer
 import javax.swing.JPanel
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
@@ -34,7 +33,7 @@ class DialogEinstellungen(
     private val blacklist: BlacklistServices,
     private val replacementRules: ReplacementRules,
     private val configurationPersistence: DatenConfigurationPersistence,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : DialogEinstellungenBase() {
     private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     init {

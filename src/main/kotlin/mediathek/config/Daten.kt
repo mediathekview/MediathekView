@@ -20,7 +20,6 @@ package mediathek.config
 
 import mediathek.controller.IoXmlSchreiben
 import mediathek.controller.starter.DownloadServices
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.abo.AboServices
 import mediathek.daten.blacklist.BlacklistServices
@@ -30,9 +29,9 @@ import mediathek.filmlisten.FilmListLoadCoordinator
 import mediathek.gui.bookmark.BookmarkServices
 import mediathek.gui.dialog.MissingProgramSetDialog
 import mediathek.tool.GuiFunktionenProgramme
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import mediathek.tool.notification.NotificationService
-import java.util.function.BiConsumer
 
 class Daten {
     val programSets: ProgramSetRepository = ProgramSetRepository()
@@ -73,8 +72,8 @@ class Daten {
         replacementRules = replacementRules,
     )
 
-    private fun programSetExporter(): BiConsumer<Array<DatenPset>, String> =
-        BiConsumer { programSets, target ->
+    private fun programSetExporter(): ProgramSetExporter =
+        ProgramSetExporter { programSets, target ->
             IoXmlSchreiben(DatenXmlConfigDataFactory.from(this)).exportPset(programSets, target)
         }
 }

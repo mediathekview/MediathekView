@@ -20,6 +20,7 @@ package mediathek.daten
 
 import mediathek.config.Konstanten
 import mediathek.controller.ProgramSetXml
+import mediathek.controller.readElement
 import mediathek.tool.NetUtils
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.models.NonEditableTableModel
@@ -268,16 +269,10 @@ class ListePsetVorlagen : ArrayList<Array<String>>() {
         ): Boolean {
             result.fill("")
             return try {
-                while (parser.hasNext()) {
-                    val event = parser.next()
-                    if (event == XMLStreamConstants.END_ELEMENT && parser.localName == PGR) {
-                        break
-                    }
-                    if (event == XMLStreamConstants.START_ELEMENT) {
-                        val index = xmlNames.indexOf(parser.localName)
-                        if (index != -1 && index < result.size) {
-                            result[index] = parser.elementText
-                        }
+                parser.readElement(PGR, result) { name, target ->
+                    val index = xmlNames.indexOf(name)
+                    if (index != -1 && index < target.size) {
+                        target[index] = parser.elementText
                     }
                 }
                 true

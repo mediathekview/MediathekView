@@ -1,7 +1,7 @@
 package mediathek.daten.blacklist
 
 import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Test
 
 class BlacklistTagsTest {
@@ -9,7 +9,7 @@ class BlacklistTagsTest {
     @Test
     fun fromXmlTag() {
         val r = BlacklistTags.fromXmlTag("black-sender")
-        assertTrue(r.isPresent)
-        assertEquals(BlacklistTags.SENDER, r.get())
+        assertNotNull(r)
+        assertEquals(BlacklistTags.SENDER, r!!)
     }
 }

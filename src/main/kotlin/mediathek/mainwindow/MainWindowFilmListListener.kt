@@ -21,12 +21,11 @@ package mediathek.mainwindow
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
 import mediathek.swing.SwingDispatcher
-import java.util.function.Supplier
 import javax.swing.Action
 
 class MainWindowFilmListListener(
     private val uiDispatcher: SwingDispatcher,
-    private val loadFilmListAction: Supplier<Action>,
+    private val loadFilmListAction: () -> Action,
     private val saveFilmListState: Runnable,
     private val setupAutomaticFilmlistReload: Runnable,
 ) : FilmListLoadListener {
@@ -45,7 +44,7 @@ class MainWindowFilmListListener(
 
     private fun setLoadActionEnabled(enabled: Boolean) {
         uiDispatcher.dispatch {
-            loadFilmListAction.get().isEnabled = enabled
+            loadFilmListAction().isEnabled = enabled
         }
     }
 }

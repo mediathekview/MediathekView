@@ -12,7 +12,6 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.nio.file.Path
-import java.util.*
 import javax.swing.JMenu
 import javax.swing.JMenuItem
 import javax.swing.JPopupMenu
@@ -50,7 +49,7 @@ internal class FilmWatchlistContextActionsTest {
             urlNormalQuality = "https://example.org/film.mp4"
         }
 
-    private fun watchlistItems(selectedFilm: Optional<DatenFilm>): List<JMenuItem> {
+    private fun watchlistItems(selectedFilm: DatenFilm?): List<JMenuItem> {
         val popupMenu = JPopupMenu()
         contextActions.addWatchlistMenu(popupMenu, selectedFilm)
         val submenu = popupMenu.subElements
@@ -61,7 +60,7 @@ internal class FilmWatchlistContextActionsTest {
 
     @Test
     fun `offers adding the show with and without title`() {
-        val items = watchlistItems(Optional.of(film()))
+        val items = watchlistItems(film())
 
         assertEquals(
             listOf("Sendung auf Watchlist setzen", "Sendung mit Titel auf Watchlist setzen"),
@@ -72,7 +71,7 @@ internal class FilmWatchlistContextActionsTest {
 
     @Test
     fun `items are disabled without a selected film`() {
-        val items = watchlistItems(Optional.empty())
+        val items = watchlistItems(null)
 
         assertTrue(items.none(JMenuItem::isEnabled))
     }
@@ -81,7 +80,7 @@ internal class FilmWatchlistContextActionsTest {
     fun `adding uses the film the menu was built for`() = runBlocking {
         val menuFilm = film()
         allFilms.add(menuFilm)
-        val items = watchlistItems(Optional.of(menuFilm))
+        val items = watchlistItems(menuFilm)
 
         // A table update between opening and clicking must not change the target.
         allFilms.clear()
@@ -108,7 +107,7 @@ internal class FilmWatchlistContextActionsTest {
         allFilms.add(selectedFilm)
         watchlist.addEntryFromFilm(selectedFilm, withTitle = false).join()
 
-        val items = watchlistItems(Optional.of(selectedFilm))
+        val items = watchlistItems(selectedFilm)
         assertEquals(
             listOf("Sendung von Watchlist entfernen", "Sendung mit Titel auf Watchlist setzen"),
             items.map(JMenuItem::getText),

@@ -27,9 +27,8 @@ import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
 import kotlinx.serialization.json.*
-import java.nio.file.Files
+import mediathek.tool.FileUtils
 import java.nio.file.Path
-import java.nio.file.StandardOpenOption
 import java.time.LocalDate
 
 object BookmarkJsonStore {
@@ -41,25 +40,14 @@ object BookmarkJsonStore {
     }
 
     fun read(path: Path): MutableList<BookmarkData> {
-        val content = Files.readString(path)
+        val content = FileUtils.readTextOrNull(path) ?: return mutableListOf()
         val wrapper = json.decodeFromString(BookmarksWrapper.serializer(), content)
         return wrapper.bookmarks.map { it.toBookmarkData() }.toMutableList()
     }
 
     fun write(path: Path, bookmarks: List<BookmarkData>) {
         val wrapper = BookmarksWrapper(bookmarks = bookmarks.map { BookmarkDto.fromBookmarkData(it) })
-        val content = json.encodeToString(BookmarksWrapper.serializer(), wrapper)
-        val parent = path.parent
-        if (parent != null) {
-            Files.createDirectories(parent)
-        }
-        Files.writeString(
-            path,
-            content,
-            StandardOpenOption.CREATE,
-            StandardOpenOption.TRUNCATE_EXISTING,
-            StandardOpenOption.WRITE
-        )
+        FileUtils.writeTextAtomically(path, json.encodeToString(BookmarksWrapper.serializer(), wrapper))
     }
 }
 

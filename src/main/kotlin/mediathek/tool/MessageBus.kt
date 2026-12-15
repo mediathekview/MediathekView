@@ -12,7 +12,6 @@ import org.apache.logging.log4j.LogManager
  * The central message bus to dispatch notifications throughout the program
  */
 object MessageBus {
-    @JvmStatic
     val messageBus: MBassador<BaseEvent>
     private val logger by lazy { LogManager.getLogger(MessageBus::class.java) }
 

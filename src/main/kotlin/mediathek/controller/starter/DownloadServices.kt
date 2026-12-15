@@ -19,7 +19,6 @@ import mediathek.tool.notification.NotificationPublisher
 import org.apache.logging.log4j.LogManager
 import java.time.LocalDate
 import java.util.*
-import java.util.function.Predicate
 import javax.swing.JFrame
 
 data class DownloadProgressSnapshot(
@@ -438,10 +437,10 @@ class DownloadServices(
 
         val aboHistoryController = abos.historyController
         val listeFilme = filmCatalog.allFilms
-        val blacklistFilter: Predicate<DatenFilm> = if (checkWithBlackList) {
+        val blacklistFilter: (DatenFilm) -> Boolean = if (checkWithBlackList) {
             blacklist.createDownloadsPredicate()
         } else {
-            Predicate { true }
+            { _ -> true }
         }
 
         val preparedDownloads = mutableListOf<DatenDownload>()
@@ -451,7 +450,7 @@ class DownloadServices(
                 if (!abo.isActive) {
                     continue
                 }
-                if (checkWithBlackList && !blacklistFilter.test(film)) {
+                if (checkWithBlackList && !blacklistFilter(film)) {
                     // Blacklist auch bei Abos anwenden
                     continue
                 }

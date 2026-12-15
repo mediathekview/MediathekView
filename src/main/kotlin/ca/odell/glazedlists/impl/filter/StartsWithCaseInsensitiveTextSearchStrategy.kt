@@ -3,60 +3,32 @@
 /*                                                     O'Dell Engineering Ltd.*/
 package ca.odell.glazedlists.impl.filter
 
-import java.util.*
-
 /**
  * Matches a configured subtext against the start of an input string without regard to case.
+ *
+ * The subtext is folded one code point at a time through the shared folding in
+ * [AbstractTextSearchStrategy], so the comparison never depends on the JVM default locale and a
+ * length-changing case conversion cannot shift the compared characters.
  *
  * @author James Lemieux
  */
 internal open class StartsWithCaseInsensitiveTextSearchStrategy : AbstractTextSearchStrategy() {
-    private var indexOfStrategy: IndexOfStrategy? = null
+    private var subtextChars: CharArray? = null
 
     override fun setSubtext(subtext: String) {
-        indexOfStrategy = if (subtext.length == 1) {
-            SingleCharacterIndexOfStrategy(subtext[0])
-        } else {
-            MultiCharacterIndexOfStrategy(subtext)
-        }
+        subtextChars = CharArray(subtext.length) { index -> foldCaseAt(subtext, index) }
     }
 
     override fun indexOf(text: String): Int {
-        val strategy = checkNotNull(indexOfStrategy) {
+        val currentSubtextChars = checkNotNull(subtextChars) {
             "setSubtext must be called with a valid value before this method can operate"
         }
-        return strategy.indexOf(text)
-    }
 
-    private fun interface IndexOfStrategy {
-        fun indexOf(text: String): Int
-    }
+        if (text.length < currentSubtextChars.size) return -1
 
-    private inner class SingleCharacterIndexOfStrategy(character: Char) : IndexOfStrategy {
-        private val upperCase = character.uppercaseChar()
-        private val lowerCase = character.lowercaseChar()
-
-        override fun indexOf(text: String): Int {
-            if (text.isEmpty()) return -1
-
-            val character = map(text[0])
-            return if (character == upperCase || character == lowerCase) 0 else -1
+        for (index in currentSubtextChars.indices) {
+            if (currentSubtextChars[index] != foldMappedCaseAt(text, index)) return -1
         }
-    }
-
-    private inner class MultiCharacterIndexOfStrategy(prefix: String) : IndexOfStrategy {
-        private val subtextLength = prefix.length
-        private val subtextCharsUpper = prefix.uppercase(Locale.getDefault()).toCharArray()
-        private val subtextCharsLower = prefix.lowercase(Locale.getDefault()).toCharArray()
-
-        override fun indexOf(text: String): Int {
-            if (text.length < subtextLength) return -1
-
-            for (index in 0 until subtextLength) {
-                val character = map(text[index])
-                if (subtextCharsLower[index] != character && subtextCharsUpper[index] != character) return -1
-            }
-            return 0
-        }
+        return 0
     }
 }

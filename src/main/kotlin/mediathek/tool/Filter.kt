@@ -79,7 +79,10 @@ object Filter {
             }
         }
 
-        return checkLowercase(filter, im.lowercase(Locale.getDefault()))
+        // Case folding must stay locale-independent: the filter tokens are built with Locale.ROOT
+        // (see ListeAbo / SearchFieldData), so a locale-sensitive fold here would stop matching
+        // e.g. under a Turkish default locale.
+        return checkLowercase(filter, im.lowercase(Locale.ROOT))
     }
 
     /**
@@ -87,24 +90,18 @@ object Filter {
      * @param im checked String IN LOWERCASE!!!!!
      * @return true or false
      */
-    fun checkLowercase(filter: Array<String>, im: String): Boolean {
-        var index = 0
-        while (index < filter.size) {
-            if (im.contains(filter[index])) {
-                return true
-            }
-            index++
-        }
-        return false
-    }
+    fun checkLowercase(filter: Array<String>, im: String): Boolean =
+        anyTokenMatches(filter) { token -> im.contains(token) }
 
-    fun checkContainsIgnoreCase(filter: Array<String>, im: String): Boolean {
-        var index = 0
-        while (index < filter.size) {
-            if (im.contains(filter[index], ignoreCase = true)) {
+    fun checkContainsIgnoreCase(filter: Array<String>, im: String): Boolean =
+        anyTokenMatches(filter) { token -> im.contains(token, ignoreCase = true) }
+
+    /** Returns true as soon as one filter token is accepted. Inlined to keep the film-filter hot path allocation-free. */
+    private inline fun anyTokenMatches(filter: Array<String>, matches: (String) -> Boolean): Boolean {
+        for (token in filter) {
+            if (matches(token)) {
                 return true
             }
-            index++
         }
         return false
     }

@@ -19,16 +19,15 @@
 package mediathek.gui.abo
 
 import mediathek.daten.DatenFilm
+import mediathek.daten.abo.AboFilmMatcher
 import mediathek.daten.abo.DatenAbo
-import mediathek.daten.abo.FilmLengthState
-import mediathek.tool.Filter
 import java.util.*
 
 internal object AboFilmCounts {
     fun countMatchingFilms(abos: Iterable<DatenAbo>, films: Iterable<DatenFilm>): Map<DatenAbo, Int> {
         val matchers = abos
             .filterNot { abo -> abo.isInvalid }
-            .map(::AboMatcher)
+            .map(::AboFilmMatcher)
         if (matchers.isEmpty()) {
             return emptyMap()
         }
@@ -59,60 +58,4 @@ internal object AboFilmCounts {
         }
         return changedAbos
     }
-
-    private class AboMatcher(
-        val abo: DatenAbo,
-    ) {
-        private val titelFilterPattern = createFilterPattern(abo.title)
-        private val themaFilterPattern = createFilterPattern(abo.themaTitel)
-        private val irgendwoFilterPattern = createFilterPattern(abo.irgendwo)
-
-        fun matches(film: DatenFilm): Boolean =
-            senderConditionExists(film) &&
-                themaConditionExists(film) &&
-                filterMatches(titelFilterPattern, film.title) &&
-                (filterMatches(themaFilterPattern, film.thema) ||
-                    filterMatches(themaFilterPattern, film.title)) &&
-                (filterMatches(irgendwoFilterPattern, film.description) ||
-                    filterMatches(irgendwoFilterPattern, film.thema) ||
-                    filterMatches(irgendwoFilterPattern, film.title)) &&
-                matchesLength(film)
-
-        private fun themaConditionExists(film: DatenFilm): Boolean =
-            abo.thema.isEmpty() || film.thema.equals(abo.thema, ignoreCase = true)
-
-        private fun senderConditionExists(film: DatenFilm): Boolean =
-            abo.sender.isEmpty() || film.sender == abo.sender
-
-        private fun matchesLength(film: DatenFilm): Boolean =
-            Filter.laengePruefen(
-                abo.mindestDauerMinuten,
-                film.filmLength.toLong(),
-                abo.filmLengthState == FilmLengthState.MINIMUM,
-            )
-    }
-
-    private fun createFilterPattern(value: String): Array<String> =
-        when {
-            value.isEmpty() -> EMPTY_FILTER
-            Filter.isPattern(value) -> arrayOf(value)
-            else -> value.lowercase(Locale.getDefault()).split(",").toTypedArray()
-        }
-
-    private fun filterMatches(filter: Array<String>, text: String): Boolean {
-        val firstFilter = filter[0]
-        if (filter.size == 1) {
-            if (firstFilter.isEmpty()) {
-                return true
-            }
-
-            Filter.makePattern(firstFilter)?.let { pattern ->
-                return pattern.matcher(text).matches()
-            }
-        }
-
-        return Filter.checkContainsIgnoreCase(filter, text)
-    }
-
-    private val EMPTY_FILTER = arrayOf("")
 }

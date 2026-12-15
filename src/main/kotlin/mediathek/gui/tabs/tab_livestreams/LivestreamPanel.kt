@@ -228,16 +228,14 @@ class LivestreamPanel(
             }
         }
         else {
-            MacMultimediaPlayerLocator.findIinaPlayer().ifPresentOrElse({
+            if (MacMultimediaPlayerLocator.findIinaPlayer() != null) {
                 iinaPlayer.play(selected.streamUrl)
-            }, {
-                MacMultimediaPlayerLocator.findVlcPlayer().ifPresentOrElse({
-                    ProcessBuilder("open", "-a", "VLC", selected.streamUrl).start()
-                },{
-                    // macOS can safely open it via java
-                    Desktop.getDesktop().browse(URI(selected.streamUrl))
-                })
-            })
+            } else if (MacMultimediaPlayerLocator.findVlcPlayer() != null) {
+                ProcessBuilder("open", "-a", "VLC", selected.streamUrl).start()
+            } else {
+                // macOS can safely open it via java
+                Desktop.getDesktop().browse(URI(selected.streamUrl))
+            }
         }
     }
 

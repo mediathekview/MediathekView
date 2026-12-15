@@ -5,7 +5,6 @@ import java.awt.Component
 import javax.swing.JOptionPane
 
 object NoSelectionErrorDialog {
-    @JvmStatic
     fun show(parent: Component?) {
         JOptionPane.showMessageDialog(
             parent,

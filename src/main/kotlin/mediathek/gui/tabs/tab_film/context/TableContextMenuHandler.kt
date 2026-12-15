@@ -37,12 +37,11 @@ import mediathek.gui.tabs.tab_film.PyLoadHelper
 import mediathek.gui.tabs.tab_film.actions.FilmUiActions
 import mediathek.gui.tabs.tab_film.table.FilmTableButtonClickHandler
 import mediathek.tool.GuiFunktionenProgramme
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
-import java.util.*
-import java.util.function.BiConsumer
 import javax.swing.JFrame
 import javax.swing.JTable
 
@@ -61,9 +60,9 @@ class TableContextMenuHandler(
         fun watchlist(): WatchlistServices
         fun replacementRules(): ReplacementRules
         fun blacklist(): BlacklistServices
-        fun programSetExporter(): BiConsumer<Array<DatenPset>, String>
-        fun getCurrentlySelectedFilm(): Optional<DatenFilm>
-        fun getFilm(row: Int): Optional<DatenFilm>
+        fun programSetExporter(): ProgramSetExporter
+        fun getCurrentlySelectedFilm(): DatenFilm?
+        fun getFilm(row: Int): DatenFilm?
         fun playSelectedFilm()
         fun saveSelectedFilm()
         fun startFilmWithPset(pSet: DatenPset)
@@ -178,7 +177,7 @@ class TableContextMenuHandler(
         if (row == -1) {
             return null
         }
-        return host.getFilm(row).orElse(null)
+        return host.getFilm(row)
     }
 
     private fun MouseEvent.buttonCell(): ButtonCell? {

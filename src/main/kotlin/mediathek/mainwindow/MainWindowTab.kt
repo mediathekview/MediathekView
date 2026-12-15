@@ -18,8 +18,6 @@
 
 package mediathek.mainwindow
 
-import java.util.function.BooleanSupplier
-import java.util.function.Supplier
 import javax.swing.Action
 import javax.swing.Icon
 import javax.swing.JComponent
@@ -27,8 +25,8 @@ import javax.swing.JComponent
 class MainWindowTab(
     val title: String,
     private val componentFactory: () -> JComponent,
-    val visible: BooleanSupplier = BooleanSupplier { true },
-    val icon: Supplier<Icon?>? = null,
+    val visible: () -> Boolean = { true },
+    val icon: (() -> Icon?)? = null,
     private val toggleActionFactory: (() -> Action?)? = null,
     private val onComponentCreated: (JComponent) -> Unit = {},
     private val onComponentSelected: (JComponent) -> Unit = {},

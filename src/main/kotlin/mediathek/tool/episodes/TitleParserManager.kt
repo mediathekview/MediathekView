@@ -18,7 +18,6 @@
 
 package mediathek.tool.episodes
 
-import java.util.*
 import java.util.regex.Pattern
 
 class TitleParserManager {
@@ -192,11 +191,8 @@ class TitleParserManager {
         )
 
     /**
-     * Parse a title for a given sender.
+     * Parse a title for a given sender, or return null when no rule matches.
      */
-    fun parse(sender: String, title: String): Optional<SeasonEpisode> =
-        Optional.ofNullable(parseOrNull(sender, title))
-
     fun parseOrNull(sender: String, title: String): SeasonEpisode? =
         parserFor(sender)?.parseOrNull(title)
 

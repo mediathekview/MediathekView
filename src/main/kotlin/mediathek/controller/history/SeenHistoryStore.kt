@@ -19,11 +19,15 @@
 package mediathek.controller.history
 
 import mediathek.tool.sql.SqlDatabaseConfig
+import mediathek.tool.sql.inTransaction
 import org.apache.logging.log4j.LogManager
 import org.sqlite.SQLiteDataSource
 import java.nio.file.Files
 import java.nio.file.Path
-import java.sql.*
+import java.sql.Connection
+import java.sql.PreparedStatement
+import java.sql.SQLException
+import java.sql.Statement
 
 internal class SeenHistoryStore(
     dataSource: SQLiteDataSource,
@@ -306,21 +310,6 @@ internal class SeenHistoryStore(
         }
 
         return false
-    }
-
-    private fun <T> Connection.inTransaction(block: () -> T): T {
-        val previousAutoCommit = autoCommit
-        autoCommit = false
-        return try {
-            val result = block()
-            commit()
-            result
-        } catch (ex: SQLException) {
-            rollback()
-            throw ex
-        } finally {
-            autoCommit = previousAutoCommit
-        }
     }
 
     private companion object {

@@ -20,6 +20,7 @@ package mediathek.gui.watchlist
 
 import mediathek.daten.watchlist.WatchlistNotification
 import mediathek.swing.IconUtils
+import org.apache.commons.lang3.StringUtils
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC
 import java.awt.*
 import javax.swing.*
@@ -221,11 +222,11 @@ internal class WatchlistNotificationRowPanel(
         alignmentX = LEFT_ALIGNMENT
         isFocusable = true
 
-        titleLabel.text = ellipsize(notification.title, 90)
+        titleLabel.text = StringUtils.abbreviate(notification.title, 90)
         titleLabel.toolTipText = notification.title
         titleLabel.font = titleLabel.font.deriveFont(Font.BOLD)
 
-        subtitleLabel.text = ellipsize(subtitle(), 100)
+        subtitleLabel.text = StringUtils.abbreviate(subtitle(), 100)
         subtitleLabel.toolTipText = subtitle()
 
         val gbc = GridBagConstraints().apply {
@@ -291,10 +292,4 @@ internal class WatchlistNotificationRowPanel(
         return popupMenu
     }
 
-    private fun ellipsize(text: String, maxChars: Int): String {
-        if (text.length <= maxChars) {
-            return text
-        }
-        return text.take(maxChars - 3) + "..."
-    }
 }

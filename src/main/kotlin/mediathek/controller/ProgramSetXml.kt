@@ -23,7 +23,6 @@ import mediathek.daten.DatenPset
 import mediathek.daten.FilmResolution
 import org.apache.logging.log4j.LogManager
 import java.awt.Color
-import javax.xml.stream.XMLStreamConstants
 import javax.xml.stream.XMLStreamReader
 import javax.xml.stream.XMLStreamWriter
 import kotlin.reflect.KMutableProperty1
@@ -120,15 +119,11 @@ internal object ProgramSetXml {
     private fun readFields(reader: XMLStreamReader, tag: String, names: Set<String>): Map<String, String>? {
         val values = mutableMapOf<String, String>()
         return try {
-            while (reader.hasNext()) {
-                when (reader.next()) {
-                    XMLStreamConstants.END_ELEMENT -> if (reader.localName == tag) break
-                    XMLStreamConstants.START_ELEMENT -> if (reader.localName in names) {
-                        values[reader.localName] = reader.elementText
-                    }
+            reader.readElement(tag, values) { name, target ->
+                if (name in names) {
+                    target[name] = reader.elementText
                 }
             }
-            values
         } catch (ex: Exception) {
             logger.error("Reading {}", tag, ex)
             null

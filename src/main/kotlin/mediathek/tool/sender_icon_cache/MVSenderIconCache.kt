@@ -20,6 +20,8 @@ import kotlin.time.toJavaDuration
  */
 object MVSenderIconCache {
     private val useLocalIcons = AtomicBoolean(false)
+
+    // Caffeine loaders may not return null, so the cache stores Optional as its "no icon" marker.
     private val senderCache: LoadingCache<String, Optional<ImageIcon>>
     private val logger = LogManager.getLogger()
 
@@ -44,22 +46,23 @@ object MVSenderIconCache {
      * @param sender The name of the supported sender.
      * @return The [javax.swing.ImageIcon] for the sender or null.
      */
-    operator fun get(sender: String): Optional<ImageIcon> {
+    operator fun get(sender: String): ImageIcon? {
         if (sender.isBlank()) {
-            return Optional.empty()
+            return null
         }
 
         return try {
             val cached = senderCache[sender]
-            if (!useLocalIcons.get() && cached.isEmpty) {
+            val result = if (!useLocalIcons.get() && cached.isEmpty) {
                 // In wiki mode, transient network failures should not stay cached for hours.
                 senderCache.invalidate(sender)
                 senderCache[sender]
             } else {
                 cached
             }
+            result.orElse(null)
         } catch (_: RuntimeException) {
-            Optional.empty()
+            null
         }
     }
 

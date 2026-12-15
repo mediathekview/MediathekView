@@ -19,15 +19,14 @@
 package mediathek.mainwindow
 
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
+import mediathek.tool.ProgramSetExporter
 import mediathek.update.ProgramUpdateCheck
 import mediathek.update.ProgramUpdateHost
-import java.util.function.BiConsumer
 
 class MainWindowProgramUpdateCoordinator(
     private val programSets: ProgramSetRepository,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val host: ProgramUpdateHost,
 ) : AutoCloseable {
     private var programUpdateChecker: ProgramUpdateCheck? = null

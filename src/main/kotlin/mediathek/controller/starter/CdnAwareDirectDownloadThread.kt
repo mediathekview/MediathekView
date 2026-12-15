@@ -22,7 +22,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import mediathek.config.CommandLineOptions
-import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.ByteRateLimiter
 import mediathek.controller.MVBandwidthCountingInputStream
@@ -31,9 +30,10 @@ import mediathek.controller.history.AboHistoryController
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadSource
-import mediathek.gui.dialog.MeldungDownloadfehler
-import mediathek.gui.messages.*
-import mediathek.swing.SwingDispatch
+import mediathek.gui.messages.BaseEvent
+import mediathek.gui.messages.DownloadFinishedEvent
+import mediathek.gui.messages.DownloadRateLimitChangedEvent
+import mediathek.gui.messages.DownloadStartEvent
 import mediathek.tool.FileSize
 import mediathek.tool.FileUtils
 import mediathek.tool.MessageBus
@@ -455,13 +455,10 @@ class CdnAwareDirectDownloadThread(
         }
     }
 
-    private fun printHttpErrorMessage(response: Response) {
-        val responseCode = "Responsecode: ${response.code}\n${response.message}"
-        logger.error("HTTP-Fehler: {} {}", response.code, response.message)
+    private val errorReporter = DownloadErrorReporter(datenDownload, dialogOwnerProvider, logger)
 
-        if (start.countRestarted >= Konstanten.MAX_DOWNLOAD_RESTARTS) {
-            showDownloadError("URL des Films:\n${datenDownload.downloadUrl}\n\n$responseCode\n")
-        }
+    private fun printHttpErrorMessage(response: Response) {
+        errorReporter.reportHttpError(response, start.countRestarted)
 
         state = HttpDownloadState.ERROR
         start.markError()
@@ -520,15 +517,7 @@ class CdnAwareDirectDownloadThread(
         }
     }
 
-    private fun showDownloadError(message: String?) {
-        if (CommandLineOptions.isDownloadAndQuit()) {
-            logger.error("Download failed for {}: {}", datenDownload.targetPathFileName, message)
-            return
-        }
-        SwingDispatch.dispatch {
-            MeldungDownloadfehler(dialogOwnerProvider(), message, datenDownload).isVisible = true
-        }
-    }
+    private fun showDownloadError(message: String?) = errorReporter.showDownloadError(message)
 
     companion object {
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416

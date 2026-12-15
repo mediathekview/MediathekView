@@ -26,42 +26,42 @@ class HrTitleParserTest {
     @Test
     fun testParenthesizedSlashSimple() {
         val title = "\"Der Vorfall\" (S01/E11)"
-        val result = manager.parse("HR", title)
-        assertTrue(result.isPresent, "Should detect simple parenthesized S/E")
-        assertEquals(1, result.get().season)
-        assertEquals(11, result.get().episode)
+        val result = manager.parseOrNull("HR", title)
+        assertNotNull(result, "Should detect simple parenthesized S/E")
+        assertEquals(1, result!!.season)
+        assertEquals(11, result.episode)
     }
 
     @Test
     fun testParenthesizedSlashWithTeil() {
         val title = "100 Jahre Flughafen – Vom Propellerflugzeug zum Airbus A380 (Teil 2) (S13/E06)"
-        val result = manager.parse("HR", title)
-        assertTrue(result.isPresent, "Should detect S/E even with preceding (Teil N)")
-        assertEquals(13, result.get().season)
-        assertEquals(6, result.get().episode)
+        val result = manager.parseOrNull("HR", title)
+        assertNotNull(result, "Should detect S/E even with preceding (Teil N)")
+        assertEquals(13, result!!.season)
+        assertEquals(6, result.episode)
     }
 
     @Test
     fun testSeasonEpisodeStaffelFolge() {
         val title = "Serie: Wohnen mal anders, Staffel 10, Folge 3: U-Haus"
-        val result = manager.parse("HR", title)
-        assertTrue(result.isPresent, "Should detect Staffel/Folge pattern")
-        assertEquals(10, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("HR", title)
+        assertNotNull(result, "Should detect Staffel/Folge pattern")
+        assertEquals(10, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testNumericParenthesesWithoutSlash() {
         val title = "Die stolze Folge (130)"
-        val result = manager.parse("HR", title)
-        assertFalse(result.isPresent, "Should not detect numeric-only parentheses as S/E")
+        val result = manager.parseOrNull("HR", title)
+        assertNull(result, "Should not detect numeric-only parentheses as S/E")
     }
 
     @Test
     fun testNoSeasonEpisodeReturnsEmpty() {
         val title = "\"Aktionstag gegen den Schmerz\" – wie gehen Menschen in Hessen mit Schmerz um?"
-        val result = manager.parse("HR", title)
-        assertFalse(result.isPresent, "Titles without S/E info should return empty")
+        val result = manager.parseOrNull("HR", title)
+        assertNull(result, "Titles without S/E info should return empty")
     }
 
     companion object {

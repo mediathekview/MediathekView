@@ -20,10 +20,7 @@ package mediathek.gui.tabs
 
 import mediathek.daten.DatenFilm
 import mediathek.gui.tabs.tab_film.FilmDescriptionPanel
-import java.util.*
-import java.util.function.BooleanSupplier
 import java.util.function.IntConsumer
-import java.util.function.Supplier
 import javax.swing.JCheckBoxMenuItem
 import javax.swing.JFrame
 import javax.swing.JTabbedPane
@@ -39,13 +36,13 @@ class DescriptionTabController(
     fun install(
         table: JTable,
         closeMenuItem: JCheckBoxMenuItem,
-        initialVisibility: BooleanSupplier,
-        filmSupplier: Supplier<Optional<DatenFilm>>,
+        initialVisibility: () -> Boolean,
+        filmSupplier: () -> DatenFilm?,
     ) {
         descriptionPanel.install(tabbedPane, table, filmSupplier)
         tabbedPane.putClientProperty("JTabbedPane.tabClosable", true)
         tabbedPane.putClientProperty("JTabbedPane.tabCloseCallback", IntConsumer { closeMenuItem.doClick() })
-        setVisible(initialVisibility.asBoolean)
+        setVisible(initialVisibility())
     }
 
     fun setVisible(visible: Boolean) {

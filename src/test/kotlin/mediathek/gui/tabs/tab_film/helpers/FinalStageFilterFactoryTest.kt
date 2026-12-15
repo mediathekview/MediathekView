@@ -12,7 +12,6 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.Arguments
 import org.junit.jupiter.params.provider.MethodSource
-import java.util.function.Predicate
 import java.util.stream.Stream
 
 internal class FinalStageFilterFactoryTest {
@@ -48,14 +47,14 @@ internal class FinalStageFilterFactoryTest {
     @ParameterizedTest
     @MethodSource("legacyParityCases")
     fun `filters match legacy Java behavior`(
-        filterFactory: (Array<String>) -> Predicate<DatenFilm>,
+        filterFactory: (Array<String>) -> (DatenFilm) -> Boolean,
         legacyBehavior: (Array<String>, DatenFilm) -> Boolean,
         searchTerms: Array<String>,
         film: DatenFilm,
     ) {
         val filter = filterFactory(searchTerms)
 
-        assertEquals(legacyBehavior(searchTerms, film), filter.test(film))
+        assertEquals(legacyBehavior(searchTerms, film), filter(film))
     }
 
     @ParameterizedTest
@@ -68,7 +67,7 @@ internal class FinalStageFilterFactoryTest {
     ) {
         val filter = createFinalStageFilter(searchThroughDescription, searchTerms)
 
-        assertEquals(legacyBehavior(searchTerms, film), filter.test(film))
+        assertEquals(legacyBehavior(searchTerms, film), filter(film))
     }
 
     private companion object {

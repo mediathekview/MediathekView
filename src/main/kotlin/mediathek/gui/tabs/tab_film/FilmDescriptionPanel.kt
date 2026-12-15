@@ -34,8 +34,6 @@ import java.awt.Desktop
 import java.awt.Dimension
 import java.awt.Font
 import java.net.URI
-import java.util.*
-import java.util.function.Supplier
 import javax.swing.*
 
 class FilmDescriptionPanel(
@@ -172,10 +170,10 @@ class FilmDescriptionPanel(
         updatePopupMenuState()
     }
 
-    fun install(tabbedPane: JTabbedPane, tabelle: JTable, filmSupplier: Supplier<Optional<DatenFilm>>) {
+    fun install(tabbedPane: JTabbedPane, tabelle: JTable, filmSupplier: () -> DatenFilm?) {
         tabbedPane.add("Beschreibung", this)
         tabelle.selectionModel.addListSelectionListener {
-            filmSupplier.get().ifPresentOrElse(::setCurrentFilm) { setCurrentFilm(null) }
+            setCurrentFilm(filmSupplier())
         }
     }
 

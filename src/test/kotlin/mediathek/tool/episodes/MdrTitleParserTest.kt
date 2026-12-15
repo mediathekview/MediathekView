@@ -26,44 +26,44 @@ class MdrTitleParserTest {
     @Test
     fun testParenthesizedSlashNotation() {
         val title = "Arm dran, selbst schuld? fragt Tan Caglar (S04/E03)"
-        val result = manager.parse("MDR", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S04/E03")
-        assertEquals(4, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("MDR", title)
+        assertNotNull(result, "Should detect parenthesized S04/E03")
+        assertEquals(4, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testAudiodescriptionPattern() {
         val title = "Barrierefrei zum Arzt? fragt Gina Rühl (S05/E03) (Audiodeskription)"
-        val result = manager.parse("MDR", title)
-        assertTrue(result.isPresent, "Should detect S05/E03 even with audiodescription suffix")
-        assertEquals(5, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("MDR", title)
+        assertNotNull(result, "Should detect S05/E03 even with audiodescription suffix")
+        assertEquals(5, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testStandalonePattern() {
         val title = "(S06/E04)"
-        val result = manager.parse("MDR", title)
-        assertTrue(result.isPresent, "Should detect standalone parenthesized pattern")
-        assertEquals(6, result.get().season)
-        assertEquals(4, result.get().episode)
+        val result = manager.parseOrNull("MDR", title)
+        assertNotNull(result, "Should detect standalone parenthesized pattern")
+        assertEquals(6, result!!.season)
+        assertEquals(4, result.episode)
     }
 
     @Test
     fun testMixedValidInvalidSlash() {
         val title = "233: Kokon (S06/23) (S06/E23) (Audiodeskription)"
-        val result = manager.parse("MDR", title)
-        assertTrue(result.isPresent, "Should detect only the valid (Sxx/Eyy) pattern")
-        assertEquals(6, result.get().season)
-        assertEquals(23, result.get().episode)
+        val result = manager.parseOrNull("MDR", title)
+        assertNotNull(result, "Should detect only the valid (Sxx/Eyy) pattern")
+        assertEquals(6, result!!.season)
+        assertEquals(23, result.episode)
     }
 
     @Test
     fun testNoMatchReturnsEmpty() {
         val title = "Absolute Ehre: Leipziger Läufer Farken trainiert künftig in den USA"
-        val result = manager.parse("MDR", title)
-        assertFalse(result.isPresent, "Should not detect any season/episode info")
+        val result = manager.parseOrNull("MDR", title)
+        assertNull(result, "Should not detect any season/episode info")
     }
 
     companion object {

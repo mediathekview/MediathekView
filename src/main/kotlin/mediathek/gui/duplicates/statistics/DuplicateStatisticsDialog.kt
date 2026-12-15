@@ -13,8 +13,8 @@ import mediathek.config.application.ApplicationWindowStateConfiguration
 import mediathek.filmlisten.FilmCatalog
 import mediathek.gui.duplicates.FilmStatistics
 import mediathek.swing.bindPackedBoundsOnClose
+import mediathek.swing.disposeResource
 import mediathek.tool.withReadLock
-import org.apache.logging.log4j.LogManager
 import java.awt.Window
 import javax.swing.AbstractAction
 import javax.swing.JTable
@@ -72,11 +72,6 @@ class DuplicateStatisticsDialog(
         }
     }
 
-    private fun disposeResource(name: String, dispose: () -> Unit) {
-        runCatching(dispose)
-            .onFailure { failure -> logger.warn("Failed to dispose {}", name, failure) }
-    }
-
     private fun setupCommonTable() {
         commonModel = commonStats.eventTableModelWithThreadProxyList(tableFormat)
         commonModel.addTableModelListener { updateTotalCommonStats() }
@@ -123,6 +118,5 @@ class DuplicateStatisticsDialog(
         private const val COL_NUM_WIDTH = 90
         private const val IDX_NUM = 1
         private const val MIN_SENDER_COLUMN_WIDTH = 120
-        private val logger = LogManager.getLogger()
-    }
+        }
 }

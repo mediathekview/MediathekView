@@ -25,7 +25,6 @@ import org.apache.logging.log4j.LogManager
 import org.jsoup.Jsoup
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.*
 import java.util.regex.Pattern
 
 object ArdMediathekExpiryHelper {
@@ -37,7 +36,7 @@ object ArdMediathekExpiryHelper {
     private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val LOG = LogManager.getLogger()
 
-    fun getExpiryInfo(url: String): Optional<ExpiryInfo> {
+    fun getExpiryInfo(url: String): ExpiryInfo? {
         val request = Request.Builder()
             .url(url)
             .get()
@@ -53,7 +52,7 @@ object ArdMediathekExpiryHelper {
                     if (matcher.find()) {
                         val date = matcher.group(1)
                         val expiryDate = LocalDate.parse(date, DATE_FORMATTER)
-                        return Optional.of(ExpiryInfo(expiryDate))
+                        return ExpiryInfo(expiryDate)
                     }
                 } else {
                     LOG.error("Could not fetch expiry data from {}", url)
@@ -62,6 +61,6 @@ object ArdMediathekExpiryHelper {
         } catch (_: Exception) {
         }
 
-        return Optional.empty()
+        return null
     }
 }

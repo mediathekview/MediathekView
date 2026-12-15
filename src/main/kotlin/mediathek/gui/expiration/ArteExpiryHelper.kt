@@ -32,7 +32,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.DateTimeParseException
-import java.util.*
 import java.util.regex.Pattern
 
 object ArteExpiryHelper {
@@ -47,7 +46,7 @@ object ArteExpiryHelper {
         "(Verfügbar bis zum|Available until|Disponible hasta el|Disponible jusqu'?au|Disponibile fino al|Dostępny do)\\s*(\\d{2}/\\d{2}/\\d{4})"
     )
 
-    fun getExpiryInfo(url: String): Optional<ExpiryInfo> {
+    fun getExpiryInfo(url: String): ExpiryInfo? {
         val request = Request.Builder()
             .url(url)
             .get()
@@ -58,14 +57,14 @@ object ArteExpiryHelper {
             MVHttpClient.httpClient.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
                     LOG.error("Could not fetch expiry data from {}", url)
-                    return Optional.empty()
+                    return null
                 }
 
                 val doc = Jsoup.parse(response.body.string(), url)
 
                 // 1) Search JSON-LD scripts
                 for (script in doc.select("script[type=application/ld+json]")) {
-                    parseExpiryInfo(script.html())?.let { return Optional.of(it) }
+                    parseExpiryInfo(script.html())?.let { return it }
                 }
 
                 // 2) API endpoint via data-configuration
@@ -82,7 +81,7 @@ object ArteExpiryHelper {
                             LOG.debug("Ignoring invalid ARTE config URL '{}' (page '{}')", cfgUrl, url)
                         } else {
                             fetchJsonBody(resolvedCfgUrl)?.let { cfgBody ->
-                                parseAvailabilityEnds(cfgBody)?.let { return Optional.of(buildInfo(it)) }
+                                parseAvailabilityEnds(cfgBody)?.let { return buildInfo(it) }
                             }
                         }
                     }
@@ -96,7 +95,7 @@ object ArteExpiryHelper {
                     try {
                         val date = LocalDate.parse(rawDate, DateTimeFormatter.ofPattern("dd/MM/yyyy"))
                         val expiry = date.atTime(23, 59).atZone(ZoneId.of("Europe/Paris")).toInstant()
-                        return Optional.of(buildInfo(expiry))
+                        return buildInfo(expiry)
                     } catch (ex: DateTimeParseException) {
                         LOG.debug("Unable to parse ARTE text expiry date '{}' from '{}'", rawDate, url, ex)
                     }
@@ -108,7 +107,7 @@ object ArteExpiryHelper {
             LOG.debug("Invalid ARTE URL '{}'", url, ex)
         }
 
-        return Optional.empty()
+        return null
     }
 
     private fun parseExpiryInfo(rawJson: String): ExpiryInfo? {

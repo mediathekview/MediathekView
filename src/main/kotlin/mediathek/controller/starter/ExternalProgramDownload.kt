@@ -10,7 +10,6 @@ import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadSource
 import mediathek.daten.DownloadType
 import mediathek.gui.dialog.DialogContinueDownload
-import mediathek.gui.dialog.MeldungDownloadfehler
 import mediathek.gui.messages.DownloadFinishedEvent
 import mediathek.gui.messages.DownloadListChangedEvent
 import mediathek.gui.messages.DownloadStartEvent
@@ -364,15 +363,9 @@ class ExternalProgramDownload(
         }
     }
 
-    private fun showDownloadError(message: String?) {
-        if (CommandLineOptions.isDownloadAndQuit()) {
-            logger.error("Download failed for {}: {}", datenDownload.targetPathFileName, message)
-            return
-        }
-        SwingDispatch.dispatch {
-            MeldungDownloadfehler(dialogOwnerProvider(), message, datenDownload).isVisible = true
-        }
-    }
+    private val errorReporter = DownloadErrorReporter(datenDownload, dialogOwnerProvider, logger)
+
+    private fun showDownloadError(message: String?) = errorReporter.showDownloadError(message)
 
     companion object {
         private const val MIN_SUBTITLE_OUTPUT_BYTES = 1L

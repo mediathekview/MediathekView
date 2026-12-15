@@ -148,7 +148,10 @@ class CompiledBlacklistMatcher(rules: List<BlacklistRule>) {
                     }
                 }
 
-                val tokens = inputString.lowercase(Locale.getDefault()).split(",").toTypedArray()
+                // Do not pre-fold the tokens: FieldMatcher compares with ignoreCase = true, which folds
+                // both sides per character. A whole-string lowercase() is lossy here (it expands 'İ'
+                // to "i" + U+0307) and made matching depend on the default locale.
+                val tokens = inputString.split(",").toTypedArray()
                 if (tokens.isEmpty() || tokens.any { it.isEmpty() }) {
                     return matchAll
                 }

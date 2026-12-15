@@ -26,7 +26,6 @@ import org.apache.commons.configuration2.Configuration
 import org.apache.logging.log4j.LogManager
 import java.util.*
 import java.util.concurrent.CopyOnWriteArraySet
-import java.util.function.Consumer
 import java.util.regex.Pattern
 
 open class FilterConfiguration protected constructor(
@@ -34,7 +33,7 @@ open class FilterConfiguration protected constructor(
 ) {
 
     private val availableFiltersChangedCallbacks = CopyOnWriteArraySet<Runnable>()
-    private val currentFilterChangedCallbacks = CopyOnWriteArraySet<Consumer<FilterDTO>>()
+    private val currentFilterChangedCallbacks = CopyOnWriteArraySet<(FilterDTO) -> Unit>()
     private val availableFiltersCache = LinkedHashMap<UUID, FilterDTO>()
     private var availableFiltersCacheInitialized = false
     private var currentFilterIdCache: UUID? = null
@@ -48,7 +47,7 @@ open class FilterConfiguration protected constructor(
         availableFiltersChangedCallbacks.add(availableFiltersChangedCallback)
     }
 
-    fun addCurrentFiltersObserver(currentFilterChangedCallback: Consumer<FilterDTO>) {
+    fun addCurrentFiltersObserver(currentFilterChangedCallback: (FilterDTO) -> Unit) {
         currentFilterChangedCallbacks.add(currentFilterChangedCallback)
     }
 
@@ -341,7 +340,7 @@ open class FilterConfiguration protected constructor(
 
             val currentFilter = availableFiltersCache[currentFilterId]
             if (currentFilter == null) {
-                val filter = getFirstAvailableFilter().orElseGet {
+                val filter = getFirstAvailableFilter() ?: run {
                     val newFilter = FilterDTO(UUID.randomUUID(), "Filter 1")
                     addNewFilter(newFilter)
                     newFilter
@@ -439,9 +438,9 @@ open class FilterConfiguration protected constructor(
         return this
     }
 
-    fun findFilterForName(name: String): Optional<FilterDTO> {
+    fun findFilterForName(name: String): FilterDTO? {
         ensureAvailableFiltersCacheInitialized()
-        return availableFiltersCache.values.stream().filter { it.name == name }.findFirst()
+        return availableFiltersCache.values.firstOrNull { it.name == name }
     }
 
     private fun ensureAvailableFiltersCacheInitialized() {
@@ -468,9 +467,9 @@ open class FilterConfiguration protected constructor(
         currentFilterCacheInitialized = true
     }
 
-    private fun getFirstAvailableFilter(): Optional<FilterDTO> {
+    private fun getFirstAvailableFilter(): FilterDTO? {
         ensureAvailableFiltersCacheInitialized()
-        return availableFiltersCache.values.stream().findFirst()
+        return availableFiltersCache.values.firstOrNull()
     }
 
     private fun notifyAvailableFiltersChanged() {
@@ -478,7 +477,7 @@ open class FilterConfiguration protected constructor(
     }
 
     private fun notifyCurrentFilterChanged(filter: FilterDTO) {
-        currentFilterChangedCallbacks.forEach { it.accept(filter) }
+        currentFilterChangedCallbacks.forEach { it(filter) }
     }
 
     private fun resolveCurrentFilterForNotification(currentFilterID: UUID): FilterDTO {
@@ -514,7 +513,7 @@ open class FilterConfiguration protected constructor(
         ensureCurrentFilterCacheInitialized()
 
         if (currentFilterIdCache == null) {
-            val filter = getFirstAvailableFilter().orElseGet {
+            val filter = getFirstAvailableFilter() ?: run {
                 val newFilter = FilterDTO(UUID.randomUUID(), "Filter 1")
                 addNewFilter(newFilter)
                 newFilter

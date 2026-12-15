@@ -22,7 +22,6 @@ import kotlinx.serialization.json.Json
 import mediathek.daten.blacklist.BlacklistRule
 import mediathek.tool.FileUtils
 import java.nio.file.Path
-import kotlin.io.path.*
 
 object BlacklistRuleStorage {
     private const val FILE_VERSION = 1
@@ -33,28 +32,19 @@ object BlacklistRuleStorage {
     }
 
     fun read(storagePath: Path): List<BlacklistRule> {
-        if (!storagePath.exists()) {
-            return emptyList()
-        }
+        val content = FileUtils.readTextOrNull(storagePath) ?: return emptyList()
 
-        return json.decodeFromString<BlacklistRulesFileDto>(storagePath.readText())
+        return json.decodeFromString<BlacklistRulesFileDto>(content)
             .rules
             .map(BlacklistRuleDto::toRule)
     }
 
     fun write(storagePath: Path, rules: Iterable<BlacklistRule>) {
-        storagePath.parent?.createDirectories()
-        val temporaryPath = storagePath.resolveSibling(storagePath.fileName.toString() + ".tmp")
-        try {
-            val file = BlacklistRulesFileDto(
-                version = FILE_VERSION,
-                rules = rules.distinctBy(BlacklistRule::criteria).map(BlacklistRuleDto::fromRule),
-            )
-            temporaryPath.writeText(json.encodeToString(file))
-            FileUtils.moveAtomicallyWithFallback(temporaryPath, storagePath)
-        } finally {
-            temporaryPath.deleteIfExists()
-        }
+        val file = BlacklistRulesFileDto(
+            version = FILE_VERSION,
+            rules = rules.distinctBy(BlacklistRule::criteria).map(BlacklistRuleDto::fromRule),
+        )
+        FileUtils.writeTextAtomically(storagePath, json.encodeToString(file))
     }
 }
 

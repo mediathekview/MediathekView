@@ -22,7 +22,6 @@ import ca.odell.glazedlists.swing.AdvancedTableModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.audiothek.ui.table.CenteredTextCellRenderer
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.abo.AboServices
 import mediathek.daten.abo.AboTags
@@ -51,7 +50,6 @@ import java.awt.event.KeyEvent
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import java.time.LocalDate
-import java.util.function.BiConsumer
 import javax.swing.*
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -63,7 +61,7 @@ class ManageAboPanel(
     private val abos: AboServices,
     replacementRules: ReplacementRules,
     private val filmListLoader: FilmListLoadCoordinator,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
 ) : JPanel() {
     private val tabelle = AboTable()
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
@@ -228,7 +226,7 @@ class ManageAboPanel(
                     continue
                 }
 
-                AboTags.fromIndex(index).ifPresent { tag ->
+                AboTags.fromIndex(index)?.let { tag ->
                     when (tag) {
                         AboTags.EINGESCHALTET -> targetAbo.isActive = sourceAbo.isActive
                         AboTags.MINDESTDAUER -> targetAbo.mindestDauerMinuten = sourceAbo.mindestDauerMinuten

@@ -22,28 +22,25 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
 import mediathek.gui.tabs.tab_film.filter.FilmFilterController
 import mediathek.tool.FilterDTO
-import java.util.function.Consumer
-import java.util.function.Predicate
-import java.util.function.Supplier
 import javax.swing.DefaultComboBoxModel
 import javax.swing.SwingUtilities
 
 class FilterSelectionComboBoxModel @JvmOverloads constructor(
-    private val selectedFilterSupplier: Supplier<FilterDTO>,
-    private val availableFiltersSupplier: Supplier<List<FilterDTO>>,
-    private val filterLockedReader: Predicate<FilterDTO>,
+    private val selectedFilterSupplier: () -> FilterDTO,
+    private val availableFiltersSupplier: () -> List<FilterDTO>,
+    private val filterLockedReader: (FilterDTO) -> Boolean,
     private val selectionObserverRegistry: FilmFilterController.SelectionObserverRegistry,
     private val selectedFilterHandler: (FilterDTO) -> Unit = {},
 ) : DefaultComboBoxModel<FilterDTO>(), AutoCloseable {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
     private val availableFilters = ArrayList<FilterDTO>()
     private val availableFiltersObserver = Runnable(::onAvailableFiltersChanged)
-    private val currentFilterObserver = Consumer<FilterDTO>(::onCurrentFilterChanged)
+    private val currentFilterObserver: (FilterDTO) -> Unit = ::onCurrentFilterChanged
     private var applyingSelectedFilter = false
 
     init {
         refreshAvailableFilters()
-        super.setSelectedItem(selectedFilterSupplier.get())
+        super.setSelectedItem(selectedFilterSupplier())
 
         selectionObserverRegistry.addAvailableFiltersObserver(availableFiltersObserver)
         selectionObserverRegistry.addCurrentFilterObserver(currentFilterObserver)
@@ -74,11 +71,11 @@ class FilterSelectionComboBoxModel @JvmOverloads constructor(
         uiScope.cancel()
     }
 
-    fun isFilterLocked(filter: FilterDTO?): Boolean = filter != null && filterLockedReader.test(filter)
+    fun isFilterLocked(filter: FilterDTO?): Boolean = filter != null && filterLockedReader(filter)
 
     private fun refreshAvailableFilters() {
         availableFilters.clear()
-        availableFilters.addAll(availableFiltersSupplier.get())
+        availableFilters.addAll(availableFiltersSupplier())
     }
 
     private fun fireModelChanged() {
@@ -88,7 +85,7 @@ class FilterSelectionComboBoxModel @JvmOverloads constructor(
     private fun onAvailableFiltersChanged() {
         dispatchOnEdt {
             refreshAvailableFilters()
-            super.setSelectedItem(selectedFilterSupplier.get())
+            super.setSelectedItem(selectedFilterSupplier())
             fireModelChanged()
         }
     }

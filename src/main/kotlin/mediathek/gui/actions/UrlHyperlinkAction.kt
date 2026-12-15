@@ -89,8 +89,7 @@ class UrlHyperlinkAction(
                 return configuredProgram
             }
 
-            return DialogProgrammOrdnerOeffnen.showDialog(parent, "", "Browser suchen", BROWSER_NOT_FOUND_TEXT)
-                .orElse("") ?: ""
+            return DialogProgrammOrdnerOeffnen.showDialog(parent, "", "Browser suchen", BROWSER_NOT_FOUND_TEXT) ?: ""
         }
 
         private fun launchApplication(app: String, url: String) {

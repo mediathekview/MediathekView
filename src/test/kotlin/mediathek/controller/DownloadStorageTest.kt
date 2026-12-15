@@ -11,6 +11,7 @@ import mediathek.tool.FileSize
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import java.nio.file.Files
 import java.nio.file.Path
 import kotlin.io.path.readText
 import kotlin.io.path.writeText
@@ -126,6 +127,21 @@ internal class DownloadStorageTest {
         val loaded = DownloadStorage.read(storagePath)
 
         assertEquals(FilmResolution.Enum.NORMAL, loaded.single().selectedResolution)
+    }
+
+    @Test
+    fun readReturnsEmptyListWhenStorageFileIsMissing() {
+        assertTrue(DownloadStorage.read(tempDir.resolve("downloads.json")).isEmpty())
+    }
+
+    @Test
+    fun writeLeavesNoTempFileBehind() {
+        val storagePath = tempDir.resolve("downloads.json")
+
+        DownloadStorage.write(storagePath, listOf(download("Queued")))
+
+        val remaining = Files.list(tempDir).use { stream -> stream.map { it.fileName.toString() }.toList() }
+        assertEquals(listOf("downloads.json"), remaining.sorted())
     }
 
     private fun download(title: String): DatenDownload =

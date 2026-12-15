@@ -25,7 +25,6 @@ import org.apache.logging.log4j.LogManager
 import org.jsoup.Jsoup
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.util.*
 import java.util.regex.Pattern
 
 object ThreeSatExpiryHelper {
@@ -36,7 +35,7 @@ object ThreeSatExpiryHelper {
     private val DATE_FORMATTER: DateTimeFormatter = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val LOG = LogManager.getLogger()
 
-    fun getExpiryInfo(url: String): Optional<ExpiryInfo> {
+    fun getExpiryInfo(url: String): ExpiryInfo? {
         val request = Request.Builder()
             .url(url)
             .get()
@@ -52,7 +51,7 @@ object ThreeSatExpiryHelper {
                     val matcher = TEXT_DATE_PATTERN.matcher(body)
                     if (matcher.find()) {
                         val date = LocalDate.parse(matcher.group(2), DATE_FORMATTER)
-                        return Optional.of(ExpiryInfo(date))
+                        return ExpiryInfo(date)
                     }
                 } else {
                     LOG.error("Could not fetch expiry data from {}", url)
@@ -61,6 +60,6 @@ object ThreeSatExpiryHelper {
         } catch (_: Exception) {
         }
 
-        return Optional.empty()
+        return null
     }
 }

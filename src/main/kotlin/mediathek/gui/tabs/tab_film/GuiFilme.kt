@@ -69,6 +69,7 @@ import mediathek.gui.watchlist.WatchlistBellButton
 import mediathek.gui.watchlist.WatchlistNotificationPanel
 import mediathek.mainwindow.FilmBookmarkHost
 import mediathek.swing.SwingDispatch
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import net.engio.mbassy.listener.Handler
 import org.jdesktop.swingx.VerticalLayout
@@ -76,10 +77,6 @@ import java.awt.*
 import java.awt.event.AWTEventListener
 import java.awt.event.MouseEvent
 import java.beans.PropertyChangeListener
-import java.util.function.BiConsumer
-import java.util.function.Consumer
-import java.util.function.IntConsumer
-import java.util.function.LongConsumer
 import javax.swing.*
 import javax.swing.event.TableModelListener
 
@@ -93,15 +90,15 @@ class GuiFilme(
     private val downloads: DownloadServices,
     private val replacementRules: ReplacementRules,
     private val filmListLoader: FilmListLoadCoordinator,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val ownerFrame: JFrame,
     private val toggleBlacklistAction: Action,
     private val editBlacklistAction: Action,
     private val showFilmInformationAction: Action,
     private val showLuceneTutorialAction: Action,
-    private val selectedListItemsCount: LongConsumer,
-    private val filmTableRowCount: IntConsumer,
-    private val currentFilm: Consumer<DatenFilm?>,
+    private val selectedListItemsCount: (Long) -> Unit,
+    private val filmTableRowCount: (Int) -> Unit,
+    private val currentFilm: (DatenFilm?) -> Unit,
 ) : JPanel() {
     private var swingFilterDialog: SwingFilterDialog? = null
     private var swingFilterDialogFactory: () -> SwingFilterDialog
@@ -112,7 +109,7 @@ class GuiFilme(
     private var stopBeob = false
     private val tabelle = JTable()
     private val tableBinding = FilmTableBinding(tabelle)
-    private val tableRowCountListener = TableModelListener { filmTableRowCount.accept(tableBinding.rowCount) }
+    private val tableRowCountListener = TableModelListener { filmTableRowCount(tableBinding.rowCount) }
     private val tableAppearance = ApplicationConfiguration.getInstance().let { configuration ->
         FilmTableAppearance(
             lineBreak = configuration.filmTableLineBreak,
@@ -712,7 +709,7 @@ class GuiFilme(
     }
 
     private fun updateSelectedListItemsCount(table: JTable) {
-        selectedListItemsCount.accept(table.selectedRowCount.toLong())
+        selectedListItemsCount(table.selectedRowCount.toLong())
     }
 
     @Handler

@@ -55,7 +55,7 @@ class BookmarkDataList(
     fun clear() {
         bookmarks.withWriteLock {
             forEach { bookmark ->
-                bookmark.datenFilmOptional.ifPresent { film -> film.bookmark = null }
+                bookmark.datenFilm?.let { film -> film.bookmark = null }
             }
             clear()
         }
@@ -71,7 +71,7 @@ class BookmarkDataList(
 
     fun removeBookmark(bookmark: BookmarkData) {
         bookmarks.withWriteLock {
-            bookmark.datenFilmOptional.ifPresent { film -> film.bookmark = null }
+            bookmark.datenFilm?.let { film -> film.bookmark = null }
             bookmark.datenFilm = null
             remove(bookmark)
         }

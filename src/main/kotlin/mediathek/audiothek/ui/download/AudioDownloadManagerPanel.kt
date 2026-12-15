@@ -21,6 +21,7 @@ package mediathek.audiothek.ui.download
 import mediathek.audiothek.download.AudioDownloadTaskSnapshot
 import mediathek.audiothek.download.AudioDownloadTaskState
 import mediathek.swing.IconUtils
+import org.apache.commons.lang3.StringUtils
 import org.apache.commons.lang3.SystemUtils
 import org.kordamp.ikonli.materialdesign2.MaterialDesignC
 import org.kordamp.ikonli.materialdesign2.MaterialDesignP
@@ -300,9 +301,9 @@ private class AudioDownloadRowPanel(
         } else {
             UIManager.getColor("Panel.background") ?: background
         }
-        nameValueLabel.text = ellipsize(item.audioName, 90)
+        nameValueLabel.text = StringUtils.abbreviate(item.audioName, 90)
         nameValueLabel.toolTipText = item.audioName
-        statusValueLabel.text = ellipsize(item.status, 80)
+        statusValueLabel.text = StringUtils.abbreviate(item.status, 80)
         statusValueLabel.toolTipText = item.status
         progressBar.isVisible = item.state != AudioDownloadTaskState.COMPLETED &&
             item.state != AudioDownloadTaskState.FAILED
@@ -339,12 +340,6 @@ private class AudioDownloadRowPanel(
         repaint()
     }
 
-    private fun ellipsize(text: String, maxChars: Int): String {
-        if (text.length <= maxChars) {
-            return text
-        }
-        return text.take(maxChars - 3) + "..."
-    }
 }
 
 private fun AudioDownloadTaskSnapshot.toListItem(): AudioDownloadItem {

@@ -53,30 +53,32 @@ class SenderIconLabel : JLabel() {
             return
         }
 
-        MVSenderIconCache[sender].ifPresentOrElse({ cachedIcon ->
-            val renderedIcon = if (cachedIcon is FlatSVGIcon) {
-                val destinationDimension = SenderIconRenderUtil.calculateFittedDimensionAllowUpscale(
-                    Dimension(cachedIcon.iconWidth, cachedIcon.iconHeight),
-                    iconDimension
-                )
-                cachedIcon.derive(destinationDimension.width, destinationDimension.height)
-            } else {
-                val imageDimension = Dimension(cachedIcon.iconWidth, cachedIcon.iconHeight)
-                val destinationDimension = SenderIconRenderUtil.calculateFittedDimensionAllowUpscale(
-                    imageDimension,
-                    iconDimension
-                )
-                ScaledImageIcon(cachedIcon, destinationDimension.width, destinationDimension.height)
-            }
-
-            text = ""
-            icon = renderedIcon
-            sizeToIcon(renderedIcon)
-        }, {
+        val cachedIcon = MVSenderIconCache[sender]
+        if (cachedIcon == null) {
             icon = null
             text = sender
             preferredSize = null
-        })
+            return
+        }
+
+        val renderedIcon = if (cachedIcon is FlatSVGIcon) {
+            val destinationDimension = SenderIconRenderUtil.calculateFittedDimensionAllowUpscale(
+                Dimension(cachedIcon.iconWidth, cachedIcon.iconHeight),
+                iconDimension
+            )
+            cachedIcon.derive(destinationDimension.width, destinationDimension.height)
+        } else {
+            val imageDimension = Dimension(cachedIcon.iconWidth, cachedIcon.iconHeight)
+            val destinationDimension = SenderIconRenderUtil.calculateFittedDimensionAllowUpscale(
+                imageDimension,
+                iconDimension
+            )
+            ScaledImageIcon(cachedIcon, destinationDimension.width, destinationDimension.height)
+        }
+
+        text = ""
+        icon = renderedIcon
+        sizeToIcon(renderedIcon)
     }
 
     companion object {

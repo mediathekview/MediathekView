@@ -85,41 +85,4 @@ internal open class BoyerMooreCaseInsensitiveTextSearchStrategy : AbstractTextSe
 
         return -1
     }
-
-    private fun foldCaseAt(value: String, index: Int): Char = foldCaseAt(value, index, applyCharacterMap = false)
-
-    private fun foldMappedCaseAt(value: String, index: Int): Char =
-        foldCaseAt(value, index, applyCharacterMap = true)
-
-    private fun foldCaseAt(value: String, index: Int, applyCharacterMap: Boolean): Char {
-        val character = characterAt(value, index, applyCharacterMap)
-
-        if (character.isHighSurrogate() && index + 1 < value.length) {
-            val lowSurrogate = characterAt(value, index + 1, applyCharacterMap)
-            if (lowSurrogate.isLowSurrogate()) {
-                val foldedCodePoint = foldCase(Character.toCodePoint(character, lowSurrogate))
-                if (Character.isSupplementaryCodePoint(foldedCodePoint)) {
-                    return Character.highSurrogate(foldedCodePoint)
-                }
-            }
-        } else if (character.isLowSurrogate() && index > 0) {
-            val highSurrogate = characterAt(value, index - 1, applyCharacterMap)
-            if (highSurrogate.isHighSurrogate()) {
-                val foldedCodePoint = foldCase(Character.toCodePoint(highSurrogate, character))
-                if (Character.isSupplementaryCodePoint(foldedCodePoint)) {
-                    return Character.lowSurrogate(foldedCodePoint)
-                }
-            }
-        }
-
-        return foldCase(character.code).toChar()
-    }
-
-    private fun characterAt(value: String, index: Int, applyCharacterMap: Boolean): Char {
-        val character = value[index]
-        return if (applyCharacterMap) map(character) else character
-    }
 }
-
-/** Applies the locale-independent code-point folding used by case-insensitive string comparison. */
-private fun foldCase(codePoint: Int): Int = Character.toLowerCase(Character.toUpperCase(codePoint))

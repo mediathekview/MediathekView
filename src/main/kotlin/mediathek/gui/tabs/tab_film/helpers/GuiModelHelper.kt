@@ -82,7 +82,7 @@ internal class GuiModelHelperSupport(
                 createFinalStageFilter(
                     searchThroughDescriptions,
                     searchTerms.toTypedArray(),
-                )::test
+                )
             },
             noFiltersAreSet = noFiltersAreSet(state) && searchFieldData.isEmpty(),
         )

@@ -32,7 +32,7 @@ class MainWindowTabRegistry(
     }
 
     fun installVisibleTabs() {
-        tabs.filter { it.visible.asBoolean }
+        tabs.filter { it.visible() }
             .forEach { tabbedPane.addTab(it.title, it.initialComponent()) }
         materializeSelectedTab()
     }
@@ -59,7 +59,7 @@ class MainWindowTabRegistry(
             val component = tab.installedComponent() ?: return@forEach
             val index = tabbedPane.indexOfComponent(component)
             if (index >= 0) {
-                tabbedPane.setIconAt(index, if (showIcons) tab.icon?.get() else null)
+                tabbedPane.setIconAt(index, if (showIcons) tab.icon?.invoke() else null)
             }
         }
     }

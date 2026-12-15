@@ -32,15 +32,12 @@ import mediathek.tool.subtitles.SubtitleExportService
 import java.awt.Frame
 import java.awt.event.ActionEvent
 import java.time.Duration
-import java.util.*
-import java.util.function.Supplier
 import javax.swing.AbstractAction
-
 import javax.swing.JOptionPane
 
 class DownloadSubtitleAction(
     private val owner: Frame,
-    private val currentlySelectedFilm: Supplier<Optional<DatenFilm>>,
+    private val currentlySelectedFilm: () -> DatenFilm?,
 ) : AbstractAction() {
     private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
 
@@ -49,7 +46,7 @@ class DownloadSubtitleAction(
     }
 
     override fun actionPerformed(e: ActionEvent?) {
-        val film = currentlySelectedFilm.get().orElse(null) ?: return
+        val film = currentlySelectedFilm() ?: return
         val selectedFile = FileDialogs.chooseSaveFileLocation(owner, "Untertitel speichern", "")
 
         if (selectedFile == null) {

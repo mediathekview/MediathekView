@@ -29,49 +29,48 @@ import mediathek.tool.MessageBus
 import org.apache.logging.log4j.LogManager
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
-import java.util.function.Supplier
 import javax.swing.AbstractAction
 
 import javax.swing.KeyStroke
 
 class MarkFilmAsSeenAction(
-    private val selectedFilms: Supplier<List<DatenFilm>>,
+    private val selectedFilms: () -> List<DatenFilm>,
 ) : AbstractAction("Filme als gesehen markieren") {
     init {
         putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_G, KeyEvent.CTRL_DOWN_MASK))
     }
 
     override fun actionPerformed(event: ActionEvent?) {
-        FilmSeenHistoryActionRunner.markSeen(selectedFilms.get())
+        FilmSeenHistoryActionRunner.markSeen(selectedFilms())
     }
 }
 
 class MarkFilmAsUnseenAction(
-    private val selectedFilms: Supplier<List<DatenFilm>>,
+    private val selectedFilms: () -> List<DatenFilm>,
 ) : AbstractAction("Filme als ungesehen markieren") {
     init {
         putValue(ACCELERATOR_KEY, KeyStroke.getKeyStroke(KeyEvent.VK_N, KeyEvent.CTRL_DOWN_MASK))
     }
 
     override fun actionPerformed(event: ActionEvent?) {
-        FilmSeenHistoryActionRunner.markUnseen(selectedFilms.get())
+        FilmSeenHistoryActionRunner.markUnseen(selectedFilms())
     }
 }
 
 class MarkSingleFilmAsSeenAction(
-    private val selectedFilm: Supplier<DatenFilm?>,
+    private val selectedFilm: () -> DatenFilm?,
 ) : AbstractAction("Film als gesehen markieren") {
     override fun actionPerformed(event: ActionEvent?) {
-        val film = selectedFilm.get() ?: return
+        val film = selectedFilm() ?: return
         FilmSeenHistoryActionRunner.markSeen(listOf(film))
     }
 }
 
 class MarkSingleFilmAsUnseenAction(
-    private val selectedFilm: Supplier<DatenFilm?>,
+    private val selectedFilm: () -> DatenFilm?,
 ) : AbstractAction("Film als ungesehen markieren") {
     override fun actionPerformed(event: ActionEvent?) {
-        val film = selectedFilm.get() ?: return
+        val film = selectedFilm() ?: return
         FilmSeenHistoryActionRunner.markUnseen(listOf(film))
     }
 }

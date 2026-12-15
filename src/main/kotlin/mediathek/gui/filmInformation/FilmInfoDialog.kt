@@ -39,7 +39,6 @@ import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import java.awt.*
 import java.awt.image.BufferedImage
 import java.net.URI
-import java.util.*
 import javax.swing.*
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.math.roundToInt
@@ -50,7 +49,7 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
     private val popupMenu = JPopupMenu()
     private var dialogJob = SupervisorJob()
     private var uiScope = CoroutineScope(dialogJob + Dispatchers.Swing)
-    private var currentFilmOptional: Optional<DatenFilm> = Optional.empty()
+    private var currentFilm: DatenFilm? = null
     private var availableUntilJob: Job? = null
 
     init {
@@ -158,11 +157,7 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
     }
 
     fun updateCurrentFilm(film: DatenFilm?) {
-        currentFilmOptional = if (film == null) {
-            Optional.empty()
-        } else {
-            Optional.of(film)
-        }
+        currentFilm = film
 
         if (isVisible) {
             updateTextFields()
@@ -211,47 +206,51 @@ class FilmInfoDialog(owner: Window) : JDialog(owner) {
     }
 
     private fun updateTextFields() {
-        currentFilmOptional.ifPresentOrElse({ currentFilm ->
-            MVSenderIconCache[currentFilm.sender].ifPresentOrElse({ icon ->
-                form.lblSender.text = ""
-                val renderedIcon: Icon = if (icon is FlatSVGIcon) {
-                    createSvgIconCroppedToHeight(icon, DEFAULT_SENDER_DIMENSION.height)
-                } else {
-                    val imageDim = Dimension(icon.iconWidth, icon.iconHeight)
-                    val destDim = SenderIconRenderUtil.calculateFittedDimensionAllowUpscale(
-                        imageDim,
-                        DEFAULT_SENDER_HEIGHT_BOUNDARY
-                    )
-                    ScaledImageIcon(icon, destDim.width, destDim.height)
-                }
-                form.lblSender.icon = renderedIcon
-            }, {
-                form.lblSender.text = currentFilm.sender
-                form.lblSender.icon = null
-            })
+        val currentFilm = this.currentFilm
+        if (currentFilm == null) {
+            clearControls()
+            return
+        }
+        val senderIcon = MVSenderIconCache[currentFilm.sender]
+        if (senderIcon != null) {
+            form.lblSender.text = ""
+            val renderedIcon: Icon = if (senderIcon is FlatSVGIcon) {
+                createSvgIconCroppedToHeight(senderIcon, DEFAULT_SENDER_DIMENSION.height)
+            } else {
+                val imageDim = Dimension(senderIcon.iconWidth, senderIcon.iconHeight)
+                val destDim = SenderIconRenderUtil.calculateFittedDimensionAllowUpscale(
+                    imageDim,
+                    DEFAULT_SENDER_HEIGHT_BOUNDARY
+                )
+                ScaledImageIcon(senderIcon, destDim.width, destDim.height)
+            }
+            form.lblSender.icon = renderedIcon
+        } else {
+            form.lblSender.text = currentFilm.sender
+            form.lblSender.icon = null
+        }
 
-            form.lblThema.text = currentFilm.thema
-            form.lblTitel.text = currentFilm.title
-            form.lblDate.text = currentFilm.sendeDatum
-            form.lblUhrzeit.text = currentFilm.sendeZeit
-            updateDurationLabel(currentFilm)
-            form.lblSize.text = currentFilm.fileSizeAsString
-            updateGeoLabel(currentFilm)
-            form.cbHq.isSelected = currentFilm.isHighQuality
-            form.cbSubtitle.isSelected = currentFilm.hasSubtitle()
+        form.lblThema.text = currentFilm.thema
+        form.lblTitel.text = currentFilm.title
+        form.lblDate.text = currentFilm.sendeDatum
+        form.lblUhrzeit.text = currentFilm.sendeZeit
+        updateDurationLabel(currentFilm)
+        form.lblSize.text = currentFilm.fileSizeAsString
+        updateGeoLabel(currentFilm)
+        form.cbHq.isSelected = currentFilm.isHighQuality
+        form.cbSubtitle.isSelected = currentFilm.hasSubtitle()
 
-            form.lblAbo.text = currentFilm.abo?.name.orEmpty()
+        form.lblAbo.text = currentFilm.abo?.name.orEmpty()
 
-            prepareHyperlink(currentFilm.websiteUrl)
+        prepareHyperlink(currentFilm.websiteUrl)
 
-            form.lblDescription.text = currentFilm.description.trim()
-            SwingUtilities.invokeLater { form.descScrollPane.verticalScrollBar.value = 0 }
+        form.lblDescription.text = currentFilm.description.trim()
+        SwingUtilities.invokeLater { form.descScrollPane.verticalScrollBar.value = 0 }
 
-            form.lblSeason.text = if (currentFilm.season != 0) currentFilm.season.toString() else ""
-            form.lblEpisode.text = if (currentFilm.episode != 0) currentFilm.episode.toString() else ""
+        form.lblSeason.text = if (currentFilm.season != 0) currentFilm.season.toString() else ""
+        form.lblEpisode.text = if (currentFilm.episode != 0) currentFilm.episode.toString() else ""
 
-            updateAvailableUntil(currentFilm)
-        }, this::clearControls)
+        updateAvailableUntil(currentFilm)
     }
 
     private fun updateAvailableUntil(film: DatenFilm) {

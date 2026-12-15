@@ -114,9 +114,6 @@ class BookmarkData() {
         get() = datenFilm?.urlNormalQuality
 
 
-    val datenFilmOptional: Optional<DatenFilm>
-        get() = Optional.ofNullable(datenFilm)
-
     internal fun addPropertyChangeListener(listener: PropertyChangeListener) {
         support.addPropertyChangeListener(listener)
     }

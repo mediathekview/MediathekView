@@ -25,7 +25,6 @@ import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Test
 import java.util.*
 import java.util.concurrent.atomic.AtomicReference
-import java.util.function.Consumer
 import javax.swing.SwingUtilities
 
 internal class FilterSelectionComboBoxModelTest {
@@ -62,7 +61,7 @@ internal class FilterSelectionComboBoxModelTest {
         )
 
         selected.set(second)
-        observers.currentFilterObserver!!.accept(second)
+        observers.currentFilterObserver!!(second)
         SwingUtilities.invokeAndWait {}
 
         assertSame(second, model.selectedItem)
@@ -87,20 +86,20 @@ internal class FilterSelectionComboBoxModelTest {
     private data object NoOpSelectionObserverRegistry : FilmFilterController.SelectionObserverRegistry {
         override fun addAvailableFiltersObserver(observer: Runnable) = Unit
         override fun removeAvailableFiltersObserver(observer: Runnable) = Unit
-        override fun addCurrentFilterObserver(observer: Consumer<FilterDTO>) = Unit
-        override fun removeCurrentFilterObserver(observer: Consumer<FilterDTO>) = Unit
+        override fun addCurrentFilterObserver(observer: (FilterDTO) -> Unit) = Unit
+        override fun removeCurrentFilterObserver(observer: (FilterDTO) -> Unit) = Unit
     }
 
     private class RecordingSelectionObserverRegistry : FilmFilterController.SelectionObserverRegistry {
-        var currentFilterObserver: Consumer<FilterDTO>? = null
+        var currentFilterObserver: ((FilterDTO) -> Unit)? = null
 
         override fun addAvailableFiltersObserver(observer: Runnable) = Unit
         override fun removeAvailableFiltersObserver(observer: Runnable) = Unit
-        override fun addCurrentFilterObserver(observer: Consumer<FilterDTO>) {
+        override fun addCurrentFilterObserver(observer: (FilterDTO) -> Unit) {
             currentFilterObserver = observer
         }
 
-        override fun removeCurrentFilterObserver(observer: Consumer<FilterDTO>) {
+        override fun removeCurrentFilterObserver(observer: (FilterDTO) -> Unit) {
             if (currentFilterObserver == observer) {
                 currentFilterObserver = null
             }

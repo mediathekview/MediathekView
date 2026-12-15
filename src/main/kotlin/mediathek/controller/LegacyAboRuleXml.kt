@@ -24,7 +24,6 @@ import mediathek.tool.datum.DateUtil
 import org.apache.logging.log4j.LogManager
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
-import javax.xml.stream.XMLStreamConstants
 import javax.xml.stream.XMLStreamException
 import javax.xml.stream.XMLStreamReader
 
@@ -35,19 +34,11 @@ object LegacyAboRuleXml {
     @Throws(XMLStreamException::class)
     fun readAbo(parser: XMLStreamReader): DatenAbo {
         val abo = DatenAbo()
-        while (parser.hasNext()) {
-            val event = parser.next()
-            if (event == XMLStreamConstants.END_ELEMENT && parser.localName == TAG) {
-                break
-            }
-
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                AboTags.fromXmlTag(parser.localName).ifPresent { tag ->
-                    readAboField(parser, tag, abo)
-                }
+        return parser.readElement(TAG, abo) { name, target ->
+            AboTags.fromXmlTag(name)?.let { tag ->
+                readAboField(parser, tag, target)
             }
         }
-        return abo
     }
 
     private fun readAboField(parser: XMLStreamReader, tag: AboTags, abo: DatenAbo) {

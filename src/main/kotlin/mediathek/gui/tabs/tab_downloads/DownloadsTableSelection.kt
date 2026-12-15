@@ -23,7 +23,6 @@ import mediathek.daten.DatenFilm
 import mediathek.tool.NoSelectionErrorDialog
 import org.apache.logging.log4j.LogManager
 import java.awt.Component
-import java.util.*
 
 internal class DownloadsTableSelection(
     private val table: DownloadsTable,
@@ -70,16 +69,16 @@ internal class DownloadsTableSelection(
         return table.downloadAtViewRow(row)
     }
 
-    fun currentlySelectedFilm(): Optional<DatenFilm> =
+    fun currentlySelectedFilm(): DatenFilm? =
         try {
             val row = table.selectedRow
             if (row == -1) {
-                Optional.empty()
+                null
             } else {
-                Optional.ofNullable(table.downloadAtViewRow(row).film)
+                table.downloadAtViewRow(row).film
             }
         } catch (_: Exception) {
-            Optional.empty()
+            null
         }
 
     fun selectedFilmsOrShowError(): List<DatenFilm> {

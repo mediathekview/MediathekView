@@ -33,9 +33,9 @@ internal class ApplyBlacklistFilterPredicateTest {
             )
         )
 
-        assertFalse(predicate.test(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
-        assertTrue(predicate.test(film(sender = "ZDF", thema = "news", title = "Tagesschau um acht")))
-        assertTrue(predicate.test(film(sender = "ARD", thema = "Sport", title = "Tagesschau um acht")))
+        assertFalse(predicate(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
+        assertTrue(predicate(film(sender = "ZDF", thema = "news", title = "Tagesschau um acht")))
+        assertTrue(predicate(film(sender = "ARD", thema = "Sport", title = "Tagesschau um acht")))
     }
 
     @Test
@@ -45,8 +45,8 @@ internal class ApplyBlacklistFilterPredicateTest {
             listOf(BlacklistRule("ARD", "News", "tagesschau", ""))
         )
 
-        assertTrue(predicate.test(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
-        assertFalse(predicate.test(film(sender = "ZDF", thema = "news", title = "Heute Journal")))
+        assertTrue(predicate(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
+        assertFalse(predicate(film(sender = "ZDF", thema = "news", title = "Heute Journal")))
     }
 
     @Test
@@ -55,7 +55,7 @@ internal class ApplyBlacklistFilterPredicateTest {
             listOf(BlacklistRule("ARD", "News", "tagesschau", "", active = false))
         )
 
-        assertTrue(predicate.test(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
+        assertTrue(predicate(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
     }
 
     @Test
@@ -65,7 +65,7 @@ internal class ApplyBlacklistFilterPredicateTest {
             listOf(BlacklistRule("ARD", "News", "tagesschau", "", active = false))
         )
 
-        assertFalse(predicate.test(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
+        assertFalse(predicate(film(sender = "ARD", thema = "news", title = "Tagesschau um acht")))
     }
 
     @Test
@@ -75,13 +75,13 @@ internal class ApplyBlacklistFilterPredicateTest {
 
         val predicate = blacklist.createDownloadsPredicate()
 
-        assertFalse(predicate.test(film(sender = "ARD", thema = "News", title = "Tagesschau um acht")))
-        assertTrue(predicate.test(film(sender = "ZDF", thema = "News", title = "Heute Journal")))
+        assertFalse(predicate(film(sender = "ARD", thema = "News", title = "Tagesschau um acht")))
+        assertTrue(predicate(film(sender = "ZDF", thema = "News", title = "Heute Journal")))
 
         blacklist.rules.addWithoutNotification(BlacklistRule("ZDF", "", "", ""))
 
-        assertTrue(predicate.test(film(sender = "ZDF", thema = "News", title = "Heute Journal")))
-        assertFalse(blacklist.createDownloadsPredicate().test(film(sender = "ZDF", thema = "News", title = "Heute Journal")))
+        assertTrue(predicate(film(sender = "ZDF", thema = "News", title = "Heute Journal")))
+        assertFalse(blacklist.createDownloadsPredicate()(film(sender = "ZDF", thema = "News", title = "Heute Journal")))
     }
 
     @Test
@@ -91,7 +91,7 @@ internal class ApplyBlacklistFilterPredicateTest {
 
         val predicate = blacklist.createDownloadsPredicate()
 
-        assertTrue(predicate.test(film(sender = "ARD", thema = "News", title = "Tagesschau um acht")))
+        assertTrue(predicate(film(sender = "ARD", thema = "News", title = "Tagesschau um acht")))
     }
 
     private fun film(sender: String, thema: String, title: String): DatenFilm =

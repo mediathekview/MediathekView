@@ -19,7 +19,6 @@
 package mediathek.mainwindow
 
 import mediathek.config.CommandLineOptions
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.abo.AboServices
 import mediathek.daten.blacklist.BlacklistServices
@@ -41,9 +40,8 @@ import mediathek.logging.LogDialog
 import mediathek.sqlite.RecoverHistoryDbAction
 import mediathek.tool.GuiFunktionen
 import mediathek.tool.GuiFunktionenProgramme
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
-import java.util.function.BiConsumer
-import java.util.function.Supplier
 import javax.swing.*
 
 class MainWindowMenuBuilder(
@@ -57,7 +55,7 @@ class MainWindowMenuBuilder(
     private val blacklist: BlacklistServices,
     private val replacementRules: ReplacementRules,
     private val bookmarks: BookmarkServices,
-    private val programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    private val programSetExporter: ProgramSetExporter,
     private val menuBar: JMenuBar,
     private val fileMenu: JMenu,
     private val filmMenu: JMenu,
@@ -68,8 +66,8 @@ class MainWindowMenuBuilder(
     private val helpMenu: JMenu,
     private val menuPolicy: MainWindowMenuPolicy,
     private val tabRegistry: MainWindowTabRegistry,
-    private val filmTab: Supplier<GuiFilme>,
-    private val downloadsTab: Supplier<GuiDownloads>,
+    private val filmTab: () -> GuiFilme,
+    private val downloadsTab: () -> GuiDownloads,
     private val logDialog: LogDialog,
     private val loadFilmListAction: Action,
     private val settingsAction: Action,
@@ -109,8 +107,8 @@ class MainWindowMenuBuilder(
 
     fun initializeMenus() {
         createFileMenu()
-        filmTab.get().installMenuEntries(filmMenu)
-        downloadsTab.get().installMenuEntries(downloadMenu)
+        filmTab().installMenuEntries(filmMenu)
+        downloadsTab().installMenuEntries(downloadMenu)
 
         createFontMenu()
         createViewMenu()
@@ -148,7 +146,7 @@ class MainWindowMenuBuilder(
     }
 
     private fun createViewMenu() {
-        val filmTab = filmTab.get()
+        val filmTab = this.filmTab()
         filmTab.installViewMenuEntry(viewMenu)
         tabRegistry.installViewMenuEntries(viewMenu)
         viewMenu.addSeparator()

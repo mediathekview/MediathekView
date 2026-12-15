@@ -27,7 +27,6 @@ import java.nio.file.Files
 import java.nio.file.InvalidPathException
 import java.nio.file.Path
 import java.nio.file.Paths
-import java.util.*
 
 object StandardLocations {
     /**
@@ -120,16 +119,16 @@ object StandardLocations {
     }
 
     @Throws(InvalidPathException::class)
-    fun getXDGDownloadDirectory(): Optional<Path> {
+    fun getXDGDownloadDirectory(): Path? {
         return try {
             val process = ProcessBuilder("xdg-user-dir", "DOWNLOAD")
                 .directory(File(SystemUtils.USER_HOME))
                 .redirectOutput(ProcessBuilder.Redirect.PIPE)
                 .start()
             val line = process.inputReader().use { reader -> reader.readLine() }
-            Optional.of(line).filter { s -> s.isNotEmpty() }.map { s -> Paths.get(s) }
+            line?.takeIf { it.isNotEmpty() }?.let { Paths.get(it) }
         } catch (_: IOException) {
-            Optional.empty()
+            null
         }
     }
 
@@ -144,7 +143,7 @@ object StandardLocations {
         val path = if (SystemUtils.IS_OS_MAC_OSX)
             Paths.get(userHome, "Downloads")
         else if (SystemUtils.IS_OS_LINUX)
-            getXDGDownloadDirectory().orElse(Paths.get(userHome, Konstanten.VERZEICHNIS_DOWNLOADS))
+            getXDGDownloadDirectory() ?: Paths.get(userHome, Konstanten.VERZEICHNIS_DOWNLOADS)
         else
             Paths.get(userHome, Konstanten.VERZEICHNIS_DOWNLOADS)
         return path.toAbsolutePath().toString()

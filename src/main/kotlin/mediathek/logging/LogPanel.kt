@@ -29,7 +29,6 @@ import mediathek.tool.FileDialogs
 import org.kordamp.ikonli.fontawesome6.FontAwesomeRegular
 import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
 import java.awt.BorderLayout
-import java.awt.Frame
 import java.io.File
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
@@ -161,21 +160,12 @@ class LogPanel(
         }
     }
 
-    private fun chooseExportFile(): File? {
-        val owner = SwingUtilities.getWindowAncestor(this)
-        val defaultFileName = "mediathekview-log.txt"
-
-        return when (owner) {
-            is Frame -> FileDialogs.chooseSaveFileLocation(owner, "Log exportieren", defaultFileName)
-            is JDialog -> FileDialogs.chooseSaveFileLocation(owner, "Log exportieren", defaultFileName)
-            else -> JFileChooser().apply {
-                dialogTitle = "Log exportieren"
-                selectedFile = File(defaultFileName)
-                fileSelectionMode = JFileChooser.FILES_ONLY
-                isFileHidingEnabled = true
-            }.takeIf { it.showSaveDialog(this) == JFileChooser.APPROVE_OPTION }?.selectedFile
-        }
-    }
+    private fun chooseExportFile(): File? =
+        FileDialogs.chooseSaveFileLocation(
+            parent = this,
+            title = "Log exportieren",
+            initialFile = "mediathekview-log.txt",
+        )
 
     /** Reload view from repository snapshot according to current filters. */
     private fun reloadFromSnapshot() {

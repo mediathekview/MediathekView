@@ -26,44 +26,44 @@ class ArdAlphaTitleParserTest {
     @Test
     fun testParenthesizedSlashNotation_CRISPR() {
         val title = "CRISPR - Wie Gentechnik unser Leben verändert (S01/E04)"
-        val result = manager.parse("ARD-alpha", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S01/E04")
-        assertEquals(1, result.get().season)
-        assertEquals(4, result.get().episode)
+        val result = manager.parseOrNull("ARD-alpha", title)
+        assertNotNull(result, "Should detect parenthesized S01/E04")
+        assertEquals(1, result!!.season)
+        assertEquals(4, result.episode)
     }
 
     @Test
     fun testParenthesizedSlashNotation_Holzanbau() {
         val title = "Ein Holzanbau mit Aussicht (S05/E03)"
-        val result = manager.parse("ARD-alpha", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S05/E03")
-        assertEquals(5, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("ARD-alpha", title)
+        assertNotNull(result, "Should detect parenthesized S05/E03")
+        assertEquals(5, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testUnparenthesizedSlashNotation() {
         val title = "Ein Holzanbau mit Aussicht S05/E03"
-        val result = manager.parse("ARD-alpha", title)
-        assertTrue(result.isPresent, "Should detect un-parenthesized S05/E03")
-        assertEquals(5, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("ARD-alpha", title)
+        assertNotNull(result, "Should detect un-parenthesized S05/E03")
+        assertEquals(5, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testContinuousNotation() {
         val title = "Ein Holzanbau mit Aussicht S05E03 Dokumentation"
-        val result = manager.parse("ARD-alpha", title)
-        assertTrue(result.isPresent, "Should detect continuous S05E03")
-        assertEquals(5, result.get().season)
-        assertEquals(3, result.get().episode)
+        val result = manager.parseOrNull("ARD-alpha", title)
+        assertNotNull(result, "Should detect continuous S05E03")
+        assertEquals(5, result!!.season)
+        assertEquals(3, result.episode)
     }
 
     @Test
     fun testNoMatchReturnsEmpty() {
         val title = "Die Sex-Lüge"
-        val result = manager.parse("ARD-alpha", title)
-        assertFalse(result.isPresent, "Should not detect any season/episode")
+        val result = manager.parseOrNull("ARD-alpha", title)
+        assertNull(result, "Should not detect any season/episode")
     }
 
     companion object {

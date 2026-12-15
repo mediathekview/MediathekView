@@ -10,14 +10,13 @@ import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
 import java.awt.Component
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
-import java.util.function.Consumer
 import javax.swing.AbstractAction
 import javax.swing.JOptionPane
 import javax.swing.KeyStroke
 
 class PlayFilmAction(
     private val programSets: ProgramSetRepository,
-    private val startFilm: Consumer<DatenPset>,
+    private val startFilm: (DatenPset) -> Unit,
     private val parentProvider: () -> Component?,
 ) : AbstractAction() {
     init {
@@ -36,7 +35,7 @@ class PlayFilmAction(
     override fun actionPerformed(event: ActionEvent?) {
         val pset = programSets.list.psetAbspielen
         if (pset != null) {
-            startFilm.accept(pset)
+            startFilm(pset)
         } else {
             JOptionPane.showMessageDialog(
                 parentProvider(),

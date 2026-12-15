@@ -16,23 +16,17 @@
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
-package mediathek.gui.tabs.tab_downloads
+package mediathek.tool
 
-import mediathek.controller.starter.DownloadStartInfo
-import javax.swing.JLabel
-import javax.swing.SwingUtilities
+import mediathek.daten.DatenPset
 
-class ManualDownloadsInfoLabel(startInfoProperty: DownloadStartInfoProperty) : JLabel() {
-    init {
-        toolTipText = "Anzahl der manuellen Downloads in der Downloadliste"
-        startInfoProperty.addStartInfoChangeListener { event ->
-            SwingUtilities.invokeLater {
-                process(event.newValue as DownloadStartInfo)
-            }
-        }
-    }
-
-    private fun process(info: DownloadStartInfo) {
-        text = if (info.downloadCount == 1) "1 Download" else "${info.downloadCount} Downloads"
-    }
+/**
+ * Exports the given program sets to a target path.
+ *
+ * This was a raw `java.util.function.BiConsumer<Array<DatenPset>, String>` threaded through the
+ * constructor of every dialog that can export program sets. Naming the port keeps the Java
+ * functional type out of Kotlin-owned signatures and gives the dependency a documented contract.
+ */
+fun interface ProgramSetExporter {
+    fun export(programSets: Array<DatenPset>, target: String)
 }

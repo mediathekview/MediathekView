@@ -26,44 +26,44 @@ class ThreeSatParserTest {
     @Test
     fun testParenthesizedSlashNotation() {
         val title = "37°: Kreative Köpfe (S2025/E11)"
-        val result = manager.parse("3Sat", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S/E slash notation")
-        assertEquals(2025, result.get().season)
-        assertEquals(11, result.get().episode)
+        val result = manager.parseOrNull("3Sat", title)
+        assertNotNull(result, "Should detect parenthesized S/E slash notation")
+        assertEquals(2025, result!!.season)
+        assertEquals(11, result.episode)
     }
 
     @Test
     fun testUnparenthesizedSlashNotation() {
         val title = "37°: Kreative Köpfe S2025/E11"
-        val result = manager.parse("3Sat", title)
-        assertTrue(result.isPresent, "Should detect un-parenthesized S/E slash notation")
-        assertEquals(2025, result.get().season)
-        assertEquals(11, result.get().episode)
+        val result = manager.parseOrNull("3Sat", title)
+        assertNotNull(result, "Should detect un-parenthesized S/E slash notation")
+        assertEquals(2025, result!!.season)
+        assertEquals(11, result.episode)
     }
 
     @Test
     fun testContinuousNotation() {
         val title = "Kulturzeit S2024E81"
-        val result = manager.parse("3Sat", title)
-        assertTrue(result.isPresent, "Should detect continuous S/E notation")
-        assertEquals(2024, result.get().season)
-        assertEquals(81, result.get().episode)
+        val result = manager.parseOrNull("3Sat", title)
+        assertNotNull(result, "Should detect continuous S/E notation")
+        assertEquals(2024, result!!.season)
+        assertEquals(81, result.episode)
     }
 
     @Test
     fun testParenthesizedHyphenNotation() {
         val title = "Sendung (S2023-E05) Spezial"
-        val result = manager.parse("3Sat", title)
-        assertTrue(result.isPresent, "Should detect parenthesized S-E hyphen notation")
-        assertEquals(2023, result.get().season)
-        assertEquals(5, result.get().episode)
+        val result = manager.parseOrNull("3Sat", title)
+        assertNotNull(result, "Should detect parenthesized S-E hyphen notation")
+        assertEquals(2023, result!!.season)
+        assertEquals(5, result.episode)
     }
 
     @Test
     fun testNoMatchReturnsEmpty() {
         val title = "3Sat Nachrichten"
-        val result = manager.parse("3Sat", title)
-        assertFalse(result.isPresent, "Should not detect any season/episode")
+        val result = manager.parseOrNull("3Sat", title)
+        assertNull(result, "Should not detect any season/episode")
     }
 
     companion object {

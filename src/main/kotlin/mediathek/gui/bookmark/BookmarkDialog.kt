@@ -37,11 +37,11 @@ import mediathek.gui.tabs.tab_film.FilmDescriptionPanel
 import mediathek.swing.IconOnlyButton
 import mediathek.swing.IconUtils
 import mediathek.swing.NoIconMenuItem
+import mediathek.swing.disposeResource
 import mediathek.swing.table.GlazedSortKeysPersister
 import mediathek.swing.table.IconHeaderCellRenderer
 import mediathek.swing.table.TableUtils
 import mediathek.tool.EscapeKeyHandler
-import org.apache.logging.log4j.LogManager
 import org.kordamp.ikonli.fontawesome6.FontAwesomeRegular
 import org.kordamp.ikonli.fontawesome6.FontAwesomeSolid
 import org.kordamp.ikonli.materialdesign2.MaterialDesignE
@@ -144,11 +144,6 @@ class BookmarkDialog(
         } finally {
             super.dispose()
         }
-    }
-
-    private fun disposeResource(name: String, dispose: () -> Unit) {
-        runCatching(dispose)
-            .onFailure { failure -> logger.warn("Failed to dispose bookmark dialog {}", name, failure) }
     }
 
     private fun installTableContextMenu() {
@@ -511,6 +506,5 @@ class BookmarkDialog(
         const val COLUM_BOOKMARK_ADDED_AT = 10
 
         const val CONFIG_PREFIX = "ui.bookmark-dialog"
-        private val logger = LogManager.getLogger()
-    }
+        }
 }

@@ -8,6 +8,7 @@ import org.apache.commons.lang3.SystemUtils
 import java.io.File
 import java.io.IOException
 import java.nio.file.*
+import java.nio.file.attribute.PosixFileAttributeView
 import java.text.StringCharacterIterator
 import kotlin.math.abs
 
@@ -32,6 +33,8 @@ object FileUtils {
 
     const val ONE_KB: Long = 1024
     const val ONE_MB: Long = ONE_KB * ONE_KB
+
+    private const val TEMP_FILE_SUFFIX = ".tmp"
 
     fun removeExtension(fileName: String): String {
         return File(fileName).nameWithoutExtension
@@ -78,6 +81,45 @@ object FileUtils {
         return normalized.contains("cross-device") ||
             normalized.contains("exdev") ||
             (normalized.contains("link") && normalized.contains("device"))
+    }
+
+    /**
+     * Reads [path] as UTF-8 text, or returns `null` when it does not exist.
+     *
+     * Persisted stores use this instead of an explicit existence check so a missing file (first run,
+     * deleted file) is not reported as a read error.
+     */
+    @Throws(IOException::class)
+    fun readTextOrNull(path: Path): String? =
+        if (Files.exists(path)) Files.readString(path) else null
+
+    /** Replace the destination through a private sibling file, preserving links and POSIX permissions. */
+    @Throws(IOException::class)
+    fun writeTextAtomically(path: Path, content: String) {
+        val target = if (Files.isSymbolicLink(path)) path.toRealPath() else path.toAbsolutePath()
+        val directory = Files.createDirectories(target.parent)
+        val permissions = if (Files.exists(target)) {
+            if (!Files.isWritable(target)) {
+                throw AccessDeniedException(target.toString())
+            }
+            Files.getFileAttributeView(target, PosixFileAttributeView::class.java)?.readAttributes()?.permissions()
+        } else {
+            null
+        }
+
+        val temporaryPath = Files.createTempFile(directory, "${target.fileName}.", TEMP_FILE_SUFFIX)
+        try {
+            Files.writeString(temporaryPath, content)
+            permissions?.let { Files.setPosixFilePermissions(temporaryPath, it) }
+            moveAtomicallyWithFallback(temporaryPath, target)
+        } catch (failure: Exception) {
+            try {
+                Files.deleteIfExists(temporaryPath)
+            } catch (cleanupFailure: IOException) {
+                failure.addSuppressed(cleanupFailure)
+            }
+            throw failure
+        }
     }
 
     @Throws(IOException::class)

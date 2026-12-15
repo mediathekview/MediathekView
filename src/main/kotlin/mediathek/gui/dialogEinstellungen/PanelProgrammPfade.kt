@@ -21,15 +21,13 @@ package mediathek.gui.dialogEinstellungen
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.gui.dialog.HelpTextDialog
+import mediathek.tool.FileDialogs
 import mediathek.tool.GetFile
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.SVGIconUtilities
 import org.apache.commons.lang3.SystemUtils
-import org.apache.logging.log4j.LogManager
 import java.awt.Color
-import java.awt.FileDialog
 import java.io.File
-import javax.swing.JFileChooser
 import javax.swing.JFrame
 import javax.swing.JTextField
 import javax.swing.UIManager
@@ -120,43 +118,13 @@ class PanelProgrammPfade(
     }
 
     private fun chooseProgramFile(textField: JTextField) {
-        if (SystemUtils.IS_OS_MAC_OSX) {
-            chooseProgramFileWithNativeDialog(textField)
-        } else {
-            chooseProgramFileWithSwingDialog(textField)
-        }
-    }
-
-    private fun chooseProgramFileWithNativeDialog(textField: JTextField) {
-        val chooser = FileDialog(parentComponent, PROGRAM_FILE_DIALOG_TITLE).apply {
-            mode = FileDialog.LOAD
-            isVisible = true
-        }
-        val selectedFile = chooser.file ?: return
-        try {
-            textField.text = File(chooser.directory + selectedFile).absolutePath
-        } catch (ex: Exception) {
-            logger.error(ex)
-        }
-    }
-
-    private fun chooseProgramFileWithSwingDialog(textField: JTextField) {
-        val chooser = JFileChooser().apply {
-            fileSelectionMode = JFileChooser.FILES_ONLY
-            isFileHidingEnabled = false
-            currentDirectory = if (textField.text.isEmpty()) {
-                File(SystemUtils.USER_HOME)
-            } else {
-                File(textField.text)
-            }
-        }
-        if (chooser.showOpenDialog(null) == JFileChooser.APPROVE_OPTION) {
-            try {
-                textField.text = chooser.selectedFile.absolutePath
-            } catch (ex: Exception) {
-                logger.error(ex)
-            }
-        }
+        val selected = FileDialogs.chooseLoadFileLocation(
+            parent = this,
+            title = PROGRAM_FILE_DIALOG_TITLE,
+            initialFile = textField.text.ifEmpty { SystemUtils.USER_HOME },
+            showHiddenFiles = true,
+        )
+        selected?.let { textField.text = it.absolutePath }
     }
 
     private inner class ProgramPathDocumentListener : DocumentListener {
@@ -168,7 +136,6 @@ class PanelProgrammPfade(
     }
 
     private companion object {
-        private val logger = LogManager.getLogger(PanelProgrammPfade::class.java)
         private val INVALID_PATH_COLOR = Color(255, 200, 200)
         private const val PROGRAM_FILE_DIALOG_TITLE = "Programmdatei auswählen"
         private const val TEXT_FIELD_BACKGROUND_KEY = "TextField.background"

@@ -96,9 +96,11 @@ internal class StandardLocationsTest {
     @Test
     @EnabledOnOs(OS.LINUX)
     fun getLinuxXDGDownloadDirectory() {
-            assertTrue { StandardLocations.getXDGDownloadDirectory().isPresent }
-            assertTrue { StandardLocations.getXDGDownloadDirectory().get().isDirectory() }
-            assertTrue { StandardLocations.getXDGDownloadDirectory().get().relativeToOrNull(Paths.get(SystemUtils.USER_HOME)) != null }
+        val path = checkNotNull(StandardLocations.getXDGDownloadDirectory()) {
+            "xdg-user-dir must report a download directory"
+        }
+        assertTrue(path.isDirectory())
+        assertTrue(path.relativeToOrNull(Paths.get(SystemUtils.USER_HOME)) != null)
     }
 
     @Test
@@ -112,7 +114,7 @@ internal class StandardLocationsTest {
     @EnabledOnOs(OS.LINUX)
     fun getLinuxStandardDownloadPath() {
         val path = StandardLocations.getXDGDownloadDirectory()
-            .orElseGet { Paths.get(SystemUtils.USER_HOME, Konstanten.VERZEICHNIS_DOWNLOADS) }
+            ?: Paths.get(SystemUtils.USER_HOME, Konstanten.VERZEICHNIS_DOWNLOADS)
         assertEquals(StandardLocations.getStandardDownloadPath(), path.toAbsolutePath().toString())
     }
 

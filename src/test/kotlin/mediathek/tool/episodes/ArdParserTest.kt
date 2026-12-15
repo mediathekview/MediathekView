@@ -26,53 +26,53 @@ class ArdParserTest {
     @Test
     fun testDotNotationSeasonEpisode() {
         val title = "15. Staffel, 188. Die alte Frau"
-        val result = manager.parse("ARD", title)
-        assertTrue(result.isPresent, "Should detect season and episode in dot-notation")
-        assertEquals(15, result.get().season)
-        assertEquals(188, result.get().episode)
+        val result = manager.parseOrNull("ARD", title)
+        assertNotNull(result, "Should detect season and episode in dot-notation")
+        assertEquals(15, result!!.season)
+        assertEquals(188, result.episode)
     }
 
     @Test
     fun testStaffelFolgeFormat() {
         val title = "Sturm der Liebe, Staffel 1, Folge 1 (2005)"
-        val result = manager.parse("ARD", title)
-        assertTrue(result.isPresent, "Should detect Staffel/Folge format")
-        assertEquals(1, result.get().season)
-        assertEquals(1, result.get().episode)
+        val result = manager.parseOrNull("ARD", title)
+        assertNotNull(result, "Should detect Staffel/Folge format")
+        assertEquals(1, result!!.season)
+        assertEquals(1, result.episode)
     }
 
     @Test
     fun testParenthesizedSxxExxx() {
         val title = "Muster (S03E27352) Spezial"
-        val result = manager.parse("ARD", title)
-        assertTrue(result.isPresent, "Should detect parenthesized SxxExxx")
-        assertEquals(3, result.get().season)
-        assertEquals(27352, result.get().episode)
+        val result = manager.parseOrNull("ARD", title)
+        assertNotNull(result, "Should detect parenthesized SxxExxx")
+        assertEquals(3, result!!.season)
+        assertEquals(27352, result.episode)
     }
 
     @Test
     fun testParenthesizedSxxSlashExxx() {
         val title = "Serie Highlight (S01/E02) Finale"
-        val result = manager.parse("ARD", title)
-        assertTrue(result.isPresent, "Should detect parenthesized Sxx/Exxx")
-        assertEquals(1, result.get().season)
-        assertEquals(2, result.get().episode)
+        val result = manager.parseOrNull("ARD", title)
+        assertNotNull(result, "Should detect parenthesized Sxx/Exxx")
+        assertEquals(1, result!!.season)
+        assertEquals(2, result.episode)
     }
 
     @Test
     fun testInlineSxSlashExxx() {
         val title = "Unfall S3/E12 Dokumentation"
-        val result = manager.parse("ARD", title)
-        assertTrue(result.isPresent, "Should detect inline Sx/Exxx")
-        assertEquals(3, result.get().season)
-        assertEquals(12, result.get().episode)
+        val result = manager.parseOrNull("ARD", title)
+        assertNotNull(result, "Should detect inline Sx/Exxx")
+        assertEquals(3, result!!.season)
+        assertEquals(12, result.episode)
     }
 
     @Test
     fun testNoMatchReturnsEmpty() {
         val title = "ZDF Heute Journal"
-        val result = manager.parse("ARD", title)
-        assertFalse(result.isPresent, "Should not detect any season/episode")
+        val result = manager.parseOrNull("ARD", title)
+        assertNull(result, "Should not detect any season/episode")
     }
 
     companion object {

@@ -21,11 +21,10 @@ package mediathek.mainwindow
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
 import mediathek.swing.SwingDispatcher
-import java.util.function.Supplier
 
 class FilmlistProgressPresenter(
     private val uiDispatcher: SwingDispatcher,
-    private val progressFactory: Supplier<StatusBarProgressHandle>,
+    private val progressFactory: () -> StatusBarProgressHandle,
 ) : FilmListLoadListener, AutoCloseable {
     private val progressLock = Any()
     private var handle: StatusBarProgressHandle? = null
@@ -36,7 +35,7 @@ class FilmlistProgressPresenter(
         uiDispatcher.dispatch {
             closeCurrent()
             clearPendingProgress()
-            handle = progressFactory.get()
+            handle = progressFactory()
         }
     }
 

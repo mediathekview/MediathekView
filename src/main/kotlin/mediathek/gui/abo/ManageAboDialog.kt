@@ -1,16 +1,15 @@
 package mediathek.gui.abo
 
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.daten.DatenPset
 import mediathek.daten.ProgramSetRepository
 import mediathek.daten.abo.AboServices
 import mediathek.filmlisten.FilmCatalog
 import mediathek.filmlisten.FilmListLoadCoordinator
 import mediathek.tool.EscapeKeyHandler
+import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
 import java.awt.BorderLayout
 import java.awt.Dimension
-import java.util.function.BiConsumer
 import javax.swing.JDialog
 import javax.swing.JFrame
 
@@ -21,7 +20,7 @@ class ManageAboDialog(
     abos: AboServices,
     replacementRules: ReplacementRules,
     filmListLoader: FilmListLoadCoordinator,
-    programSetExporter: BiConsumer<Array<DatenPset>, String>,
+    programSetExporter: ProgramSetExporter,
 ) : JDialog(owner) {
     private val windowState = ApplicationConfiguration.getInstance().windowStateConfiguration
     private val aboPanel: ManageAboPanel

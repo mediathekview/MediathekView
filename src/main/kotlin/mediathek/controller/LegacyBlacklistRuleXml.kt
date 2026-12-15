@@ -21,7 +21,6 @@ import mediathek.daten.blacklist.BlacklistRule
 import mediathek.daten.blacklist.BlacklistTags
 import mediathek.daten.blacklist.BlacklistTags.Companion.fromXmlTag
 import org.apache.logging.log4j.LogManager
-import javax.xml.stream.XMLStreamConstants
 import javax.xml.stream.XMLStreamException
 import javax.xml.stream.XMLStreamReader
 
@@ -32,19 +31,11 @@ object LegacyBlacklistRuleXml {
     @Throws(XMLStreamException::class)
     fun readRule(parser: XMLStreamReader): BlacklistRule {
         val rule = BlacklistRule()
-        while (parser.hasNext()) {
-            val event = parser.next()
-            if (event == XMLStreamConstants.END_ELEMENT && parser.localName == TAG) {
-                break
-            }
-
-            if (event == XMLStreamConstants.START_ELEMENT) {
-                fromXmlTag(parser.localName).ifPresent { tag ->
-                    readRuleField(parser, tag, rule)
-                }
+        return parser.readElement(TAG, rule) { name, target ->
+            fromXmlTag(name)?.let { tag ->
+                readRuleField(parser, tag, target)
             }
         }
-        return rule
     }
 
     private fun readRuleField(parser: XMLStreamReader, tag: BlacklistTags, rule: BlacklistRule) {
