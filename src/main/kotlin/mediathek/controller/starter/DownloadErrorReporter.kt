@@ -45,7 +45,7 @@ internal class DownloadErrorReporter(
      * Logs the failure in CLI mode, otherwise shows the modal download error dialog on the EDT.
      */
     fun showDownloadError(message: String?) {
-        if (CommandLineOptions.isDownloadAndQuit()) {
+        if (CommandLineOptions.isDownloadAndQuit) {
             logger.error("Download failed for {}: {}", datenDownload.targetPathFileName, message)
             return
         }

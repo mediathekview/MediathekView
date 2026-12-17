@@ -14,7 +14,7 @@ class DnsSelector : Dns {
     override fun lookup(hostname: String): List<InetAddress> {
         var addresses = Dns.SYSTEM.lookup(hostname)
 
-        addresses = when (CommandLineOptions.getDnsIpPreferenceMode()) {
+        addresses = when (CommandLineOptions.dnsIpPreferenceMode) {
             IPvPreferenceMode.IPV6_FIRST -> addresses.sortedBy { Inet4Address::class.java.isInstance(it) }
             IPvPreferenceMode.IPV4_FIRST -> addresses.sortedBy { Inet6Address::class.java.isInstance(it) }
             IPvPreferenceMode.IPV6_ONLY -> addresses.filter { Inet6Address::class.java.isInstance(it) }

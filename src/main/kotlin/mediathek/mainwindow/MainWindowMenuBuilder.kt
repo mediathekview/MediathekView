@@ -114,7 +114,7 @@ class MainWindowMenuBuilder(
         createViewMenu()
 
         createAboMenu()
-        if (CommandLineOptions.isDebugModeEnabled()) {
+        if (CommandLineOptions.isDebugModeEnabled) {
             createDeveloperMenu()
         }
         createHelpMenu()

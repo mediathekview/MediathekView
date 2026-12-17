@@ -48,7 +48,7 @@ internal data class DirectDownloadChoice(val result: DownloadResult, val isNewNa
 internal suspend fun resolveDirectDownloadTarget(
     download: DatenDownload,
     dialogOwnerProvider: () -> JFrame?,
-    cliMode: Boolean = CommandLineOptions.isDownloadAndQuit(),
+    cliMode: Boolean = CommandLineOptions.isDownloadAndQuit,
     prompt: () -> DirectDownloadChoice = {
         val dialog = DialogContinueDownload(dialogOwnerProvider(), download, true)
         dialog.isVisible = true

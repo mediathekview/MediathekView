@@ -17,13 +17,14 @@ import kotlin.io.path.relativeToOrNull
 import kotlin.test.assertEquals
 
 internal class StandardLocationsTest {
+    private val cli = CommandLine(CommandLineOptions)
+
     @TempDir
     lateinit var tempDir: Path
 
     @AfterEach
     fun tearDown() {
-        CommandLineOptions.baseFilePath = null
-        CommandLineOptions.setPortableMode(false)
+        val _ = cli.parseArgs()
         StandardLocations.configureDefault()
     }
 
@@ -75,8 +76,9 @@ internal class StandardLocationsTest {
     }
 
     @Test
-    fun defaultConfigurationDisablesPortableModeEvenWhenCommandLineFlagWasPreviouslySet() {
-        CommandLineOptions.setPortableMode(true)
+    fun defaultConfigurationDisablesPreviouslyConfiguredPortableMode() {
+        configurePortableModeFromCommandLine(tempDir)
+        assertTrue(StandardLocations.isPortableMode())
 
         StandardLocations.configureDefault()
 
@@ -84,13 +86,9 @@ internal class StandardLocationsTest {
     }
 
     private fun configurePortableModeFromCommandLine(settingsDirectory: Path) {
-        val parseResult = CommandLine(CommandLineOptions).parseArgs(settingsDirectory.toString())
-        CommandLineOptions.setPortableMode(parseResult.hasMatchedPositional(0))
-        if (parseResult.hasMatchedPositional(0)) {
-            StandardLocations.configurePortable(CommandLineOptions.baseFilePath)
-        } else {
-            StandardLocations.configureDefault()
-        }
+        val result = cli.parseArgs(settingsDirectory.toString())
+        assertTrue(result.hasMatchedPositional(0))
+        StandardLocations.configurePortable(CommandLineOptions.baseFilePath)
     }
 
     @Test

@@ -97,7 +97,7 @@ class RuntimeExec(
                     if (parseProgress) {
                         progressTracker.acceptErrorLine(line)
                     }
-                    if (CommandLineOptions.isEnhancedLoggingEnabled()) {
+                    if (CommandLineOptions.isEnhancedLoggingEnabled) {
                         logger.trace("  >> {}: {}", title, line)
                     }
                 }

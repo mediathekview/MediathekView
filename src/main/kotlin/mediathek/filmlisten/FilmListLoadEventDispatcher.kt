@@ -81,7 +81,7 @@ internal class FilmListLoadEventDispatcher(
         val notifyListeners = {
             currentListeners.forEach { listener -> action(listener) }
         }
-        if (CommandLineOptions.isDownloadAndQuit() || GraphicsEnvironment.isHeadless()) {
+        if (CommandLineOptions.isDownloadAndQuit || GraphicsEnvironment.isHeadless()) {
             notifyListeners()
         } else {
             runOnSwing(notifyListeners)

@@ -272,7 +272,7 @@ class CdnAwareDirectDownloadThread(
                 )
                 when {
                     isRetryableStreamException(ex) && alreadyDownloaded > chunkStart -> {
-                        if (CommandLineOptions.isDebugModeEnabled())
+                        if (CommandLineOptions.isDebugModeEnabled)
                             logger.warn(
                                 "Transient chunk error after partial progress, resuming at byte {}",
                                 alreadyDownloaded,
@@ -476,7 +476,7 @@ class CdnAwareDirectDownloadThread(
     }
 
     private suspend fun waitForRetry(retryCount: Int, ex: IOException) {
-        if (CommandLineOptions.isDebugModeEnabled()) {
+        if (CommandLineOptions.isDebugModeEnabled) {
             logger.warn(
                 "Transient chunk error (retry {}/{}), resuming at byte {}",
                 retryCount,

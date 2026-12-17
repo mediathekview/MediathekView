@@ -90,7 +90,7 @@ object Main {
         setupEnvironmentProperties()
 
         val parseResult = parseCommandLine(args)
-        val downloadAndQuit = CommandLineOptions.isDownloadAndQuit()
+        val downloadAndQuit = CommandLineOptions.isDownloadAndQuit
         if (downloadAndQuit) {
             MemoryUsageMonitor.stop()
         }
@@ -176,9 +176,7 @@ object Main {
                 exitProcess(cmd.commandSpec.exitCodeOnUsageHelp())
             }
 
-            val portableMode = parseResult.hasMatchedPositional(0)
-            CommandLineOptions.setPortableMode(portableMode)
-            if (portableMode) {
+            if (parseResult.hasMatchedPositional(0)) {
                 StandardLocations.configurePortable(CommandLineOptions.baseFilePath)
             } else {
                 StandardLocations.configureDefault()
@@ -188,7 +186,9 @@ object Main {
         } catch (ex: CommandLine.ParameterException) {
             cmd.err.use { err ->
                 val errStr = ex.message + "\n\n" + ex.commandLine.usageMessage
-                if (GraphicsEnvironment.isHeadless()) {
+                val consoleOnly = GraphicsEnvironment.isHeadless() ||
+                    CommandLineOptions.downloadAndQuitRequested(cmd.parseResult?.expandedArgs() ?: args.asList())
+                if (consoleOnly) {
                     err.println(errStr)
                 } else {
                     withContext(Dispatchers.Swing) {
@@ -199,9 +199,10 @@ object Main {
                             JOptionPane.ERROR_MESSAGE
                         )
                     }
+                    err.println(ex.message)
                 }
-                err.println(ex.message)
-                if (!CommandLine.UnmatchedArgumentException.printSuggestions(ex, err)) {
+                val suggestionsPrinted = CommandLine.UnmatchedArgumentException.printSuggestions(ex, err)
+                if (!consoleOnly && !suggestionsPrinted) {
                     ex.commandLine.usage(err)
                 }
                 exitProcess(cmd.commandSpec.exitCodeOnInvalidInput())
@@ -216,8 +217,8 @@ object Main {
         val loggingWarning = setupLogging()
 
         val level = when {
-            CommandLineOptions.isEnhancedLoggingEnabled() && CommandLineOptions.isDebugModeEnabled() -> Level.TRACE
-            CommandLineOptions.isEnhancedLoggingEnabled() -> Level.DEBUG
+            CommandLineOptions.isEnhancedLoggingEnabled && CommandLineOptions.isDebugModeEnabled -> Level.TRACE
+            CommandLineOptions.isEnhancedLoggingEnabled -> Level.DEBUG
             else -> Level.INFO
         }
         registerSwingAppender(level)
@@ -232,7 +233,7 @@ object Main {
     }
 
     private suspend fun initializeSwingEnvironment() = withContext(Dispatchers.Swing) {
-        if (SystemUtils.IS_OS_LINUX && !CommandLineOptions.isDisableFlatLafDecorations()) {
+        if (SystemUtils.IS_OS_LINUX && !CommandLineOptions.isFlatLafDecorationsDisabled) {
             // enable custom window decorations
             JFrame.setDefaultLookAndFeelDecorated(true)
             JDialog.setDefaultLookAndFeelDecorated(true)
@@ -248,7 +249,7 @@ object Main {
             checkUiScaleSetting()
         }
 
-        if (!CommandLineOptions.isDisableJvmParameterChecks()) {
+        if (!CommandLineOptions.isJvmParameterChecksDisabled) {
             checkJVMSettings()
         }
 
@@ -266,7 +267,7 @@ object Main {
                 null
             }
 
-            CommandLineOptions.isSplashScreenDisabled() -> {
+            CommandLineOptions.isSplashScreenDisabled -> {
                 logger.warn("Splash screen disabled...")
                 null
             }
@@ -361,8 +362,8 @@ object Main {
 
     private fun setupLogging(): String? = StartupLogging.configure(
         LogManager.getContext(false) as LoggerContext,
-        CommandLineOptions.isEnhancedLoggingEnabled() || CommandLineOptions.isDebugModeEnabled(),
-        CommandLineOptions.isFileLoggingDisabled(),
+        CommandLineOptions.isEnhancedLoggingEnabled || CommandLineOptions.isDebugModeEnabled,
+        CommandLineOptions.isFileLoggingDisabled,
         StandardLocations::getLogFilePath,
     )
 
@@ -431,7 +432,7 @@ object Main {
 
     private fun setupCpuAffinity() {
         try {
-            val numCpus = CommandLineOptions.getNumCpus()
+            val numCpus = CommandLineOptions.numCpus
             if (numCpus != 0) {
                 val affinity = Affinity.affinityImpl
                 affinity.setDesiredCpuAffinity(numCpus)
@@ -471,7 +472,7 @@ object Main {
 
         if (!JvmSettingsValidator.hasRequiredJvmSettings(paramList)) {
             logger.warn("Detected incorrect JVM parameters! Please modify your settings")
-            if (!CommandLineOptions.isDebugModeEnabled()) {
+            if (!CommandLineOptions.isDebugModeEnabled) {
                 //show error dialog
                 JOptionPane.showMessageDialog(
                     null,
@@ -517,15 +518,15 @@ object Main {
         val config = ApplicationConfiguration.getInstance()
         if (parseResult.hasMatchedOption("dpm")) {
             logger.trace("Dns preference mode set via CLI, storing config value")
-            config.setNetworkingDnsMode(CommandLineOptions.getDnsIpPreferenceMode().toString())
+            config.setNetworkingDnsMode(CommandLineOptions.dnsIpPreferenceMode.toString())
         } else {
             logger.trace("Dns preference mode NOT set, using config setting")
             val mode = IPvPreferenceMode.fromString(
-                config.getNetworkingDnsMode(CommandLineOptions.getDnsIpPreferenceMode().toString())
+                config.getNetworkingDnsMode(CommandLineOptions.dnsIpPreferenceMode.toString())
             )
-            CommandLineOptions.setDnsIpPreferenceMode(mode)
+            CommandLineOptions.dnsIpPreferenceMode = mode
         }
-        logger.trace("Setting DNS selector to mode: {}", CommandLineOptions.getDnsIpPreferenceMode().toString())
+        logger.trace("Setting DNS selector to mode: {}", CommandLineOptions.dnsIpPreferenceMode.toString())
     }
 
     private fun registerFlatLafCustomization() {
@@ -684,7 +685,7 @@ object Main {
         } catch (e: Exception) {
             logger.error("migrateSeenHistory", e)
             SplashScreenLifecycle.close()
-            if (CommandLineOptions.isDownloadAndQuit() || GraphicsEnvironment.isHeadless()) {
+            if (CommandLineOptions.isDownloadAndQuit || GraphicsEnvironment.isHeadless()) {
                 logger.error("Die Migration der Historie ist fehlgeschlagen. Das Programm wird beendet.")
             } else {
                 withContext(Dispatchers.Swing) {
@@ -733,7 +734,7 @@ object Main {
     }
 
     private fun applyRuntimeConfigOverrides() {
-        if (CommandLineOptions.isDebugModeEnabled()) {
+        if (CommandLineOptions.isDebugModeEnabled) {
             logger.debug("Debug mode enabled - Setting FilmList import mode to MANUAL")
             FilmListUpdateType.MANUAL.writeToConfig()
         }
@@ -834,7 +835,7 @@ object Main {
                 cleanupOsxFiles()
             }
 
-            if (CommandLineOptions.isDebugModeEnabled() || CommandLineOptions.isInstallThreadCheckingRepaintManager()) {
+            if (CommandLineOptions.isDebugModeEnabled || CommandLineOptions.isThreadCheckingRepaintManagerInstalled) {
                 // use for debugging EDT violations
                 RepaintManager.setCurrentManager(ThreadCheckingRepaintManager())
                 logger.debug("Swing Thread checking repaint manager installed.")

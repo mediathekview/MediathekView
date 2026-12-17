@@ -296,7 +296,7 @@ class ExternalProgramDownload(
             return false
         }
 
-        if (CommandLineOptions.isDownloadAndQuit()) {
+        if (CommandLineOptions.isDownloadAndQuit) {
             return resolveExistingDownloadForCli()
         }
 

@@ -106,7 +106,7 @@ class MainWindowShutdownCoordinator(
 
     private fun printRuntimeStatistics() {
         RuntimeStatistics.printRuntimeStatistics()
-        if (CommandLineOptions.isEnhancedLoggingEnabled()) {
+        if (CommandLineOptions.isEnhancedLoggingEnabled) {
             RuntimeStatistics.printDataUsageStatistics()
         }
     }

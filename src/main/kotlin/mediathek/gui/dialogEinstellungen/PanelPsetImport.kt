@@ -164,7 +164,7 @@ class PanelPsetImport(
     }
 
     private fun hideVersionColumnUnlessDebug() {
-        if (CommandLineOptions.isDebugModeEnabled()) {
+        if (CommandLineOptions.isDebugModeEnabled) {
             return
         }
 

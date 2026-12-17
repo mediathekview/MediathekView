@@ -62,7 +62,7 @@ object MVHttpClient {
 
     private fun defaultClientBuilder(): OkHttpClient.Builder =
         OkHttpClient.Builder().apply {
-            if (CommandLineOptions.isHttpTrafficDebuggingEnabled()) {
+            if (CommandLineOptions.isHttpTrafficDebuggingEnabled) {
                 val interceptor = HttpLoggingInterceptor(logger::trace)
                 val level = try {
                     val levelName = ApplicationConfiguration.getInstance().httpTrafficTraceLevel

@@ -308,7 +308,7 @@ open class FilmListReader internal constructor(
     }
 
     private fun logDatumLongParseError(value: String) {
-        if (CommandLineOptions.isDebugModeEnabled()) {
+        if (CommandLineOptions.isDebugModeEnabled) {
             logger.error("Failed to parse datum long string: {}", value)
         }
     }
@@ -677,7 +677,7 @@ open class FilmListReader internal constructor(
                 response.body.use { body ->
                     if (response.isSuccessful) {
                         val endRequest = response.request
-                        if (CommandLineOptions.isEnhancedLoggingEnabled()) {
+                        if (CommandLineOptions.isEnhancedLoggingEnabled) {
                             logger.trace("Final Endpoint URL for filmlist: {}", endRequest.url.toString())
                         }
                         val sourceName = source.toString()

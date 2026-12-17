@@ -30,7 +30,7 @@ class MainWindowShutdownRuntime {
 
         try {
             val taskList = TimerPool.shutdown(500, TimeUnit.MILLISECONDS)
-            if (CommandLineOptions.isDebugModeEnabled() && taskList.isNotEmpty()) {
+            if (CommandLineOptions.isDebugModeEnabled && taskList.isNotEmpty()) {
                 logger.trace("timerPool taskList was not empty: {}", taskList.toString())
             }
         } catch (exception: InterruptedException) {

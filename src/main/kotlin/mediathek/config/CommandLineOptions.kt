@@ -7,7 +7,7 @@
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
  * the Free Software Foundation, either version 3 of the License, or
- * any later version.
+ * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
  * but WITHOUT ANY WARRANTY; without even the implied warranty of
@@ -22,70 +22,86 @@ package mediathek.config
 
 import mediathek.tool.dns.IPvPreferenceMode
 import picocli.CommandLine
+import java.nio.file.InvalidPathException
+import java.nio.file.Path
 
 @CommandLine.Command(name = "MediathekView")
 object CommandLineOptions {
+    private const val DOWNLOAD_QUIT = "--download-quit"
+    private const val DOWNLOAD_QUIT_SHORT = "-dq"
+
     @field:CommandLine.Parameters(
         index = "0",
         paramLabel = "<Pfad zum Verzeichnis>",
-        description = ["Pfad zum Einstellungsverzeichnis für Portablen Betrieb"],
+        description = ["Pfad zum Einstellungsverzeichnis für portablen Betrieb"],
         arity = "0..1",
+        converter = [PortableDirectoryConverter::class],
     )
     var baseFilePath: String? = null
+        private set
 
     @field:CommandLine.Option(
         names = ["-dpm", "--dns-preference-mode"],
-        description = ["Bevorzugtes IP-Protokoll für DNS festlegen"],
+        description = ["Bevorzugtes IP-Protokoll für DNS festlegen: \${COMPLETION-CANDIDATES}"],
+        converter = [IPvPreferenceModeConverter::class],
+        completionCandidates = IPvPreferenceModeCandidates::class,
     )
-    private var dnsIpPreferenceMode = IPvPreferenceMode.IPV4_ONLY
+    var dnsIpPreferenceMode: IPvPreferenceMode = IPvPreferenceMode.IPV4_ONLY
+        internal set
 
     @field:CommandLine.Option(
         names = ["-d", "--debug"],
         hidden = true,
         description = ["Debug-Modus aktivieren (FÜR ENTWICKLER)"],
     )
-    private var debug = false
+    var isDebugModeEnabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-dfd", "--disable-flatlaf-decorations"],
         description = ["Deaktiviert unter Linux Window Manager Dekorationen"],
     )
-    private var disableFlatLafDecorations = false
+    var isFlatLafDecorationsDisabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-n", "--num-cpus"],
         hidden = true,
-        description = ["Anzahl der genutzen CPU-Kerne festlegen (FÜR ENTWICKLER)"],
+        description = ["Anzahl der genutzten CPU-Kerne festlegen (0 = unverändert, FÜR ENTWICKLER)"],
+        converter = [NonNegativeIntConverter::class],
     )
-    private var numCpus = 0
+    var numCpus: Int = 0
+        private set
 
     @field:CommandLine.Option(
         names = ["-e", "--enhanced-logging"],
         description = ["Erweiterten Log-Modus aktivieren"],
     )
-    private var enhancedLogging = false
+    var isEnhancedLoggingEnabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-s", "--swing-thread-checker"],
         description = ["Swing EDT Thread Repaint Manager installieren (FÜR ENTWICKLER)"],
         hidden = true,
     )
-    private var installThreadCheckingRepaintManager = false
+    var isThreadCheckingRepaintManagerInstalled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-t", "--debug-http-traffic"],
         hidden = true,
         description = ["Logging für HTTP Traffic aktivieren (FÜR ENTWICKLER)"],
     )
-    private var debugHttpTraffic = false
-
-    private var portableMode = false
+    var isHttpTrafficDebuggingEnabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-m", "--maximized"],
         description = ["Programmfenster beim Start maximieren"],
     )
-    private var startMaximized = false
+    var isStartMaximized: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-h", "--help"],
@@ -96,57 +112,76 @@ object CommandLineOptions {
 
     @field:CommandLine.Option(
         names = ["-f", "--disable-file-logging"],
-        description = ["Speichern des Log output in Datei deaktivieren"],
+        description = ["Speichern der Logausgabe in Datei deaktivieren"],
     )
-    private var fileLoggingDisabled = false
+    var isFileLoggingDisabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-nj", "--no-jvm-param-checks"],
         description = ["JVM Parameter-Prüfung deaktivieren"],
     )
-    private var disableJvmParameterChecks = false
+    var isJvmParameterChecksDisabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
         names = ["-ns", "--no-splash"],
         description = ["Splash-Screen nicht anzeigen"],
     )
-    private var disableSplashScreen = false
+    var isSplashScreenDisabled: Boolean = false
+        private set
 
     @field:CommandLine.Option(
-        names = ["-dq", "--download-quit"],
+        names = [DOWNLOAD_QUIT_SHORT, DOWNLOAD_QUIT],
         description = ["Filmliste aktualisieren, Abo-Downloads starten und danach beenden"],
     )
-    private var downloadAndQuit = false
+    var isDownloadAndQuit: Boolean = false
+        private set
 
-    fun isDisableFlatLafDecorations(): Boolean = disableFlatLafDecorations
+    // Parsing can fail before picocli reaches the download flag.
+    internal fun downloadAndQuitRequested(arguments: List<String>): Boolean =
+        isDownloadAndQuit || arguments.asSequence().takeWhile { it != "--" }.any { argument ->
+            val name = argument.substringBefore('=')
+            (name == DOWNLOAD_QUIT || name == DOWNLOAD_QUIT_SHORT) &&
+                argument.substringAfter('=', "true").equals("true", ignoreCase = true)
+        }
+}
 
-    fun getDnsIpPreferenceMode(): IPvPreferenceMode = dnsIpPreferenceMode
-
-    fun setDnsIpPreferenceMode(dnsIpPreferenceMode: IPvPreferenceMode) {
-        this.dnsIpPreferenceMode = dnsIpPreferenceMode
+class PortableDirectoryConverter : CommandLine.ITypeConverter<String> {
+    override fun convert(value: String): String {
+        if (value.isBlank()) {
+            throw CommandLine.TypeConversionException("Der Pfad zum Einstellungsverzeichnis darf nicht leer sein.")
+        }
+        try {
+            val _ = Path.of(value)
+        } catch (_: InvalidPathException) {
+            throw CommandLine.TypeConversionException("Ungültiger Pfad zum Einstellungsverzeichnis.")
+        }
+        return value
     }
+}
 
-    fun isSplashScreenDisabled(): Boolean = disableSplashScreen
+class IPvPreferenceModeConverter : CommandLine.ITypeConverter<IPvPreferenceMode> {
+    override fun convert(value: String): IPvPreferenceMode =
+        IPvPreferenceMode.entries.find { it.code.equals(value, ignoreCase = true) }
+            ?: IPvPreferenceMode.entries.find { it.name.equals(value, ignoreCase = true) }
+            ?: throw CommandLine.TypeConversionException(
+                "Ungültiger Wert '$value' für --dns-preference-mode. Erlaubt: " +
+                    IPvPreferenceMode.entries.joinToString { it.code }
+            )
+}
 
-    fun isDownloadAndQuit(): Boolean = downloadAndQuit
+class IPvPreferenceModeCandidates : Iterable<String> {
+    override fun iterator(): Iterator<String> = IPvPreferenceMode.entries.map { it.code }.iterator()
+}
 
-    fun isDisableJvmParameterChecks(): Boolean = disableJvmParameterChecks
-
-    fun isInstallThreadCheckingRepaintManager(): Boolean = installThreadCheckingRepaintManager
-
-    fun getNumCpus(): Int = numCpus
-
-    fun setPortableMode(portableMode: Boolean) {
-        this.portableMode = portableMode
+class NonNegativeIntConverter : CommandLine.ITypeConverter<Int> {
+    override fun convert(value: String): Int {
+        val parsed = value.toIntOrNull()
+            ?: throw CommandLine.TypeConversionException("'$value' ist keine gültige ganze Zahl.")
+        if (parsed < 0) {
+            throw CommandLine.TypeConversionException("Die Anzahl der CPU-Kerne darf nicht negativ sein.")
+        }
+        return parsed
     }
-
-    fun isEnhancedLoggingEnabled(): Boolean = enhancedLogging
-
-    fun isDebugModeEnabled(): Boolean = debug
-
-    fun isFileLoggingDisabled(): Boolean = fileLoggingDisabled
-
-    fun isStartMaximized(): Boolean = startMaximized
-
-    fun isHttpTrafficDebuggingEnabled(): Boolean = debugHttpTraffic
 }

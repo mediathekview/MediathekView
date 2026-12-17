@@ -15,7 +15,7 @@ class LinuxNotificationCenter private constructor(
     init {
         logger.info(libNotify.serverInfo)
 
-        if (CommandLineOptions.isDebugModeEnabled()) {
+        if (CommandLineOptions.isDebugModeEnabled) {
             logger.debug("Server capabilities:")
             for (capability in libNotify.serverCapabilities) {
                 logger.debug("\t {}", capability)

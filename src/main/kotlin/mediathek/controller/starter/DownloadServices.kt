@@ -478,7 +478,7 @@ class DownloadServices(
                     val download = DatenDownload(pset, film, DownloadSource.ABO, abo, "", "", "", replacementRules)
                     preparedDownloads.add(download)
                 } else {
-                    if (parent == null || CommandLineOptions.isDownloadAndQuit()) {
+                    if (parent == null || CommandLineOptions.isDownloadAndQuit) {
                         throw IllegalStateException("Kein Programmset für Abo \"${abo.name}\" konfiguriert.")
                     }
                     missingProgramSet = true

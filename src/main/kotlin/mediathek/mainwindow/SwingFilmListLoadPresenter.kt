@@ -95,7 +95,7 @@ internal class SwingFilmListLoadPresenter(
 
     private fun dialogHost(): FilmListLoadHost? {
         val currentHost = host ?: return null
-        if (CommandLineOptions.isDownloadAndQuit() || GraphicsEnvironment.isHeadless()) {
+        if (CommandLineOptions.isDownloadAndQuit || GraphicsEnvironment.isHeadless()) {
             return null
         }
         return currentHost

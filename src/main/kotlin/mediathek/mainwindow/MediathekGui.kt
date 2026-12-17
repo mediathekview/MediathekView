@@ -745,7 +745,7 @@ open class MediathekGui private constructor(
     }
 
     private fun setApplicationWindowSize() {
-        if (CommandLineOptions.isStartMaximized() || ApplicationConfiguration.getInstance().windowStateConfiguration.mainWindowMaximized) {
+        if (CommandLineOptions.isStartMaximized || ApplicationConfiguration.getInstance().windowStateConfiguration.mainWindowMaximized) {
             extendedState = MAXIMIZED_BOTH
         } else {
             restoreSizeFromConfig()

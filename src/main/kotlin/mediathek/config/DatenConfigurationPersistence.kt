@@ -158,7 +158,7 @@ class DatenConfigurationPersistence(
     }
 
     private fun askForBackupRestore(): Boolean {
-        if (CommandLineOptions.isDownloadAndQuit()) {
+        if (CommandLineOptions.isDownloadAndQuit) {
             logger.error("CLI download mode does not support interactive backup restore.")
             return false
         }
