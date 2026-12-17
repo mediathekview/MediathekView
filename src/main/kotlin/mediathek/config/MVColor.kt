@@ -158,7 +158,7 @@ object MVColor {
 
         private fun brightenColor(originalColor: Color): Color {
             val hsb = Color.RGBtoHSB(originalColor.red, originalColor.green, originalColor.blue, null)
-            return Color.getHSBColor(hsb[0], hsb[1], min(1f, hsb[2] + 0.25f))
+            return Color.getHSBColor(hsb[0], hsb[1], min(1f, hsb[2] + 0.05f))
         }
 
     private fun storagePath() = StandardLocations.getSettingsDirectory().resolve(STORAGE_FILENAME)
