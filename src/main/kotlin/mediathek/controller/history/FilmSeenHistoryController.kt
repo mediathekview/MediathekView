@@ -21,73 +21,10 @@ package mediathek.controller.history
 import mediathek.daten.DatenFilm
 import mediathek.gui.messages.history.FilmSeenStateChangedEvent
 import mediathek.tool.MessageBus
-import org.apache.logging.log4j.LogManager
 import java.util.concurrent.atomic.AtomicInteger
 
 class FilmSeenHistoryController : AutoCloseable {
     private val controller = SeenHistoryController()
-
-    fun markUnseen(film: DatenFilm) {
-        if (controller.markUnseen(SeenHistorySource.FILM, film.urlNormalQuality)) {
-            updatePreparedSeenState(false, listOf(film))
-            sendFilmSeenStateChanged(false, listOf(film))
-        }
-    }
-
-    fun markUnseen(
-        list: List<DatenFilm>,
-        updatePreparedState: Boolean = true,
-        publishEvent: Boolean = true,
-    ) {
-        val urls = list.asSequence()
-            .map { it.urlNormalQuality }
-            .filter(String::isNotBlank)
-            .distinct()
-            .toList()
-
-        if (controller.markUnseen(SeenHistorySource.FILM, urls)) {
-            if (updatePreparedState) {
-                updatePreparedSeenState(false, list)
-            }
-            if (publishEvent) {
-                sendFilmSeenStateChanged(false, list)
-            }
-        }
-    }
-
-    fun markSeen(film: DatenFilm?) {
-        if (film == null) {
-            logger.warn("markSeen: no film found")
-            return
-        }
-
-        val entry = film.toSeenHistoryEntry() ?: return
-        if (controller.markSeen(entry)) {
-            updatePreparedSeenState(true, listOf(film))
-            sendFilmSeenStateChanged(true, listOf(film))
-        }
-    }
-
-    fun markSeen(
-        list: List<DatenFilm>,
-        updatePreparedState: Boolean = true,
-        publishEvent: Boolean = true,
-    ) {
-        val candidates = list
-            .asSequence()
-            .mapNotNull { film -> film.toSeenHistoryEntry() }
-            .distinctBy(SeenHistoryEntry::url)
-            .toList()
-
-        if (controller.markSeen(candidates)) {
-            if (updatePreparedState) {
-                updatePreparedSeenState(true, list)
-            }
-            if (publishEvent) {
-                sendFilmSeenStateChanged(true, list)
-            }
-        }
-    }
 
     fun hasBeenSeen(film: DatenFilm): Boolean =
         controller.hasBeenSeen(SeenHistorySource.FILM, film.urlNormalQuality)
@@ -96,16 +33,28 @@ class FilmSeenHistoryController : AutoCloseable {
         controller.close()
     }
 
-    private fun sendFilmSeenStateChanged(seen: Boolean, films: List<DatenFilm>) {
-        if (films.isNotEmpty()) {
-            MessageBus.messageBus.publishAsync(FilmSeenStateChangedEvent(seen, films))
-        }
-    }
-
     companion object {
-        private val logger = LogManager.getLogger()
+        internal val writer = FilmHistoryWriter(
+            inserted = { entries -> SeenHistoryController().use { it.markFilmsSeen(entries) } },
+            delete = { urls -> SeenHistoryController().use { it.markUnseen(SeenHistorySource.FILM, urls) } },
+            publish = { seen, films ->
+                val event = FilmSeenStateChangedEvent(seen, films, revision)
+                applyCommittedState(seen, films, event.revision)
+                // Publish in commit order. The film tab itself posts to Swing.
+                MessageBus.messageBus.publish(event)
+            },
+        )
+
+        fun markSeen(film: DatenFilm) = writer.mark(listOf(film), true)
+
+        fun reset() = writer.reset { SeenHistoryController().use { it.removeAll() } }
+
         private val annotationEpoch = AtomicInteger(1)
 
+        internal val revision: Int get() = annotationEpoch.get()
+
+        // Serialize annotation writes with manual actions so an old query cannot overwrite a commit.
+        @Synchronized
         fun prepareSeenState(films: Collection<DatenFilm>) {
             if (films.isEmpty()) {
                 return
@@ -130,26 +79,14 @@ class FilmSeenHistoryController : AutoCloseable {
             annotationEpoch.incrementAndGet()
         }
 
-        fun updatePreparedSeenState(seen: Boolean, films: Collection<DatenFilm>) {
-            val currentEpoch = annotationEpoch.get()
+        @Synchronized
+        internal fun applyCommittedState(seen: Boolean, films: Collection<DatenFilm>, revision: Int) {
             films.forEach { film ->
-                film.isSeenInHistory = seen
-                film.seenHistoryAnnotationEpoch = currentEpoch
+                if (film.seenHistoryAnnotationEpoch <= revision) {
+                    film.isSeenInHistory = seen
+                    film.seenHistoryAnnotationEpoch = revision
+                }
             }
         }
     }
-}
-
-private fun DatenFilm.toSeenHistoryEntry(): SeenHistoryEntry? {
-    if (isLivestream) {
-        return null
-    }
-
-    val url = urlNormalQuality.takeIf(String::isNotBlank) ?: return null
-    return SeenHistoryEntry(
-        source = SeenHistorySource.FILM,
-        theme = thema,
-        title = title,
-        url = url
-    )
 }

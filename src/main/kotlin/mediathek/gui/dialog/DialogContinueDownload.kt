@@ -3,6 +3,8 @@ package mediathek.gui.dialog
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.daten.DatenDownload
 import mediathek.tool.EscapeKeyHandler
+import mediathek.tool.FileSpecifier
+import mediathek.tool.GuiFunktionen
 import org.pushingpixels.radiance.swing.ktx.addDelayedComponentListener
 import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import java.awt.BorderLayout
@@ -27,7 +29,7 @@ class DialogContinueDownload(
     var result: DownloadResult = DownloadResult.CONTINUE
         private set
 
-    var isNewName: Boolean = false
+    internal var proposedTarget: FileSpecifier? = null
         private set
 
     private val downloadZielPanel = MVPanelDownloadZiel(null, datenDownload, false)
@@ -52,8 +54,8 @@ class DialogContinueDownload(
             "<html>Der Film \"${datenDownload.title}\" existiert bereits.<br>Wie möchten Sie fortfahren?</html>"
 
         jButtonNeuerName.addActionListener {
-            isNewName = downloadZielPanel.applyTargetSelection()
-            if (!direkterDownload && !isNewName) {
+            val selected = downloadZielPanel.selectedTarget()
+            if (!direkterDownload && GuiFunktionen.addsPfad(selected.path, selected.fileName) == datenDownload.targetPathFileName) {
                 JOptionPane.showMessageDialog(
                     parent,
                     "Der Dateiname wurde nicht geändert!",
@@ -61,6 +63,7 @@ class DialogContinueDownload(
                     JOptionPane.ERROR_MESSAGE,
                 )
             } else {
+                proposedTarget = selected
                 result = DownloadResult.RESTART_WITH_NEW_NAME
                 close()
             }

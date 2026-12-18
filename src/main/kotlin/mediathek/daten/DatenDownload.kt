@@ -189,6 +189,7 @@ class DatenDownload() : Comparable<DatenDownload> {
 
     // Only builder-owned mappings may follow the shared ARTE quality policy at runtime.
     internal var automaticArteHlsProgramMap: Boolean = false
+    internal var outputTemplate: List<String> = emptyList()
 
     var targetFileName: String = ""
 
@@ -300,6 +301,7 @@ class DatenDownload() : Comparable<DatenDownload> {
             program = programName,
             programInvocation = programInvocation,
             programInvocationArray = programInvocationArray,
+            outputTemplate = templateForStorage(),
             automaticArteHlsProgramMap = automaticArteHlsProgramMap,
             restart = isRestart,
             targetFileName = targetFileName,
@@ -318,6 +320,7 @@ class DatenDownload() : Comparable<DatenDownload> {
     var isDeferred: Boolean = false
         internal set
 
+    @Volatile
     internal var isInterruptedFlag: Boolean = false
 
     val isInterrupted: Boolean
@@ -357,6 +360,7 @@ class DatenDownload() : Comparable<DatenDownload> {
         target.programInvocation = programInvocation
         target.programInvocationArray = programInvocationArray
         target.automaticArteHlsProgramMap = automaticArteHlsProgramMap
+        target.outputTemplate = outputTemplate
         target.targetFileName = targetFileName
         target.targetPath = targetPath
         target.targetPathFileName = targetPathFileName
@@ -491,25 +495,38 @@ class DatenDownload() : Comparable<DatenDownload> {
         target.aboName?.let { aboName = it }
     }
 
+    // Legacy callers may supply a PSet and expanded command without builder metadata.
+    // Never claim ownership of a different (for example manually edited) invocation.
+    private fun templateForStorage(): List<String> {
+        if (outputTemplate.isNotEmpty() || art != DownloadType.PROGRAM) return outputTemplate
+        val program = pSet?.listeProg?.firstOrNull { it.name == programName } ?: return emptyList()
+        val invocation = buildProgramInvocation(program)
+        return if (invocation.commandArray == programInvocationArray) invocation.outputTemplate else emptyList()
+    }
+
+    private fun buildProgramInvocation(programm: DatenProg) =
+        DownloadProgramInvocationBuilder.build(
+            downloadType = art,
+            program = programm,
+            request = DownloadInvocationRequest(
+                downloadUrl = downloadUrl,
+                rtmpUrl = rtmpUrl,
+                targetPath = targetPath,
+                targetFileName = targetFileName,
+                targetPathFileName = targetPathFileName,
+                websiteUrl = websiteUrl,
+                subtitleUrl = subtitleUrl,
+                selectedResolution = selectedResolution,
+            ),
+        )
+
     private fun applyInvocation(programm: DatenProg) {
-        (val command, val commandArray, val automaticProgramMap = automaticArteHlsProgramMap) =
-            DownloadProgramInvocationBuilder.build(
-                downloadType = art,
-                program = programm,
-                request = DownloadInvocationRequest(
-                    downloadUrl = downloadUrl,
-                    rtmpUrl = rtmpUrl,
-                    targetPath = targetPath,
-                    targetFileName = targetFileName,
-                    targetPathFileName = targetPathFileName,
-                    websiteUrl = websiteUrl,
-                    subtitleUrl = subtitleUrl,
-                    selectedResolution = selectedResolution,
-                ),
-            )
+        (val command, val commandArray, val automaticProgramMap = automaticArteHlsProgramMap, val template = outputTemplate) =
+            buildProgramInvocation(programm)
         programInvocation = command
         programInvocationArray = commandArray
         automaticArteHlsProgramMap = automaticProgramMap
+        outputTemplate = template
     }
 
     fun getDatumForObject(): Datum {
@@ -578,6 +595,7 @@ class DatenDownload() : Comparable<DatenDownload> {
                 download.programName = config.program
                 download.programInvocation = config.programInvocation
                 download.programInvocationArray = config.programInvocationArray
+                download.outputTemplate = config.outputTemplate
                 download.automaticArteHlsProgramMap = config.automaticArteHlsProgramMap
                 download.isRestart = config.restart
                 download.targetFileName = config.targetFileName

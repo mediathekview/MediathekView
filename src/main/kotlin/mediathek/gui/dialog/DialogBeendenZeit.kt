@@ -19,11 +19,11 @@
 package mediathek.gui.dialog
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
+import mediathek.swing.swingCoroutineScope
 import mediathek.config.Konstanten
+import mediathek.controller.starter.StartResult
 import mediathek.controller.starter.DownloadServices
-import mediathek.controller.starter.DownloadStartActions
-import mediathek.daten.DatenDownload
+import mediathek.controller.starter.DownloadStartRequest
 import mediathek.swing.AppTerminationIndefiniteProgress
 import mediathek.tool.EscapeKeyHandler
 import mediathek.tool.GetFile
@@ -37,12 +37,12 @@ import javax.swing.JPanel
 import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Duration.Companion.seconds
 
-class DialogBeendenZeit(
+internal class DialogBeendenZeit(
     parent: JFrame?,
     private val downloads: DownloadServices,
-    private val listeDownloadsStarten: ArrayList<DatenDownload>,
+    private val listeDownloadsStarten: List<DownloadStartRequest>,
 ) : DialogBeendenZeitBase(parent) {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val scope = swingCoroutineScope()
     private var downloadMonitorJob: Job? = null
 
     private var applicationCanTerminate = false
@@ -102,7 +102,9 @@ class DialogBeendenZeit(
         progressPanel?.setMessage("Downloads werden am $date um $time gestartet.")
     }
 
-    private fun waitUntilDownloadsHaveFinished() {
+    private fun waitUntilDownloadsHaveFinished(terminate: Boolean) {
+        if (downloadMonitorJob != null) return
+        val scheduledTime = dateTimePicker.dateTimePermissive
         cancelDownloadMonitoring()
         val waitingPane = createGlassPane()
         glassPane = waitingPane
@@ -111,22 +113,17 @@ class DialogBeendenZeit(
 
         downloadMonitorJob = scope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    while (LocalDateTime.now().isBefore(dateTimePicker.dateTimePermissive)) {
-                        ensureActive()
-                        delay(1.seconds)
-                    }
-                }
+                while (LocalDateTime.now().isBefore(scheduledTime)) delay(1.seconds)
 
                 progressPanel?.setMessage("Warte auf Abschluss der Downloads...")
-                DownloadStartActions.startAll(listeDownloadsStarten)
-
-                withContext(Dispatchers.IO) {
-                    while (downloads.unfinishedDownloads() > 0) {
-                        ensureActive()
-                        delay(1.seconds)
-                    }
+                if (downloads.startSelected(listeDownloadsStarten) == StartResult.EMPTY) {
+                    dispose()
+                    return@launch
                 }
+
+                downloads.awaitWorkFinished()
+                ensureActive()
+                applicationCanTerminate = terminate
             } catch (_: CancellationException) {
                 return@launch
             } finally {
@@ -179,13 +176,11 @@ class DialogBeendenZeit(
         btnContinue.addActionListener {
             when (selectedAction()) {
                 WAIT_FOR_DOWNLOADS_AND_TERMINATE -> {
-                    applicationCanTerminate = true
-                    waitUntilDownloadsHaveFinished()
+                    waitUntilDownloadsHaveFinished(terminate = true)
                 }
 
                 WAIT_FOR_DOWNLOADS_AND_DONT_TERMINATE_PROGRAM -> {
-                    applicationCanTerminate = false
-                    waitUntilDownloadsHaveFinished()
+                    waitUntilDownloadsHaveFinished(terminate = false)
                 }
 
                 DONT_START -> {

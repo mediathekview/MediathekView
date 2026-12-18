@@ -20,7 +20,7 @@ package mediathek.audiothek.ui.main
 
 import com.jidesoft.popup.JidePopup
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
+import mediathek.swing.swingCoroutineScope
 import mediathek.audiothek.download.AudioDownloadTaskSnapshot
 import mediathek.audiothek.download.AudioDownloadTaskState
 import mediathek.audiothek.download.PersistentAudioDownloadManager
@@ -39,6 +39,7 @@ import mediathek.controller.history.AudioSeenHistoryController
 import mediathek.gui.actions.ShowAudiothekSearchHelpAction
 import mediathek.gui.actions.UrlHyperlinkAction
 import mediathek.gui.messages.history.AudioSeenStateChangedEvent
+import mediathek.gui.messages.history.SeenHistoryChangedEvent
 import mediathek.gui.tabs.tab_film.FilmDescriptionPanel
 import mediathek.mac.MacMultimediaPlayerLocator
 import mediathek.mac.SingleIinaPlayer
@@ -71,7 +72,7 @@ class AudiothekPanel(
     private val notificationPublisher: NotificationPublisher,
 ) : JPanel(BorderLayout()) {
     private val logger = LogManager.getLogger(AudiothekPanel::class.java)
-    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val uiScope = swingCoroutineScope()
     private val audioSeenState = AudioSeenHistoryState()
     private var loadJob: Job? = null
     private var podcastSearchJob: Job? = null
@@ -605,6 +606,11 @@ class AudiothekPanel(
     @Handler
     @Suppress("UNUSED_PARAMETER")
     private fun handleAudioSeenStateChangedEvent(event: AudioSeenStateChangedEvent) {
+        SwingUtilities.invokeLater { table.refreshSeenState() }
+    }
+
+    @Handler
+    private fun handleHistoryReset(@Suppress("UNUSED_PARAMETER") event: SeenHistoryChangedEvent) {
         SwingUtilities.invokeLater { table.refreshSeenState() }
     }
 

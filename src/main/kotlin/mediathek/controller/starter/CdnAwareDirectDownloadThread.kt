@@ -18,56 +18,48 @@
 
 package mediathek.controller.starter
 
-import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import mediathek.config.CommandLineOptions
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.ByteRateLimiter
 import mediathek.controller.MVBandwidthCountingInputStream
 import mediathek.controller.ThrottlingInputStream
 import mediathek.controller.history.AboHistoryController
-import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
-import mediathek.daten.DownloadSource
-import mediathek.gui.messages.BaseEvent
-import mediathek.gui.messages.DownloadFinishedEvent
 import mediathek.gui.messages.DownloadRateLimitChangedEvent
-import mediathek.gui.messages.DownloadStartEvent
 import mediathek.tool.FileSize
 import mediathek.tool.FileUtils
 import mediathek.tool.MessageBus
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.notification.NotificationPublisher
-import net.engio.mbassy.bus.MBassador
 import net.engio.mbassy.listener.Handler
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import org.apache.logging.log4j.LogManager
 import java.io.BufferedOutputStream
-import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.nio.file.Files
-import java.nio.file.StandardOpenOption
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
 import javax.swing.JFrame
 import kotlin.time.Duration.Companion.milliseconds
 
-class CdnAwareDirectDownloadThread(
-    private val aboHistoryControllerProvider: () -> AboHistoryController,
+class CdnAwareDirectDownloadThread internal constructor(
+    aboHistoryControllerProvider: () -> AboHistoryController,
     private val datenDownload: DatenDownload,
-    private val notificationPublisher: NotificationPublisher,
-    private val dialogOwnerProvider: () -> JFrame? = { null },
+    notificationPublisher: NotificationPublisher,
+    dialogOwnerProvider: () -> JFrame? = { null },
+    resolveTarget: suspend (DownloadRunState) -> DirectDownloadTarget = { run ->
+        resolveDirectDownloadTarget(datenDownload, dialogOwnerProvider, run = run)
+    },
 ) : Thread("CDN AWARE DIRECT DL THREAD_${datenDownload.title}") {
 
     private val logger = LogManager.getLogger(javaClass)
     private val start = checkNotNull(datenDownload.runtime.runState)
     private val rateLimiter = ByteRateLimiter(downloadLimit())
-    private val messageBus: MBassador<BaseEvent> = MessageBus.messageBus
     private val downloadPool = ConnectionPool()
     private val routeSelector = DownloadRouteSelector(
         MVHttpClient.httpClient.dns,
@@ -87,11 +79,11 @@ class CdnAwareDirectDownloadThread(
         .eventListenerFactory(routeSelector.eventListenerFactory)
         .build()
 
-    private var state = HttpDownloadState.DOWNLOAD
+    private val lifecycle = DirectDownloadLifecycle(
+        datenDownload, start, resolveTarget, aboHistoryControllerProvider, notificationPublisher, dialogOwnerProvider, logger,
+    )
     private var alreadyDownloaded = 0L
-    private lateinit var finalFile: File
-    private lateinit var file: File
-    private var ancillaryDownloads = DirectDownloadAncillaryFiles.empty(logger)
+    private var transferStarted = false
     private var previousProgress = 0L
     private var startProgress = -1L
     private val bandwidthStartedAtNanos = System.nanoTime()
@@ -101,7 +93,7 @@ class CdnAwareDirectDownloadThread(
     private var currentBandwidth = 0L
 
     init {
-        messageBus.subscribe(this)
+        MessageBus.messageBus.subscribe(this)
         start.markRunning()
         DownloadStartEventPublisher.publish(datenDownload)
     }
@@ -114,47 +106,31 @@ class CdnAwareDirectDownloadThread(
     }
 
     @Synchronized
-    override fun run() {
-        DownloadLogMessages.logStart(datenDownload, start)
-        messageBus.publishAsync(DownloadStartEvent())
+    override fun run() = lifecycle.execute(this) { offset ->
+        alreadyDownloaded = offset
+        val url = parseDownloadUrl()
+        logger.info(
+            "Using dedicated HTTP/1.1 chunked downloader for sender {}",
+            datenDownload.sender
+        )
 
-        runBlocking {
-            try {
-                when (val target = resolveDirectDownloadTarget(datenDownload, dialogOwnerProvider)) {
-                    is DirectDownloadTarget.Ready -> {
-                        finalFile = target.finalFile
-                        file = target.partFile
-                        alreadyDownloaded = target.resumeOffset
-                    }
-                    is DirectDownloadTarget.Stopped -> {
-                        state = target.state
-                        return@runBlocking
-                    }
-                }
+        val contentLength = getContentLengthWithTimeoutRetry(url)
+        if (start.stoppen) return@execute
+        if (contentLength <= 0) {
+            throw IOException("Could not determine content length for download")
+        }
 
-                val url = parseDownloadUrl()
-                logger.info(
-                    "Using dedicated HTTP/1.1 chunked downloader for sender {}",
-                    datenDownload.sender
-                )
-
-                val contentLength = getContentLengthWithTimeoutRetry(url)
-                if (contentLength <= 0) {
-                    throw IOException("Could not determine content length for download")
-                }
-
-                datenDownload.runtime.filmSize.size = contentLength
-                prepareAncillaryDownloads()
-                executeChunkedDownload(url, contentLength)
-            } catch (ex: IOException) {
-                handleDownloadFailure(ex)
-            } finally {
-                awaitAncillaryDownloads()
-                DownloadCompletionHandler.finalizeDownload(datenDownload, start, state, notificationPublisher)
-                messageBus.publishAsync(DownloadFinishedEvent(datenDownload))
-                messageBus.unsubscribe(this@CdnAwareDirectDownloadThread)
+        if (!datenDownload.runtime.updateSize(start) { size = contentLength }) return@execute
+        if (alreadyDownloaded > contentLength) {
+            start.preventAutomaticRetry()
+            throw IOException("Partial download exceeds remote file size")
+        }
+        if (alreadyDownloaded == contentLength) {
+            lifecycle.output.open(alreadyDownloaded).use {
+                if (!lifecycle.beginTransfer(this, alreadyDownloaded)) return@execute
             }
         }
+        executeChunkedDownload(url, contentLength)
     }
 
     @Throws(IOException::class)
@@ -187,7 +163,7 @@ class CdnAwareDirectDownloadThread(
             .header("Connection", "close")
             .build()
 
-        client.newCall(request).execute().use { response ->
+        start.execute(client.newCall(request)) { response ->
             if (!response.isSuccessful) {
                 return -1
             }
@@ -201,6 +177,7 @@ class CdnAwareDirectDownloadThread(
     private suspend fun getContentLengthWithTimeoutRetry(url: HttpUrl): Long {
         var retryCount = 0
         while (true) {
+            if (start.stoppen) return -1
             try {
                 return getContentLength(url)
             } catch (ex: IOException) {
@@ -219,29 +196,43 @@ class CdnAwareDirectDownloadThread(
         return ApplicationConfiguration.getInstance().userAgent
     }
 
-    private suspend fun prepareAncillaryDownloads() = coroutineScope {
-        DownloadLifecycleActions.restartInterrupted(datenDownload)
-        datenDownload.runtime.filmSize.aktSize = alreadyDownloaded
-        ancillaryDownloads = DirectDownloadAncillaryFiles.start(this, datenDownload, logger)
-    }
-
-    private suspend fun executeChunkedDownload(url: HttpUrl, totalSize: Long) {
+    private suspend fun CoroutineScope.executeChunkedDownload(url: HttpUrl, totalSize: Long) {
         var retryCount = 0
 
-        while (!start.stoppen && alreadyDownloaded < totalSize) {
+        while (!start.stoppen && datenDownload.runtime.runState === start && alreadyDownloaded < totalSize) {
             val chunkStart = alreadyDownloaded
             val chunkEnd = minOf(chunkStart + DOWNLOAD_CHUNK_SIZE - 1, totalSize - 1)
             val request = buildChunkRequest(url, chunkStart, chunkEnd)
             val chunkStartedAt = System.nanoTime()
 
             try {
-                client.newCall(request).execute().use { response ->
+                start.execute(client.newCall(request)) { response ->
+                    if (start.stoppen || datenDownload.runtime.runState !== start) return
                     when (response.code) {
                         HTTP_PARTIAL_CONTENT -> {
                             rangeValidator.validate(response, chunkStart, chunkEnd, totalSize)
                             val body = response.body
-                            transferContent(body.byteStream())
-                            retryCount = 0
+                            val expectedBytes = chunkEnd - chunkStart + 1
+                            if (body.contentLength() > expectedBytes) {
+                                throw IOException("Oversized CDN response")
+                            }
+                            try {
+                                transferContent(body.byteStream(), chunkEnd + 1)
+                            } catch (ex: OversizedChunk) {
+                                lifecycle.output.rollback(chunkStart)
+                                alreadyDownloaded = chunkStart
+                                val _ = datenDownload.runtime.updateSize(start) { aktSize = chunkStart }
+                                throw ex
+                            }
+                            if (start.stoppen || datenDownload.runtime.runState !== start) return
+                            if (alreadyDownloaded != chunkEnd + 1) {
+                                if (alreadyDownloaded > chunkEnd + 1 || retryCount >= MAX_INCOMPLETE_CHUNK_RETRIES) {
+                                    throw IOException("Unexpected CDN response length")
+                                }
+                                waitForRetry(++retryCount, IOException("Incomplete CDN response"))
+                            } else {
+                                retryCount = 0
+                            }
                         }
 
                         HTTP_RANGE_NOT_SATISFIABLE if alreadyDownloaded >= totalSize -> {
@@ -250,13 +241,12 @@ class CdnAwareDirectDownloadThread(
 
                         HttpURLConnection.HTTP_NOT_FOUND -> {
                             logger.error("HTTP error 404 received for URL: {}", request.url)
-                            state = HttpDownloadState.ERROR
-                            start.markError()
+                            lifecycle.fail()
                             return
                         }
 
                         else -> {
-                            printHttpErrorMessage(response)
+                            lifecycle.fail(response)
                             return
                         }
                     }
@@ -271,23 +261,6 @@ class CdnAwareDirectDownloadThread(
                     routeSelector.connectedAddress(), bytes, elapsedMillis, bytes * 1000 / elapsedMillis / 1024,
                 )
                 when {
-                    isRetryableStreamException(ex) && alreadyDownloaded > chunkStart -> {
-                        if (CommandLineOptions.isDebugModeEnabled)
-                            logger.warn(
-                                "Transient chunk error after partial progress, resuming at byte {}",
-                                alreadyDownloaded,
-                                ex
-                            )
-                        else {
-                            logger.warn(
-                                "Transient chunk error after partial progress, resuming at byte {}",
-                                alreadyDownloaded
-                            )
-                        }
-                        retryCount = 0
-                        waitForRetry(0, ex)
-                    }
-
                     isRetryableStreamException(ex) && retryCount < MAX_CHUNK_RETRIES -> {
                         retryCount++
                         waitForRetry(retryCount, ex)
@@ -299,7 +272,10 @@ class CdnAwareDirectDownloadThread(
         }
 
         if (alreadyDownloaded >= totalSize) {
-            finishSuccessfulDownload()
+            lifecycle.publish(totalSize) { ex ->
+                logger.error("Failed to finalize download file", ex)
+                lifecycle.fail()
+            }
         }
     }
 
@@ -313,14 +289,15 @@ class CdnAwareDirectDownloadThread(
             .build()
     }
 
-    private fun transferContent(inputStream: InputStream) {
-        val options = if (alreadyDownloaded != 0L) {
-            arrayOf(StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)
-        } else {
-            arrayOf(StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)
-        }
+    private class OversizedChunk : IOException("Oversized CDN response")
 
-        Files.newOutputStream(file.toPath(), *options).use { fileSink ->
+    private fun CoroutineScope.transferContent(inputStream: InputStream, limit: Long) {
+        if (start.stoppen || datenDownload.runtime.runState !== start) return
+        lifecycle.output.open(alreadyDownloaded).use { fileSink ->
+            if (!transferStarted) {
+                transferStarted = lifecycle.beginTransfer(this, alreadyDownloaded)
+                if (!transferStarted) return
+            }
             BufferedOutputStream(fileSink, DOWNLOAD_BUFFER_SIZE).use { bufferedSink ->
                 ThrottlingInputStream(inputStream, rateLimiter).use { throttledInput ->
                     MVBandwidthCountingInputStream(throttledInput).use { bandwidthInput ->
@@ -334,13 +311,16 @@ class CdnAwareDirectDownloadThread(
 
                         while (!start.stoppen) {
                             val len = bandwidthInput.read(buffer)
-                            if (len == -1) {
-                                break
-                            }
+                            if (start.stoppen || datenDownload.runtime.runState !== start) return
+                            if (len == -1) break
 
+                            // Do not commit the final buffer until EOF proves the range boundary.
+                            if (alreadyDownloaded + len > limit ||
+                                (alreadyDownloaded + len == limit && bandwidthInput.read() != -1)
+                            ) throw OversizedChunk()
                             alreadyDownloaded += len
                             bufferedSink.write(buffer, 0, len)
-                            datenDownload.runtime.filmSize.addAktSize(len.toLong())
+                            if (!datenDownload.runtime.updateSize(start) { addAktSize(len.toLong()) }) return
                             val liveBandwidth = updateBandwidth(len.toLong())
 
                             if (displayedBytes != datenDownload.runtime.filmSize.aktSize) {
@@ -426,44 +406,6 @@ class CdnAwareDirectDownloadThread(
         bandwidthWindowStartNanos = nowNanos
     }
 
-    private fun finishSuccessfulDownload() {
-        if (start.stoppen) {
-            return
-        }
-
-        try {
-            DirectDownloadPartFiles.moveCompletedPartToFinal(file, finalFile)
-        } catch (ex: IOException) {
-            logger.error("Failed to finalize download file", ex)
-            start.markError()
-            state = HttpDownloadState.ERROR
-            removeSeenHistoryEntry()
-            return
-        }
-
-        if (
-            datenDownload.quelle == DownloadSource.BUTTON ||
-            DownloadCompletionValidator.validateAndRecordSuccessfulAboDownload(
-                aboHistoryControllerProvider(),
-                datenDownload,
-                start,
-            )
-        ) {
-            start.markFinished()
-        } else {
-            start.markError()
-        }
-    }
-
-    private val errorReporter = DownloadErrorReporter(datenDownload, dialogOwnerProvider, logger)
-
-    private fun printHttpErrorMessage(response: Response) {
-        errorReporter.reportHttpError(response, start.countRestarted)
-
-        state = HttpDownloadState.ERROR
-        start.markError()
-    }
-
     private fun isRetryableStreamException(ex: IOException): Boolean {
         if (ex is SlowDownloadException) return true
         if (ex.isDownloadTimeout()) return true
@@ -495,36 +437,13 @@ class CdnAwareDirectDownloadThread(
         delay(RETRY_DELAY_MILLIS.milliseconds)
     }
 
-    private suspend fun awaitAncillaryDownloads() {
-        ancillaryDownloads.await()
-    }
-
-    private fun handleDownloadFailure(ex: IOException) {
-        logger.error("CDN-aware direct download failed for {}", datenDownload.targetPathFileName, ex)
-        start.markError()
-        state = HttpDownloadState.ERROR
-        removeSeenHistoryEntry()
-
-        showDownloadError(ex.localizedMessage)
-    }
-
-    private fun removeSeenHistoryEntry() {
-        datenDownload.film?.let {
-            logger.trace("Removing failed download entry from history")
-            FilmSeenHistoryController().use { historyController ->
-                historyController.markUnseen(it)
-            }
-        }
-    }
-
-    private fun showDownloadError(message: String?) = errorReporter.showDownloadError(message)
-
     companion object {
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416
         private const val HTTP_PARTIAL_CONTENT = 206
         private const val RETRY_DELAY_MILLIS = 1_000L
         private const val MAX_CONCURRENT_REQUESTS = 2
         private const val MAX_CONCURRENT_REQUESTS_PER_HOST = 2
+        private const val MAX_INCOMPLETE_CHUNK_RETRIES = 2
         private const val MAX_CHUNK_RETRIES = 25
         private const val MAX_HEAD_TIMEOUT_RETRIES = 3
         private const val DOWNLOAD_CHUNK_SIZE = 16L * 1024L * 1024L

@@ -21,6 +21,7 @@ package mediathek.controller.history
 import mediathek.tool.sql.SqlDatabaseConfig
 import mediathek.tool.sql.inTransaction
 import org.apache.logging.log4j.LogManager
+import org.sqlite.SQLiteConnection
 import org.sqlite.SQLiteDataSource
 import java.nio.file.Files
 import java.nio.file.Path
@@ -45,6 +46,8 @@ internal class SeenHistoryStore(
         }
 
         connection = dataSource.connection
+        // We only use update counts. An open generated-key result blocks VACUUM after an insert.
+        connection.unwrap(SQLiteConnection::class.java).connectionConfig.isGetGeneratedKeys = false
         performSqliteSetup()
         ensureSourceColumn()
         ensureUniqueUrlIndex()
@@ -56,15 +59,18 @@ internal class SeenHistoryStore(
     }
 
     fun removeAllEntries() {
-        connection.createStatement().use { statement ->
-            statement.executeUpdate(DELETE_ALL_SQL)
+        connection.inTransaction {
+            createStatement().use { statement ->
+                statement.executeUpdate(DELETE_ALL_SQL)
+                statement.executeQuery("SELECT 1 FROM seen_history LIMIT 1").use { remaining ->
+                    if (remaining.next()) throw SQLException("Seen history reset was incomplete")
+                }
+            }
         }
     }
 
     fun removeSeenUrl(source: SeenHistorySource, url: String) {
-        deleteStatement.setString(1, source.name)
-        deleteStatement.setString(2, url)
-        deleteStatement.executeUpdate()
+        removeSeenUrls(source, listOf(url))
     }
 
     fun removeSeenUrls(source: SeenHistorySource, urls: Collection<String>) {
@@ -72,10 +78,10 @@ internal class SeenHistoryStore(
             urls.forEach { url ->
                 deleteStatement.setString(1, source.name)
                 deleteStatement.setString(2, url)
-                deleteStatement.addBatch()
+                if (deleteStatement.executeUpdate() == 0 && containsUrl(source, url)) {
+                    throw SQLException("Seen history deletion was ignored")
+                }
             }
-            deleteStatement.executeBatch()
-            deleteStatement.clearBatch()
         }
     }
 
@@ -87,19 +93,19 @@ internal class SeenHistoryStore(
         return insertStatement.executeUpdate() > 0
     }
 
-    fun insertSeenEntries(entries: List<SeenHistoryEntry>) {
+    /** SQLite's per-statement update count distinguishes an insertion from INSERT OR IGNORE. */
+    fun insertSeenEntries(entries: List<SeenHistoryEntry>): Set<String> =
         connection.inTransaction {
-            entries.forEach { entry ->
-                insertStatement.setString(1, entry.source.name)
-                insertStatement.setString(2, entry.theme)
-                insertStatement.setString(3, entry.title)
-                insertStatement.setString(4, entry.url)
-                insertStatement.addBatch()
+            buildSet {
+                for (entry in entries) {
+                    if (insertSeenEntry(entry)) {
+                        add(entry.url)
+                    } else if (entry.url.isNotBlank() && !containsUrl(entry.source, entry.url)) {
+                        throw SQLException("Seen history insertion was ignored")
+                    }
+                }
             }
-            insertStatement.executeBatch()
-            insertStatement.clearBatch()
         }
-    }
 
     fun loadUrls(source: SeenHistorySource): Set<String> {
         loadUrlsStatement.setString(1, source.name)

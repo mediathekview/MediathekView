@@ -24,29 +24,23 @@ import java.io.File
 import java.io.IOException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.util.concurrent.ConcurrentHashMap
+import java.nio.file.NoSuchFileException
+import java.nio.file.attribute.BasicFileAttributes
+import org.apache.logging.log4j.LogManager
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
 
 internal class FfmpegMp4Output private constructor(
-    private val target: File,
+    target: File,
     private val arguments: List<String>,
     private val run: DownloadRunState,
 ) {
     val partFile: File = DirectDownloadPartFiles.partFileFor(target)
-    var published: Boolean = false
-        private set
 
-    private var replaceExisting = false
-    private var reservation: Path? = null
-    private val released = CountDownLatch(1)
-
-    fun approveOverwrite() {
-        replaceExisting = true
-    }
+    private val reservation = DownloadReservation(target, run)
 
     fun prepareAttempt(preparedArguments: List<String>?): List<String>? {
-        if (run.stoppen || (reservation == null && !reservePartFile())) return null
+        if (run.stoppen || !reservation.acquire()) return null
         val path = partFile.toPath()
         if (Files.isDirectory(path)) throw IOException("FFmpeg output is a directory: ${partFile.path}")
         if (run.stoppen) return null
@@ -55,46 +49,13 @@ internal class FfmpegMp4Output private constructor(
         return (preparedArguments ?: arguments).dropLast(1) + listOf("-f", "mp4", partFile.path)
     }
 
-    fun publish() {
-        DirectDownloadPartFiles.moveCompletedPartToFinal(partFile, target, replaceExisting)
-        published = true
-    }
+    fun releaseAfter(process: Process?) = reservation.releaseAfter(process)
 
-    fun releaseAfter(process: Process?) {
-        val key = reservation ?: return
-        val release = {
-            activeParts.remove(key, this)
-            released.countDown()
-        }
-        if (process != null && process.isAlive) {
-            process.onExit().thenRun(release)
-        } else {
-            release()
-        }
-    }
-
-    private fun reservePartFile(): Boolean {
-        val path = partFile.toPath().toAbsolutePath()
-        val key = path.parent.toRealPath().resolve(path.fileName)
-        val previous = activeParts.putIfAbsent(key, this)
-        if (previous != null) {
-            if (!previous.run.stoppen || !previous.released.await(RELEASE_TIMEOUT_SECONDS, SECONDS)) {
-                throw IOException("FFmpeg output already in use: ${partFile.path}")
-            }
-            if (run.stoppen) return false
-            if (activeParts.putIfAbsent(key, this) != null) {
-                throw IOException("FFmpeg output already in use: ${partFile.path}")
-            }
-        }
-        reservation = key
-        return true
-    }
+    fun awaitRelease() = reservation.awaitRelease()
 
     companion object {
-        private const val RELEASE_TIMEOUT_SECONDS = 5L
         private val programMapPattern = Regex("p:[0-9]+")
         private val copyOptions = listOf("-c", "copy", "-bsf:a", "aac_adtstoasc")
-        private val activeParts = ConcurrentHashMap<Path, FfmpegMp4Output>()
 
         fun forDownload(download: DatenDownload, run: DownloadRunState): FfmpegMp4Output? {
             val target = File(download.targetPathFileName)
@@ -116,5 +77,125 @@ internal class FfmpegMp4Output private constructor(
             val options = if (automaticMap) outputOptions.drop(4) else outputOptions
             return if (options == copyOptions) FfmpegMp4Output(target, args, run) else null
         }
+    }
+}
+
+/** Direct and external workers must agree before touching the destination or its part. */
+internal class DownloadReservation(
+    private val target: File,
+    private val run: DownloadRunState,
+    private val suffix: String? = ".part",
+) {
+    private var markers = emptyList<Path>()
+    val recoveryPath: Path
+        get() = target.toPath().resolveSibling(markers.last().fileName)
+    private val released = CountDownLatch(1)
+
+    // Look up aliases in the private mirror, even when the real output does not exist yet.
+    fun matchesBasename(name: String): Boolean {
+        val marker = markers.first()
+        val candidate = marker.resolveSibling(name)
+        return Files.exists(candidate, java.nio.file.LinkOption.NOFOLLOW_LINKS) && Files.isSameFile(marker, candidate)
+    }
+
+    fun awaitRelease() {
+        if (markers.isNotEmpty()) released.await()
+    }
+
+    fun releaseAfter(process: Process?, cleanup: () -> Unit = {}) {
+        val paths = markers.ifEmpty { return }
+        val release = {
+            try {
+                cleanup()
+            } catch (failure: Throwable) {
+                // A surviving process can release on its exit thread after the worker joined.
+                run.recordCleanupFailure()
+                throw failure
+            } finally {
+                if (synchronized(active) { active.remove(this) }) {
+                    run.outputReservations.decrementAndGet()
+                    try {
+                        removeMarkers(paths)
+                    } finally {
+                        released.countDown()
+                    }
+                }
+            }
+        }
+        if (process != null && process.isAlive) {
+            process.onExit().thenRun { release() }
+        } else {
+            release()
+        }
+    }
+
+    private fun removeMarkers(paths: List<Path>) {
+        try {
+            for (path in paths) Files.deleteIfExists(path)
+            Files.deleteIfExists(paths.first().parent)
+        } catch (ex: Exception) {
+            run.recordCleanupFailure()
+            if (ex !is IOException) throw ex
+            logger.warn("Cannot remove download reservation {}", paths, ex)
+        }
+    }
+
+    fun acquire(): Boolean {
+        if (markers.isNotEmpty()) return true
+        val path = target.toPath().toAbsolutePath()
+        val parent = path.parent.toRealPath()
+        val name = path.fileName
+        // Mirror the exact basename inside a private directory on the same
+        // filesystem. Lookups there follow its case and Unicode equivalence rules.
+        val directory = Files.createTempDirectory(parent, ".mv-reservation-")
+        val candidates = mutableListOf(directory.resolve(name))
+        try {
+            Files.createFile(candidates.first())
+            val secondary = if (suffix == null) null else try {
+                Files.createFile(directory.resolve("$name$suffix"))
+            } catch (ex: java.nio.file.FileSystemException) {
+                // A legal final basename can leave no room for an optional recovery suffix.
+                if (suffix != ".partial") throw ex
+                Files.createFile(directory.resolve(".mv-${java.util.UUID.randomUUID()}.partial"))
+            }
+            if (secondary != null) candidates.add(secondary)
+            repeat(2) { attempt ->
+                val previous = synchronized(active) {
+                    val owner = active.firstOrNull { other ->
+                        val existing = other.markers
+                        val mirror = parent.resolve(existing.first().parent.fileName)
+                        candidates.any { candidate ->
+                            val alias = mirror.resolve(candidate.fileName)
+                            try {
+                                Files.readAttributes(alias, BasicFileAttributes::class.java)
+                                existing.any { Files.isSameFile(it, alias) }
+                            } catch (_: NoSuchFileException) {
+                                false
+                            }
+                        }
+                    }
+                    if (owner == null) {
+                        markers = candidates
+                        run.outputReservations.incrementAndGet()
+                        active.add(this)
+                        return true
+                    }
+                    owner
+                }
+                if (suffix == null || attempt != 0 || !previous.run.stoppen || !previous.released.await(RELEASE_TIMEOUT_SECONDS, SECONDS)) {
+                    throw IOException("Download output already in use: ${target.path}")
+                }
+                if (run.stoppen) return false
+            }
+            return false
+        } finally {
+            if (markers.isEmpty()) removeMarkers(candidates)
+        }
+    }
+
+    private companion object {
+        const val RELEASE_TIMEOUT_SECONDS = 5L
+        val logger = LogManager.getLogger(DownloadReservation::class.java)
+        val active = mutableSetOf<DownloadReservation>()
     }
 }

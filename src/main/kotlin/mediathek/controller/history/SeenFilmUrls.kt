@@ -4,13 +4,14 @@ import mediathek.daten.DatenFilm
 import java.util.BitSet
 
 /** Matches history entries against catalog URLs and stores one seen bit per distinct URL. */
-internal class SeenFilmUrls(films: Collection<DatenFilm>) {
+internal class SeenFilmUrls(films: Collection<DatenFilm>, additionalUrls: Collection<String> = emptyList()) {
     // A power-of-two table with at least half its slots empty keeps lookups short.
-    private val urls = arrayOfNulls<String>(Math.multiplyExact(Integer.highestOneBit(films.size), 4).coerceAtLeast(4))
+    private val urls = arrayOfNulls<String>(Math.multiplyExact(Integer.highestOneBit(films.size + additionalUrls.size), 4).coerceAtLeast(4))
     private val mask = urls.lastIndex
     private val seen = BitSet(urls.size)
 
     init {
+        for (url in additionalUrls) if (url.isNotBlank()) urls[slotFor(url)] = url
         for (film in films) {
             val url = film.urlNormalQuality
             if (url.isNotBlank()) {

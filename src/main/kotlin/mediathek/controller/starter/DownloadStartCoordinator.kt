@@ -18,6 +18,8 @@
 
 package mediathek.controller.starter
 
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.history.AboHistoryController
 import mediathek.controller.history.FilmSeenHistoryController
@@ -27,11 +29,15 @@ import mediathek.tool.CdnDetector
 import mediathek.tool.notification.NotificationPublisher
 import org.apache.logging.log4j.LogManager
 import java.time.LocalDateTime
+import java.util.concurrent.CancellationException
+import java.util.concurrent.FutureTask
+import java.util.concurrent.TimeoutException
 import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
 private val logger = LogManager.getLogger(DownloadStartCoordinator::class.java)
@@ -42,11 +48,14 @@ class DownloadStartCoordinator(
     private val downloads: DownloadServices,
     private val aboHistoryControllerProvider: () -> AboHistoryController,
     private val notificationPublisher: NotificationPublisher,
+    private val cdnEnabled: () -> Boolean = { ApplicationConfiguration.getInstance().useCdnAwareDirectDownload },
+    private val detectionTimeout: Duration = 5.seconds,
+    private val detectCdn: (String, Deferred<Unit>) -> CdnDetector.Result = CdnDetector::detect,
 ) {
     private val starterScheduler: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor { runnable ->
         Thread.ofPlatform().name("StarterScheduler").daemon(true).unstarted(runnable)
     }
-    @Volatile
+    private var closed = false
     private var starterFuture: ScheduledFuture<*>? = null
     private val pause = AtomicBoolean(false)
     @Volatile
@@ -56,7 +65,7 @@ class DownloadStartCoordinator(
 
     @Synchronized
     fun start() {
-        if (starterFuture != null) {
+        if (closed || starterFuture != null) {
             return
         }
         starterFuture = starterScheduler.scheduleWithFixedDelay(
@@ -73,22 +82,17 @@ class DownloadStartCoordinator(
 
     @Synchronized
     fun urlMitProgrammStarten(pSet: DatenPset, film: DatenFilm, aufloesung: String) {
+        if (closed || downloads.runningOnlyWait) return
         // url mit dem Programm mit der Nr. starten (Button oder TabDownload "rechte Maustaste")
         // Quelle "Button" ist immer ein vom User gestarteter Film, also Quelle_Button!!!!!!!!!!!
         val url = film.urlNormalQuality
         if (url.isNotEmpty()) {
             val download = DatenDownload(pSet, film, DownloadSource.BUTTON, null, "", "", aufloesung, downloads.replacementRules)
             download.runtime.startRun()
-            launchDownloadThread(download)
+            if (!launchDownloadThread(download, checkNotNull(download.runtime.runState))) return
             // gestartete Filme (originalURL des Films) auch in die History eintragen
-            FilmSeenHistoryController().use { historyController ->
-                historyController.markSeen(film)
-            }
+            FilmSeenHistoryController.markSeen(film)
 
-            // falls gemerkt, Film in Merkliste als abgespielt kennzeichnen
-            if (film.isBookmarked) {
-                film.bookmark?.seen = true
-            }
             // und jetzt noch in die Downloadliste damit die Farbe im Tab Filme passt
             downloads.addButtonDownload(download)
         }
@@ -99,9 +103,14 @@ class DownloadStartCoordinator(
     }
 
     fun shutdown() {
-        starterFuture?.cancel(true)
-        starterFuture = null
-        starterScheduler.shutdownNow()
+        synchronized(this) {
+            closed = true
+            starterFuture?.cancel(true)
+            starterFuture = null
+            starterScheduler.shutdownNow()
+        }
+        // A running scheduler tick may still need the coordinator monitor.
+        starterScheduler.close()
     }
 
     private fun reStartmeldung(datenDownload: DatenDownload) {
@@ -113,7 +122,7 @@ class DownloadStartCoordinator(
         logger.info(text)
     }
 
-    private fun processStarterTick() {
+    internal fun processStarterTick() {
         try {
             if (isPauseActive()) {
                 return
@@ -121,7 +130,8 @@ class DownloadStartCoordinator(
 
             val datenDownload = getNextStart()
             if (datenDownload != null) {
-                launchDownloadThread(datenDownload)
+                val run = datenDownload.runtime.runState ?: return
+                launchDownloadThread(datenDownload, run)
                 return
             }
 
@@ -140,6 +150,7 @@ class DownloadStartCoordinator(
 
     @Synchronized
     private fun getNextStart(): DatenDownload? {
+        if (closed) return null
         // get: erstes passendes Element der Liste zurückgeben oder null
         // und versuchen dass bei mehreren laufenden Downloads ein anderer Sender gesucht wird
         var download = downloads.nextStart()
@@ -153,48 +164,74 @@ class DownloadStartCoordinator(
         return download
     }
 
-    private fun selectDirectDownload(datenDownload: DatenDownload): Thread {
-        val useCdnAwareDirectDownload = ApplicationConfiguration.getInstance().useCdnAwareDirectDownload
-        val result = CdnDetector.detect(datenDownload.downloadUrl)
-        return if (useCdnAwareDirectDownload && CdnDetector.isCdn(result)) {
-            logger.trace("CDN detected: {}", result)
-            CdnAwareDirectDownloadThread(
-                aboHistoryControllerProvider,
-                datenDownload,
-                notificationPublisher,
-                ::dialogOwnerFrame,
-            )
-        } else {
-            if (!useCdnAwareDirectDownload) {
-                logger.info("CDN detection is disabled")
-            } else {
-                logger.trace("Not a CDN detected: {}", result)
-            }
-            DirectHttpDownload(aboHistoryControllerProvider, datenDownload, notificationPublisher, ::dialogOwnerFrame)
+    private fun dialogOwnerFrame() = dialogOwner?.ownerFrame()
+
+    // DNS providers need not respond to interruption. Never make the single
+    // starter wait for their cleanup after cancellation or a probe timeout.
+    private fun isCdn(url: String, run: DownloadRunState): Boolean {
+        val stop = CompletableDeferred<Unit>()
+        val probe = FutureTask { CdnDetector.isCdn(detectCdn(url, stop)) }
+        val registration = run.stopSignal.invokeOnCompletion { probe.cancel(false) }
+        val worker = Thread.ofVirtual().name("CDN detection").start(probe)
+        return try {
+            probe.get(detectionTimeout.inWholeNanoseconds, TimeUnit.NANOSECONDS)
+        } catch (_: CancellationException) {
+            false
+        } catch (_: TimeoutException) {
+            false
+        } finally {
+            registration.dispose()
+            stop.complete(Unit)
+            worker.interrupt()
         }
     }
 
-    private fun dialogOwnerFrame() = dialogOwner?.ownerFrame()
+    private fun launchDownloadThread(download: DatenDownload, run: DownloadRunState): Boolean {
+        fun current() = download.runtime.runState === run && !run.stoppen && run.status == StartStatus.INITIALIZED
+        if (!current()) return false
+        try {
+            val type = download.art
+            val cdn = type == DownloadType.DIRECT && cdnEnabled() && isCdn(download.downloadUrl, run)
 
-    /**
-     * This will start the download process.
-     *
-     * @param datenDownload The [DatenDownload] info object for download.
-     */
-    private fun launchDownloadThread(datenDownload: DatenDownload) {
-        checkNotNull(datenDownload.runtime.runState).startTime = LocalDateTime.now()
-        DownloadProgressEventPublisher.publishThrottled()
-
-        val downloadThread = when (datenDownload.art) {
-            DownloadType.PROGRAM ->
-                ExternalProgramDownload(
-                    aboHistoryControllerProvider,
-                    datenDownload,
-                    notificationPublisher,
-                    ::dialogOwnerFrame,
-                )
-            DownloadType.DIRECT -> selectDirectDownload(datenDownload)
+            // Detection can block. Recheck admission and keep the selected run stable
+            // until the worker has captured it and transitioned it to RUNNING.
+            synchronized(this) {
+                if (closed || downloads.runningOnlyWait) return false
+                synchronized(run) {
+                    synchronized(download.runtime) {
+                        if (!current()) return false
+                        run.startTime = LocalDateTime.now()
+                        DownloadProgressEventPublisher.publishThrottled()
+                        val worker = when (type) {
+                            DownloadType.PROGRAM -> ExternalProgramDownload(
+                                aboHistoryControllerProvider, download, notificationPublisher, ::dialogOwnerFrame,
+                            )
+                            DownloadType.DIRECT -> if (cdn) {
+                                CdnAwareDirectDownloadThread(
+                                    aboHistoryControllerProvider, download, notificationPublisher, ::dialogOwnerFrame,
+                                )
+                            } else {
+                                DirectHttpDownload(
+                                    aboHistoryControllerProvider, download, notificationPublisher, ::dialogOwnerFrame,
+                                )
+                            }
+                        }
+                        worker.start()
+                        if (download.quelle != DownloadSource.BUTTON) downloads.trackWorker(worker, run)
+                    }
+                }
+            }
+            return true
+        } catch (ex: Exception) {
+            synchronized(this) {
+                synchronized(run) {
+                    if (!closed && !run.stoppen && download.runtime.runState === run) {
+                        run.markError()
+                        DownloadStartEventPublisher.publish(download)
+                    }
+                }
+            }
+            throw ex
         }
-        downloadThread.start()
     }
 }

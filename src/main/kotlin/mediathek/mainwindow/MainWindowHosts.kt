@@ -35,10 +35,6 @@ interface FilmBookmarkHost : MainWindowHandle {
     fun repaintFilmTab()
 }
 
-interface DownloadControlHost {
-    fun stopAllWaitingDownloads()
-}
-
 interface FilmListLoadHost : MainWindowQuitHost {
     fun showStatusBarProgress(): StatusBarProgressHandle
 

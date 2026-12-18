@@ -1,5 +1,7 @@
 package mediathek.controller.starter
 
+import kotlinx.coroutines.*
+import mediathek.swing.swingCoroutineScope
 import mediathek.config.CommandLineOptions
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
@@ -19,13 +21,35 @@ import mediathek.tool.notification.NotificationPublisher
 import org.apache.logging.log4j.LogManager
 import java.time.LocalDate
 import java.util.*
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import javax.swing.JFrame
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 data class DownloadProgressSnapshot(
     val bandwidthText: String,
     val activeBytes: Long,
     val totalBytes: Long,
 )
+
+internal class DownloadRunSelection(val download: DatenDownload, val run: DownloadRunState)
+
+internal enum class StartResult { STARTED, WAITING_FOR_ACTIVE, EMPTY }
+
+internal class DownloadStartRequest(val download: DatenDownload) {
+    private val generation = download.runtime.generation
+    val previous = download.runtime.runState
+    val subscriptionUrl = download.historyUrl.takeIf { previous != null && download.isFromAbo }
+    private val deferred = download.isDeferred
+    private val eligible = previous == null || previous.isAtLeastFinished
+
+    fun current() = eligible && download.runtime.generation == generation && download.runtime.runState === previous &&
+        (previous == null || previous.isAtLeastFinished && !previous.stoppen) &&
+        download.isDeferred == deferred &&
+        subscriptionUrl == download.historyUrl.takeIf { previous != null && download.isFromAbo }
+}
 
 class DownloadServices(
     private val filmCatalog: FilmCatalog,
@@ -75,7 +99,9 @@ class DownloadServices(
             val films = filmCatalog.allFilms
             queue.filter { download -> download.film == null }
                 .forEach { download ->
-                    download.film = films.getFilmByAnyUrl(download.downloadUrl)
+                    films.getFilmByAnyUrl(download.downloadUrl)?.let { film ->
+                        DownloadStartActions.reconnect(download, film)
+                    }
                     download.setGroesse("")
                 }
         }
@@ -133,30 +159,154 @@ class DownloadServices(
         }
     }
 
-    fun cancelDownloads(downloads: Collection<DatenDownload>?) {
-        var found = false
-        if (downloads != null) {
-            synchronized(queue) {
-                for (download in downloads) {
-                    if (queue.contains(download)) {
-                        // nur dann ist er in der Liste
-                        download.runtime.runState?.let { state ->
-                            if (state.isBeforeFinished) {
-                                state.requestStop()
-                            }
-                            if (state.isRunning) {
-                                DownloadLifecycleActions.markInterrupted(download)
-                            }
-                        }
-                        DownloadLifecycleActions.reset(download)
-                        found = true
-                    }
+    // Capture before any modal confirmation. The scheduler may replace the
+    // observed run while Swing is processing the dialog's nested event loop.
+    internal fun cancelCaptured(
+        selections: Collection<DownloadRunSelection>,
+        waitingOnly: Boolean = false,
+    ): List<DatenDownload> {
+        val cancelled = synchronized(queue) {
+            selections.mapNotNull { selection ->
+                selection.download.takeIf { cancelRun(it, selection.run, waitingOnly) }
+            }
+        }
+        if (cancelled.isNotEmpty()) MessageBus.messageBus.publishAsync(StartEvent())
+        return cancelled
+    }
+
+    private fun cancelRun(download: DatenDownload, run: DownloadRunState, waitingOnly: Boolean): Boolean =
+        synchronized(run) {
+            download in queue && (!waitingOnly || run.status == StartStatus.INITIALIZED) &&
+                DownloadLifecycleActions.cancelIfCurrent(download, run)
+        }
+
+    private val startScope = swingCoroutineScope()
+    private val scheduled = mutableMapOf<DownloadRunState, DownloadStartRequest>()
+    private val preparing = mutableMapOf<DatenDownload, DownloadStartRequest>()
+    private var closed = false
+
+    // Capture and exclude automatic retries in one queue operation, before any modal confirmation.
+    internal inner class ScheduledStarts(downloads: List<DatenDownload>) : AutoCloseable {
+        val requests = synchronized(queue) {
+            downloads.map(::DownloadStartRequest).onEach { request ->
+                request.previous?.takeIf { it.isError }?.let { scheduled.putIfAbsent(it, request) }
+            }
+        }
+
+        fun release(request: DownloadStartRequest) {
+            synchronized(queue) { request.previous?.let { scheduled.remove(it, request) } }
+        }
+
+        override fun close() = requests.forEach(::release)
+    }
+
+    internal fun startFromGui(requests: List<DownloadStartRequest>) {
+        startScope.launch(start = CoroutineStart.UNDISPATCHED) {
+            try {
+                startSelected(requests)
+            } catch (ex: CancellationException) {
+                throw ex
+            } catch (ex: Exception) {
+                logger.error("Could not start selected downloads", ex)
+            }
+        }
+    }
+
+    // Capture pending and installed runs under the same lock as admission. A pending
+    // restart still displays its previous terminal run, and an idle item has no run.
+    internal fun stopFromGui(downloads: Collection<DatenDownload>, waitingOnly: Boolean = false) {
+        var changed = false
+        synchronized(queue) {
+            for (download in downloads) {
+                if (download !in queue) continue
+                val request = preparing[download]
+                if (request != null && request.current()) {
+                    preparing.remove(download)
+                    changed = true
+                }
+                val run = download.runtime.runState ?: continue
+                // Keep the retry decision and cancellation atomic with markError()
+                // and the scheduler, including while an old worker owns the output.
+                synchronized(run) {
+                    if (run.isError) run.preventAutomaticRetry()
+                    else if (run.isBeforeFinished && cancelRun(download, run, waitingOnly)) changed = true
                 }
             }
         }
-        if (found) {
-            MessageBus.messageBus.publishAsync(StartEvent())
+        if (changed) MessageBus.messageBus.publishAsync(StartEvent())
+    }
+
+    internal suspend fun startSelected(
+        requests: List<DownloadStartRequest>,
+        beforeAdmission: (String) -> Unit = {},
+    ): StartResult {
+        val context = currentCoroutineContext()
+        val done = CompletableFuture<Unit>()
+        val candidates = synchronized(queue) {
+            context.ensureActive()
+            if (closed || runningOnlyWait || !DownloadStartActions.acceptingStarts()) return StartResult.EMPTY
+            val queued = queue.toHashSet()
+            val selected = requests.distinctBy { it.download }.filter {
+                it.download in queued && it.current() && it.download !in preparing &&
+                    (scheduled[it.previous] == null || scheduled[it.previous] === it)
+            }
+            if (selected.isEmpty()) {
+                return if (requests.isEmpty() && queue.any { it.runNotFinished() && it.runtime.runState?.stoppen == false })
+                    StartResult.WAITING_FOR_ACTIVE else StartResult.EMPTY
+            }
+            selected.forEach { preparing[it.download] = it }
+            finalizations.add(done)
+            selected
         }
+        var accepted: AcceptedStarts? = null
+        try {
+            var pending = candidates
+            while (pending.isNotEmpty()) {
+                val urls = pending.mapNotNullTo(mutableSetOf()) { it.subscriptionUrl }
+                fun admit(): Boolean = synchronized(queue) {
+                    context.ensureActive()
+                    if (closed || runningOnlyWait) return@synchronized false
+                    val queued = queue.toHashSet()
+                    val current = pending.filter {
+                        preparing[it.download] === it && it.download in queued && it.current()
+                    }
+                    // If the set of history rows changed, roll back and try only
+                    // the survivors. Each retry strictly reduces the candidate set.
+                    if (current.mapNotNullTo(mutableSetOf()) { it.subscriptionUrl } != urls) {
+                        pending = current
+                        return@synchronized false
+                    }
+                    accepted = DownloadStartActions.reserveSelected(current)
+                    accepted != null
+                }
+
+                val original = pending
+                if (urls.isEmpty()) {
+                    val _ = admit()
+                } else {
+                    withContext(Dispatchers.IO) {
+                        abos.historyController.removeForRestart(urls) {
+                            urls.forEach(beforeAdmission)
+                            admit()
+                        }
+                    }
+                }
+                if (original === pending) break
+            }
+        } catch (ex: java.sql.SQLException) {
+            logger.error("Could not commit subscription restart", ex)
+        } finally {
+            synchronized(queue) {
+                candidates.forEach { preparing.remove(it.download, it) }
+            }
+            try {
+                accepted?.publish()
+            } finally {
+                done.complete(Unit)
+                finalizations.remove(done)
+            }
+        }
+        return if (accepted != null) StartResult.STARTED else StartResult.EMPTY
     }
 
     fun deleteDownloads(downloads: Collection<DatenDownload>?) {
@@ -225,7 +375,7 @@ class DownloadServices(
                 val state = download.runtime.runState
                 if (download.filmUrl == filmUrl && state?.status == StartStatus.RUNNING) {
                     state.requestStop()
-                    DownloadLifecycleActions.reset(download)
+                    download.runtime.resetIfCurrent(state)
                     MessageBus.messageBus.publishAsync(DownloadListChangedEvent())
                     return true
                 }
@@ -320,6 +470,7 @@ class DownloadServices(
 
     fun clearQueuedDownloads() {
         synchronized(queue) {
+            queue.forEach { it.runtime.runState?.completeHistory(failed = false) }
             queue.clear()
         }
     }
@@ -331,47 +482,151 @@ class DownloadServices(
     }
 
     fun nextStart(): DatenDownload? = synchronized(queue) {
+        if (closed || runningOnlyWait) return@synchronized null
         val maxNumDownloads = ApplicationConfiguration.getInstance().maxSimultaneousDownloads
         if (queue.isNotEmpty() && canStartMore(maxNumDownloads)) {
             return@synchronized queue.firstOrNull { download ->
-                download.runtime.runState?.status == StartStatus.INITIALIZED
+                download !in preparing && download.runtime.runState?.let { it.status == StartStatus.INITIALIZED && !it.stoppen } == true
             }
         }
 
         null
+    }
+
+    // A retry can replace ERROR with INITIALIZED between the monitor's progress
+    // samples. Decide completion under the same queue lock as restartDownload.
+    internal fun finishCliBatchIfIdle(batch: List<DatenDownload>): Int? = synchronized(queue) {
+        val runs = batch.mapNotNull { it.runtime.runState }
+        if (runs.any { it.isBeforeFinished }) return@synchronized null
+        val failures = runs.filter { it.isError }
+        failures.forEach { it.preventAutomaticRetry() }
+        failures.count { !it.stoppen }
+    }
+
+    private fun canRetry(download: DatenDownload, state: DownloadRunState): Boolean =
+        download.art == DownloadType.DIRECT && state.isError && state.autoRetryAllowed &&
+            !state.stoppen && state.countRestarted < Konstanten.MAX_DOWNLOAD_RESTARTS &&
+            download !in preparing && scheduled[state]?.current() != true
+
+    @Volatile
+    internal var runningOnlyWait = false
+        private set
+
+    // Same lock order as a scheduler tick. Freeze both admission and final launch
+    // (including CDN probes) without changing the retry policy of existing runs.
+    internal fun setRunningOnlyWait(enabled: Boolean) {
+        synchronized(starter) {
+            synchronized(queue) {
+                runningOnlyWait = enabled
+                // Invalidate in-flight requests even if quit is cancelled before
+                // their database operation returns. Explicit stops stay independent.
+                if (enabled) preparing.clear()
+            }
+        }
+    }
+
+    // A failed worker may still be releasing its output. Wait for its retry
+    // even during that gap, until it succeeds or exhausts the retry budget.
+    internal suspend fun awaitWorkFinished(runningOnly: Boolean = false) = withContext(Dispatchers.IO) {
+        while (!workFinished(runningOnly)) {
+            ensureActive()
+            delay(1.seconds)
+        }
+    }
+
+    internal fun workFinished(runningOnly: Boolean = false): Boolean = synchronized(queue) {
+        if (runningOnly) return@synchronized queue.none { it.running() }
+        preparing.isEmpty() && queue.none { download ->
+            val run = download.runtime.runState ?: return@none false
+            run.isBeforeFinished || canRetry(download, run)
+        }
     }
 
     fun restartDownload(): DatenDownload? = synchronized(queue) {
-        if (!canStartMore(1)) {
-            return@synchronized null
-        }
+        if (closed || runningOnlyWait || !canStartMore(1)) return@synchronized null
         for (download in queue) {
             val state = download.runtime.runState ?: continue
-
-            if (state.status == StartStatus.ERROR && state.countRestarted < Konstanten.MAX_DOWNLOAD_RESTARTS) {
-                val restarted = state.countRestarted
-                if (download.art == DownloadType.DIRECT) {
-                    DownloadLifecycleActions.reset(download)
-                    DownloadStartActions.start(download)
-                    download.runtime.runState?.countRestarted = restarted + 1
-                    return@synchronized download
-                }
-            }
+            if (canRetry(download, state) && DownloadStartActions.retry(download, state)) return@synchronized download
         }
-
         null
     }
 
+    private val finalizations = ConcurrentHashMap.newKeySet<CompletableFuture<Unit>>()
+
+    // Register before the starter releases its admission monitor. The queue
+    // can lose a terminal run before its notification and file cleanup finish.
+    private val trackedRuns = ConcurrentHashMap.newKeySet<DownloadRunState>()
+
+    // A completed worker can disappear from finalizations before quit begins.
+    // The CLI still needs a normal drain barrier so it can finish saving history.
+    @Volatile
+    private var workerCleanupFailed = false
+
+    internal fun trackWorker(worker: Thread, run: DownloadRunState) {
+        trackedRuns.add(run)
+        val done = CompletableFuture<Unit>()
+        finalizations.add(done)
+        Thread.ofVirtual().name("Download finalization").start {
+            try {
+                worker.join()
+                run.survivingMetadataProcess?.let { process ->
+                    process.waitFor()
+                    run.survivingMetadataProcess = null
+                }
+                if (worker is ExternalProgramDownload) worker.awaitOutputRelease()
+            } catch (ex: Throwable) {
+                if (ex is InterruptedException) Thread.currentThread().interrupt()
+                run.recordCleanupFailure()
+                logger.error("Could not await download cleanup", ex)
+                if (ex is Error) throw ex
+            } finally {
+                if (run.cleanupFailed) workerCleanupFailed = true
+                trackedRuns.remove(run)
+                done.complete(Unit)
+                finalizations.remove(done)
+            }
+        }
+    }
+
+    // Snapshot only after scheduler shutdown. Never wait under a queue/run lock.
+    internal fun pendingFinalizations(): CompletableFuture<Void> =
+        CompletableFuture.allOf(*finalizations.toTypedArray())
+
+    // A surviving process retains its reservation and private output. Timing
+    // out only ends the shutdown wait, never the owner's eventual cleanup.
+    internal fun awaitShutdownCleanup(timeout: Duration = 30.seconds): Boolean {
+        try {
+            pendingFinalizations().get(timeout.inWholeNanoseconds, TimeUnit.NANOSECONDS)
+            if (workerCleanupFailed) {
+                logger.error("Download worker cleanup failed. Suppressing power-off.")
+                return false
+            }
+            if (abos.restartRecoveryPending) {
+                logger.error("Subscription history recovery is incomplete. Suppressing power-off.")
+                return false
+            }
+            return true
+        } catch (ex: Exception) {
+            if (ex is InterruptedException) Thread.currentThread().interrupt()
+            logger.error("Download cleanup incomplete at shutdown", ex)
+            return false
+        }
+    }
+
     fun requestStopForShutdown() {
+        synchronized(queue) { closed = true }
+        // CLI cleanup may already have removed finished transfers from the queue.
+        trackedRuns.forEach { it.beginShutdown() }
         synchronized(queue) {
             for (download in queue) {
-                download.runtime.runState?.requestStop()
+                val run = download.runtime.runState ?: continue
+                run.beginShutdown()
             }
         }
     }
 
     fun unfinishedDownloads(): Long = synchronized(queue) {
-        queue.count { download -> download.runNotFinished() }.toLong()
+        queue.count { download -> download in preparing || download.runNotFinished() }.toLong()
     }
 
     fun unfinishedDownloads(source: DownloadSource): List<DatenDownload> = synchronized(queue) {
@@ -531,6 +786,8 @@ class DownloadServices(
     }
 
     fun shutdown() {
+        synchronized(queue) { closed = true }
+        startScope.cancel()
         starter.shutdown()
     }
 

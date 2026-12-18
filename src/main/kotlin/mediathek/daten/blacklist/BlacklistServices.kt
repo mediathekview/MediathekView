@@ -40,10 +40,10 @@ class BlacklistServices(
         val completeFilmList = filmCatalog.allFilms
         val filteredList = filmCatalog.filteredFilms
 
-        filteredList.clear()
         loadCurrentFilterSettings()
 
         if (completeFilmList.isEmpty()) {
+            filteredList.replaceContents(emptyList())
             return
         }
 
@@ -61,7 +61,7 @@ class BlacklistServices(
         val predicate = createPredicate(blacklistSnapshot)
 
         val filteredSnapshot = filterFilmSnapshot(filmSnapshot, filterDuplicates, predicate)
-        filteredList.addAll(filteredSnapshot)
+        filteredList.replaceContents(filteredSnapshot)
     }
 
     fun applyToFilmListAndNotifyListeners() {

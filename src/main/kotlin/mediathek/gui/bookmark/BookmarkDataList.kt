@@ -22,10 +22,13 @@ import ca.odell.glazedlists.BasicEventList
 import ca.odell.glazedlists.EventList
 import mediathek.config.StandardLocations
 import mediathek.controller.history.FilmSeenHistoryController
+import mediathek.controller.history.SeenFilmUrls
+import mediathek.controller.history.SeenHistoryController
 import mediathek.daten.DatenFilm
 import mediathek.daten.ListeFilme
 import mediathek.gui.messages.BookmarkRefreshCompletedEvent
 import mediathek.gui.messages.history.FilmSeenStateChangedEvent
+import mediathek.gui.messages.history.SeenHistoryChangedEvent
 import mediathek.tool.MessageBus
 import mediathek.tool.snapshot
 import mediathek.tool.withReadLock
@@ -34,6 +37,8 @@ import net.engio.mbassy.listener.Handler
 import org.apache.logging.log4j.LogManager
 import org.apache.logging.log4j.Logger
 import java.nio.ByteBuffer
+import java.nio.file.Path
+import java.util.concurrent.Executors
 import java.time.LocalDate
 import java.util.*
 
@@ -44,6 +49,7 @@ class BookmarkDataList(
     private val allFilms: ListeFilme,
 ) {
     private val bookmarks = BasicEventList<BookmarkData>()
+    private val refreshes = Executors.newSingleThreadExecutor(Thread.ofVirtual().factory())
 
     init {
         MessageBus.messageBus.subscribe(this)
@@ -103,18 +109,25 @@ class BookmarkDataList(
         if (add) {
             // Check if history list is known.
             try {
-                val seenStates = FilmSeenHistoryController().use { history ->
-                    addList.map { movie -> movie to history.hasBeenSeen(movie) }
-                }
-                bookmarks.withWriteLock {
-                    seenStates.forEach { [movie, seen] ->
-                        val bookmarkData = BookmarkData(movie)
-                        movie.bookmark = bookmarkData // Link backwards
-                        bookmarkData.seen = seen
-                        bookmarkData.filmHashCode = movie.sha256
-                        bookmarkData.bookmarkAdded = LocalDate.now()
-                        bookmarks.add(bookmarkData)
-                    }
+                // A commit between the database read and insertion may already have
+                // notified this list. Retry outside the list lock in that case.
+                FilmSeenHistoryController().use { history ->
+                    do {
+                        val revision = FilmSeenHistoryController.revision
+                        val seenStates = addList.map { movie -> movie to history.hasBeenSeen(movie) }
+                        val added = bookmarks.withWriteLock {
+                            if (revision != FilmSeenHistoryController.revision) return@withWriteLock false
+                            seenStates.forEach { [movie, seen] ->
+                                val bookmarkData = BookmarkData(movie)
+                                movie.bookmark = bookmarkData
+                                bookmarkData.seen = seen
+                                bookmarkData.filmHashCode = movie.sha256
+                                bookmarkData.bookmarkAdded = LocalDate.now()
+                                bookmarks.add(bookmarkData)
+                            }
+                            true
+                        }
+                    } while (!added)
                 }
             } catch (ex: Exception) {
                 logger.error("history produced error", ex)
@@ -144,29 +157,64 @@ class BookmarkDataList(
         }
     }
 
-    @Synchronized
     fun saveToFile() {
-        val filePath = StandardLocations.getBookmarkFilePath()
+        val _ = saveToFile(StandardLocations.getBookmarkFilePath())
+    }
 
-        try {
+    @Synchronized
+    private fun saveToFile(filePath: Path): Boolean {
+        return try {
             BookmarkJsonStore.write(filePath, bookmarks.snapshot())
             logger.trace("Bookmarks written")
+            true
         } catch (e: Exception) {
             logger.error("Could not save bookmarks to {}", filePath, e)
+            false
         }
     }
 
     @Synchronized
     fun refreshFromCurrentFilmList() {
+        if (!refreshes.isShutdown) refresh()
+    }
+
+    @Synchronized
+    private fun refresh() {
         try {
-            updateBookMarksFromFilmList()
+            val _ = updateBookMarksFromFilmList(SeenHistoryController::matchSeenFilmUrlsFromSharedStore)
         } finally {
             MessageBus.messageBus.publishAsync(BookmarkRefreshCompletedEvent())
         }
     }
 
-    fun refreshFromCurrentFilmListAsync() {
-        Thread.ofVirtual().start(::refreshFromCurrentFilmList)
+    fun refreshFromCurrentFilmListAsync(): Boolean = synchronized(refreshes) {
+        if (refreshes.isShutdown) return false
+        refreshes.execute(::refresh)
+        true
+    }
+
+    internal fun stopRefreshes() {
+        synchronized(refreshes) { refreshes.shutdown() }
+    }
+
+    // Called off the EDT, after the last history commit. Never hold the list
+    // monitor while waiting for an accepted refresh to acquire it.
+    internal fun finishAndSave(
+        filePath: Path = StandardLocations.getBookmarkFilePath(),
+        matchSeen: (SeenFilmUrls) -> Boolean = SeenHistoryController::matchSeenFilmUrlsFromSharedStore,
+    ): Boolean {
+        stopRefreshes()
+        refreshes.close()
+        return synchronized(this) {
+            val reconciled = try {
+                updateBookMarksFromFilmList(matchSeen)
+            } catch (ex: Exception) {
+                logger.error("Could not reconcile bookmarks with seen history", ex)
+                false
+            }
+            // Preserve independent bookmark edits even if the history lookup failed.
+            saveToFile(filePath) && reconciled
+        }
     }
 
     /**
@@ -176,11 +224,28 @@ class BookmarkDataList(
      * @param list List of movies
      */
     fun updateSeen(seen: Boolean, list: List<DatenFilm>) {
-        list.asSequence()
-            .filter(DatenFilm::isBookmarked)
-            .forEach { movie ->
-                movie.bookmark?.seen = seen
+        val keys = list.mapTo(hashSetOf()) { it.storedNormalQualityUrl }
+        val urls by lazy { list.mapTo(hashSetOf()) { it.urlNormalQuality } }
+        val hashes by lazy { list.mapTo(hashSetOf()) { it.sha256 } }
+        bookmarks.withWriteLock {
+            list.forEach { it.bookmark?.seen = seen }
+            for (bookmark in bookmarks) {
+                val film = bookmark.datenFilm
+                val matches = when {
+                    film != null -> film.storedNormalQualityUrl in keys
+                    bookmark.filmHashCode != null -> bookmark.filmHashCode in hashes
+                    else -> bookmark.url in urls
+                }
+                if (matches) bookmark.seen = seen
             }
+        }
+    }
+
+    @Handler
+    private fun handleHistoryReset(@Suppress("UNUSED_PARAMETER") event: SeenHistoryChangedEvent) {
+        bookmarks.withWriteLock {
+            forEach { it.seen = false }
+        }
     }
 
 
@@ -211,10 +276,10 @@ class BookmarkDataList(
      * and links the entries
      * Executed in background
      */
-    private fun updateBookMarksFromFilmList() {
+    private fun updateBookMarksFromFilmList(matchSeen: (SeenFilmUrls) -> Boolean): Boolean {
         val bookmarkSnapshot = bookmarks.withReadLock {
             if (isEmpty()) {
-                return
+                return true
             }
             ArrayList(bookmarks)
         }
@@ -235,32 +300,45 @@ class BookmarkDataList(
         val filmsByHash = createFilmHashIndex(filmSnapshot, requestedHashes)
         val filmsByUrl = createFilmUrlIndex(filmSnapshot, requestedUrls)
 
-        bookmarks.withWriteLock {
-            for (bookmark in bookmarkSnapshot) {
-                if (bookmark !in bookmarks) {
-                    continue
-                }
+        val matches = (filmsByHash.values + filmsByUrl.values).distinctBy { it.storedNormalQualityUrl }
 
-                val hashCodeStr = bookmark.filmHashCode
-                if (hashCodeStr != null) {
-                    val film = filmsByHash[hashCodeStr]
-                    assignData(bookmark, film)
-                } else {
-                    val url = bookmark.url
-                    if (url == null) {
-                        logger.warn("Stored bookmark is invalid, url is null")
-                    } else {
-                        val normalizedUrl = url.lowercase(Locale.ROOT)
-                        val film = filmsByUrl[normalizedUrl]
-                        assignData(bookmark, film)
-                        // if we didn't have hashCode, update to new format now if possible...
-                        if (film != null) {
-                            bookmark.filmHashCode = film.sha256
-                        }
-                    }
-                }
-            }
+        // Legacy URL bookmarks can outlive their catalog entry and still need maintenance updates.
+        val detachedUrls = bookmarkSnapshot.mapNotNull { bookmark ->
+            bookmark.url?.takeIf { it.isNotBlank() && it.lowercase(Locale.ROOT) !in filmsByUrl }
         }
+        val hasKeys = matches.isNotEmpty() || detachedUrls.isNotEmpty()
+
+        // Hash-only bookmarks may have missed URL-based events before association.
+        // Query outside the list lock and retry if a commit overtook the read.
+        do {
+            val revision = FilmSeenHistoryController.revision
+            val seen = if (hasKeys) SeenFilmUrls(matches, detachedUrls).takeIf(matchSeen) else null
+            val applied = bookmarks.withWriteLock {
+                if (revision != FilmSeenHistoryController.revision) return@withWriteLock false
+                for (bookmark in bookmarkSnapshot) {
+                    if (bookmark !in bookmarks) continue
+                    val hash = bookmark.filmHashCode
+                    val film = if (hash != null) {
+                        filmsByHash[hash]
+                    } else {
+                        val url = bookmark.url
+                        if (url == null) {
+                            logger.warn("Stored bookmark is invalid, url is null")
+                            continue
+                        }
+                        filmsByUrl[url.lowercase(Locale.ROOT)]
+                    }
+                    assignData(bookmark, film)
+                    if (film != null) {
+                        if (hash == null) bookmark.filmHashCode = film.sha256
+                    }
+                    val url = film?.urlNormalQuality ?: bookmark.url
+                    if (seen != null && !url.isNullOrBlank()) bookmark.seen = seen.isSeen(url)
+                }
+                true
+            }
+            if (applied) return !hasKeys || seen != null
+        } while (true)
     }
 
     private fun assignData(bookmark: BookmarkData, film: DatenFilm?) {

@@ -61,8 +61,9 @@ class LuceneGuiFilmeModelHelper(
     override fun query(): List<DatenFilm> {
         val allFilms = allFilms()
         check(allFilms is IndexedFilmList) { "Lucene filtering requires an IndexedFilmList" }
-        FilmSeenHistoryController.prepareSeenState(allFilms)
-        return support.getFilteredFilms(allFilms) { filterContext ->
+        val snapshot = allFilms.snapshot()
+        FilmSeenHistoryController.prepareSeenState(snapshot)
+        return support.getFilteredFilms(snapshot) { filterContext ->
             filterFilms(allFilms, filterContext)
         }
     }

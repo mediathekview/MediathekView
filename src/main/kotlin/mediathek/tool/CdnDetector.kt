@@ -35,7 +35,12 @@ import javax.naming.directory.InitialDirContext
  * It distinguishes the edge CDN from Akamai-backed origin storage.
  */
 object CdnDetector {
-    fun detect(input: String?): Result = detect(input, ::collectDnsEvidence, ::collectHeaderEvidence)
+    fun detect(input: String?): Result = detect(input, ::collectDnsEvidence) { collectHeaderEvidence(it, null) }
+
+    internal fun detect(input: String, stop: Deferred<Unit>): Result =
+        detect(input, { if (stop.isCompleted) emptyList() else collectDnsEvidence(it) }) {
+            if (stop.isCompleted) emptyList() else collectHeaderEvidence(it, stop)
+        }
 
     fun isCdn(result: Result): Boolean = when (result.classification) {
         Classification.LIKELY_CLOUDFRONT,
@@ -182,7 +187,7 @@ object CdnDetector {
         }
     }
 
-    private fun collectHeaderEvidence(input: String?): List<String> {
+    private fun collectHeaderEvidence(input: String?, stop: Deferred<Unit>?): List<String> {
         if (input.isNullOrBlank()) {
             return emptyList()
         }
@@ -193,8 +198,10 @@ object CdnDetector {
             .header("User-Agent", userAgent())
             .build()
 
-        return runCatching {
-            MVHttpClient.httpClient.newCall(request).execute().use { response ->
+        val call = MVHttpClient.httpClient.newCall(request)
+        val registration = stop?.invokeOnCompletion { call.cancel() }
+        return try {
+            call.execute().use { response ->
                 buildList {
                     for (headerName in response.headers.names()) {
                         for (value in response.headers.values(headerName)) {
@@ -203,7 +210,11 @@ object CdnDetector {
                     }
                 }
             }
-        }.getOrDefault(emptyList())
+        } catch (_: java.io.IOException) {
+            emptyList()
+        } finally {
+            registration?.dispose()
+        }
     }
 
     private fun normalizeUrl(input: String): String = if ("://" in input) input else "https://$input"

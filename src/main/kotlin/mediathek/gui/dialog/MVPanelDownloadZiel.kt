@@ -115,7 +115,13 @@ class MVPanelDownloadZiel(
     }
 
     fun applyTargetSelection(): Boolean {
-        // setzt den neuen Namen und liefert, ob er sich geändert hat
+        val selected = selectedTarget()
+        val originalPath = datenDownload.targetPathFileName
+        datenDownload.setTarget(selected)
+        return originalPath != datenDownload.targetPathFileName
+    }
+
+    internal fun selectedTarget(): FileSpecifier {
         var pfad = jComboBoxPath.selectedItem!!.toString()
         var name = jTextFieldName.text
         if (pfad.endsWith(File.separator)) {
@@ -142,11 +148,7 @@ class MVPanelDownloadZiel(
             )
         }
 
-        val originalPath = datenDownload.targetPathFileName
-
-        datenDownload.setTarget(fileSpecifier)
-
-        return originalPath != datenDownload.targetPathFileName
+        return fileSpecifier
     }
 
     val currentPath: String

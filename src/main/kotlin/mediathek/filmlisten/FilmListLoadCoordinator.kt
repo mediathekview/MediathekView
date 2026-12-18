@@ -256,7 +256,7 @@ class FilmListLoadCoordinator(
 
     private fun prepareLoad(): Set<String> {
         val oldFilmUrlKeys = FilmListImportApplier.collectFilmUrlKeys(filmCatalog.allFilms)
-        filmCatalog.filteredFilms.clear()
+        filmCatalog.filteredFilms.replaceContents(emptyList())
         return oldFilmUrlKeys
     }
 

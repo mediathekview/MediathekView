@@ -78,17 +78,20 @@ internal class ExternalProgramDownloadTest {
         val target = Path.of(download.targetPathFileName)
         val state = requireNotNull(download.runtime.runState)
         val process = mock(Process::class.java)
-        `when`(process.isAlive).thenReturn(true)
+        lateinit var staged: Path
+        `when`(process.isAlive).thenReturn(true, false)
         `when`(process.waitFor(1, SECONDS)).thenAnswer {
             // FFmpeg can still flush buffered subtitle cues after receiving SIGTERM.
-            Files.writeString(target, "Partial subtitle flushed during shutdown")
+            Files.writeString(staged, "Partial subtitle flushed during shutdown")
             true
         }
-        mockConstruction(RuntimeExec::class.java) { runtime, _ ->
+        mockConstruction(RuntimeExec::class.java) { runtime, context ->
+            staged = Path.of((context.arguments()[4] as List<*>).last() as String)
+            assertNotEquals(target, staged)
             `when`(runtime.exec(true)).thenReturn(process)
         }.use {
             `when`(process.exitValue()).thenAnswer {
-                Files.writeString(target, "Partial subtitle")
+                Files.writeString(staged, "Partial subtitle")
                 state.requestStop()
                 throw IllegalThreadStateException("FFmpeg is still running")
             }
@@ -97,6 +100,7 @@ internal class ExternalProgramDownloadTest {
         verify(process).destroy()
         verify(process).waitFor(1, SECONDS)
         assertFalse(Files.exists(target))
+        assertFalse(Files.exists(staged.parent))
         assertFalse(state.isFinished)
         assertFalse(state.isError)
     }
@@ -169,14 +173,14 @@ internal class ExternalProgramDownloadTest {
 
     @ParameterizedTest
     @CsvSource(
-        "'-i %u', srt, 49, 0, true, true",
-        "'-i %u', srt, 0, 0, false, false",
-        "'-i %u', srt, -1, 0, false, false",
-        "'-i %u', srt, 0, 1, false, false",
-        "'-i %u', srt, 49, 1, false, false",
-        "'-i %f -i %u', srt, 49, 0, false, false",
-        "'-i %f', srt, 49, 0, false, false",
-        "'-i %u', mkv, 49, 0, false, false",
+        "'-i %u', srt, 49, 0, true",
+        "'-i %u', srt, 0, 0, false",
+        "'-i %u', srt, -1, 0, false",
+        "'-i %u', srt, 0, 1, false",
+        "'-i %u', srt, 49, 1, false",
+        "'-i %f -i %u', srt, 49, 0, false",
+        "'-i %f', srt, 49, 0, false",
+        "'-i %u', mkv, 49, 0, false",
     )
     fun `only nonempty subtitle-only output can pass below the film size limit`(
         inputs: String,
@@ -184,7 +188,6 @@ internal class ExternalProgramDownloadTest {
         bytes: Int,
         exitCode: Int,
         succeeds: Boolean,
-        retained: Boolean,
     ) {
         val download = downloadToSubtitleFile(inputs, extension)
         val restored = DatenDownload.fromConfig(download.toConfig()).apply {
@@ -194,9 +197,11 @@ internal class ExternalProgramDownloadTest {
         val state = requireNotNull(restored.runtime.runState)
         val process = mock(Process::class.java)
         `when`(process.exitValue()).thenReturn(exitCode)
-        mockConstruction(RuntimeExec::class.java) { runtime, _ ->
+        mockConstruction(RuntimeExec::class.java) { runtime, context ->
+            val args = context.arguments()[4] as? List<*>
+            val output = Path.of(checkNotNull(args).last() as String)
             `when`(runtime.exec(true)).thenAnswer {
-                if (bytes >= 0) Files.write(target, ByteArray(bytes) { 'a'.code.toByte() })
+                if (bytes >= 0) Files.write(output, ByteArray(bytes) { 'a'.code.toByte() })
                 // A subtitle's last cue may be much earlier than the end of the input.
                 if (succeeds) state.updateProgress(100)
                 process
@@ -206,17 +211,20 @@ internal class ExternalProgramDownloadTest {
         }
         assertEquals(succeeds, state.isFinished)
         assertEquals(!succeeds, state.isError)
+        val retained = succeeds
         assertEquals(retained, Files.exists(target))
         if (retained) assertEquals(bytes.toLong(), Files.size(target))
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["vlc", "custom-downloader"])
-    fun `non-FFmpeg programs write directly to the final filename`(executable: String) {
-        val download = standardFfmpegDownload()
+    @ValueSource(strings = ["vlc", "cmd.exe", "custom-downloader"])
+    fun `non-FFmpeg programs publish only their private output`(executable: String) {
+        val download = standardFfmpegDownload().apply { quelle = DownloadSource.DOWNLOAD }
         val final = Path.of(download.targetPathFileName)
         val part = final.resolveSibling("${final.fileName}.part")
-        val args = if (executable == "vlc") {
+        val args = if (executable == "cmd.exe") {
+            listOf(executable, "/c", "vlc.exe", download.downloadUrl, ":sout=#standard{access=file,mux=ts,dst=\"$final\"}")
+        } else if (executable == "vlc") {
             listOf(executable, download.downloadUrl, ":sout=#standard{access=file,mux=mp4,dst=$final}", "--play-and-exit")
         } else {
             listOf(executable, "-i", download.downloadUrl, "-c", "copy", "-bsf:a", "aac_adtstoasc", final.toString())
@@ -226,23 +234,23 @@ internal class ExternalProgramDownloadTest {
         val content = ByteArray(Konstanten.MIN_FILM_FILE_SIZE_KB.toInt()) { 42 }
         val process = mock(Process::class.java)
         `when`(process.exitValue()).thenAnswer {
-            assertArrayEquals(content, Files.readAllBytes(final))
+            assertFalse(Files.exists(final))
             assertFalse(Files.exists(part))
             0
         }
 
         mockConstruction(RuntimeExec::class.java) { runtime, context ->
             assertEquals(download.programInvocation, context.arguments()[2])
-            assertNull(context.arguments()[4], "Keep the external program's original output argument")
-            val launchedArgs = (context.arguments()[3] as String).split(RuntimeExec.TRENNER_PROG_ARRAY)
-            assertEquals(args, launchedArgs)
-            val output = if (executable == "vlc") {
-                launchedArgs[2].substringAfter(",dst=").removeSuffix("}")
+            val launchedArgs = (context.arguments()[4] as List<*>).map { it as String }
+            val output = if (executable != "custom-downloader") {
+                launchedArgs.single { it.startsWith(":sout=") }.substringAfter(",dst=").removeSuffix("}").removeSurrounding("\"")
             } else {
                 launchedArgs.last()
             }
             `when`(runtime.exec(true)).thenAnswer {
                 assertFalse(Files.exists(part))
+                assertNotEquals(final, Path.of(output))
+                assertEquals(args, launchedArgs.map { it.replace(output, final.toString()) })
                 Files.write(Path.of(output), content)
                 process
             }
@@ -274,6 +282,7 @@ internal class ExternalProgramDownloadTest {
         val history = mock(AboHistoryController::class.java) { invocation ->
             val entry = invocation.arguments.singleOrNull() as? AboHistoryEntry
                 ?: return@mock RETURNS_DEFAULTS.answer(invocation)
+            assertTrue(state.isRunning, "CLI must still wait for the subscription write")
             assertTrue(Files.exists(final), "Record history after publishing the MP4")
             assertFalse(Files.exists(part))
             historyEntries.add(entry)

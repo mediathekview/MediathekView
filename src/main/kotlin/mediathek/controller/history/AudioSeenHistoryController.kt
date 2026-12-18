@@ -33,8 +33,10 @@ class AudioSeenHistoryController : AutoCloseable {
         }
 
         val historyEntry = entry.toSeenHistoryEntry() ?: return
-        if (controller.markSeen(historyEntry)) {
-            sendAudioSeenStateChanged(true, listOf(entry))
+        FilmSeenHistoryController.writer.submitAudio(historyEntry.url) {
+            if (SeenHistoryController().use { it.markSeen(historyEntry) }) {
+                sendAudioSeenStateChanged(true, listOf(entry))
+            }
         }
     }
 
@@ -44,7 +46,8 @@ class AudioSeenHistoryController : AutoCloseable {
             return
         }
 
-        if (controller.markUnseen(SeenHistorySource.AUDIOTHEK, url)) {
+        FilmSeenHistoryController.writer.submitAudio(url) {
+            check(SeenHistoryController().use { it.markUnseen(SeenHistorySource.AUDIOTHEK, url) })
             sendAudioSeenStateChanged(false, listOf(entry))
         }
     }

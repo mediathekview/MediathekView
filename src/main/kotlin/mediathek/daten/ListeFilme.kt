@@ -39,6 +39,13 @@ open class ListeFilme : ArrayList<DatenFilm>() {
         pcs.addPropertyChangeListener(PCS_METADATA, listener)
     }
 
+    /** Publish a complete catalog to readers using snapshot(), including non-indexed lists. */
+    @Synchronized
+    internal fun replaceContents(films: Collection<DatenFilm>) {
+        clear()
+        if (films.isNotEmpty()) addAll(films)
+    }
+
     fun snapshot(): List<DatenFilm> =
         synchronized(this) {
             Collections.unmodifiableList(ArrayList(this))

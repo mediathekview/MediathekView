@@ -20,53 +20,45 @@ package mediathek.controller.starter
 
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.runBlocking
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.ByteRateLimiter
 import mediathek.controller.MVBandwidthCountingInputStream
 import mediathek.controller.ThrottlingInputStream
 import mediathek.controller.history.AboHistoryController
-import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
-import mediathek.daten.DownloadSource
-import mediathek.gui.messages.BaseEvent
-import mediathek.gui.messages.DownloadFinishedEvent
 import mediathek.gui.messages.DownloadRateLimitChangedEvent
-import mediathek.gui.messages.DownloadStartEvent
 import mediathek.tool.FileSize
 import mediathek.tool.FileUtils
 import mediathek.tool.MessageBus
 import mediathek.tool.http.MVHttpClient
 import mediathek.tool.notification.NotificationPublisher
-import net.engio.mbassy.bus.MBassador
 import net.engio.mbassy.listener.Handler
 import okhttp3.*
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.internal.http2.StreamResetException
 import org.apache.logging.log4j.LogManager
 import java.io.BufferedOutputStream
-import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.net.HttpURLConnection
-import java.nio.file.Files
-import java.nio.file.StandardOpenOption
 import java.time.Duration
 import java.time.LocalDateTime
 import java.util.*
 import javax.swing.JFrame
 import kotlin.time.Duration.Companion.milliseconds
 
-class DirectHttpDownload(
-    private val aboHistoryControllerProvider: () -> AboHistoryController,
+class DirectHttpDownload internal constructor(
+    aboHistoryControllerProvider: () -> AboHistoryController,
     private val datenDownload: DatenDownload,
-    private val notificationPublisher: NotificationPublisher,
-    private val dialogOwnerProvider: () -> JFrame? = { null },
+    notificationPublisher: NotificationPublisher,
+    dialogOwnerProvider: () -> JFrame? = { null },
+    resolveTarget: suspend (DownloadRunState) -> DirectDownloadTarget = { run ->
+        resolveDirectDownloadTarget(datenDownload, dialogOwnerProvider, run = run)
+    },
 ) : Thread() {
 
     private val start: DownloadRunState = checkNotNull(datenDownload.runtime.runState)
     private val rateLimiter = ByteRateLimiter(downloadLimit())
-    private val messageBus: MBassador<BaseEvent> = MessageBus.messageBus
     private val downloadPool = ConnectionPool()
     private val routeSelector = DownloadRouteSelector(
         MVHttpClient.httpClient.dns,
@@ -87,14 +79,14 @@ class DirectHttpDownload(
         .protocols(listOf(Protocol.HTTP_1_1))
         .build()
 
-    private var state = HttpDownloadState.DOWNLOAD
+    private val lifecycle = DirectDownloadLifecycle(
+        datenDownload, start, resolveTarget, aboHistoryControllerProvider, notificationPublisher, dialogOwnerProvider, logger,
+    )
     private var alreadyDownloaded = 0L
-    private lateinit var finalFile: File
-    private lateinit var file: File
-    private var ancillaryDownloads = DirectDownloadAncillaryFiles.empty(logger)
+    private var transferStarted = false
 
     init {
-        messageBus.subscribe(this)
+        MessageBus.messageBus.subscribe(this)
         name = "DIRECT DL THREAD_${datenDownload.title}"
 
         start.markRunning()
@@ -148,18 +140,13 @@ class DirectHttpDownload(
             .header("User-Agent", userAgent())
             .build()
 
-        client.newCall(request).execute().use { response ->
+        start.execute(client.newCall(request)) { response ->
             if (!response.isSuccessful) {
                 return -1
             }
             rangeValidator.rememberEntity(response)
 
-            var contentSize = FileSize.getContentLength(response)
-            // alles unter 300k sind Playlisten, ...
-            if (contentSize < 300_000) {
-                contentSize = -1
-            }
-            return contentSize
+            return FileSize.getContentLength(response)
         }
     }
 
@@ -168,7 +155,7 @@ class DirectHttpDownload(
         return try {
             getContentLength(url, httpClient)
         } catch (ex: IOException) {
-            if (!isRetryableStreamException(ex)) {
+            if (start.stoppen || !isRetryableStreamException(ex)) {
                 throw ex
             }
 
@@ -189,17 +176,12 @@ class DirectHttpDownload(
      */
     @Throws(IOException::class)
     private fun CoroutineScope.downloadContent(inputStream: InputStream) {
-        ancillaryDownloads = DirectDownloadAncillaryFiles.start(this, datenDownload, logger)
-        DownloadLifecycleActions.restartInterrupted(datenDownload)
-        datenDownload.runtime.filmSize.aktSize = alreadyDownloaded
-
-        val options = if (alreadyDownloaded != 0L) {
-            arrayOf(StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND)
-        } else {
-            arrayOf(StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)
-        }
-
-        Files.newOutputStream(file.toPath(), *options).use { fileSink ->
+        if (start.stoppen || datenDownload.runtime.runState !== start) return
+        lifecycle.output.open(alreadyDownloaded).use { fileSink ->
+            if (!transferStarted) {
+                transferStarted = lifecycle.beginTransfer(this, alreadyDownloaded)
+                if (!transferStarted) return
+            } else if (!datenDownload.runtime.updateSize(start) { aktSize = alreadyDownloaded }) return
             BufferedOutputStream(fileSink, DOWNLOAD_BUFFER_SIZE).use { bufferedSink ->
                 ThrottlingInputStream(inputStream, rateLimiter).use { throttledInput ->
                     MVBandwidthCountingInputStream(throttledInput).use { bandwidthInput ->
@@ -215,12 +197,11 @@ class DirectHttpDownload(
 
                         while (!start.stoppen) {
                             val len = bandwidthInput.read(buffer)
-                            if (len == -1) {
-                                break
-                            }
+                            if (start.stoppen || datenDownload.runtime.runState !== start) return
+                            if (len == -1) break
                             alreadyDownloaded += len.toLong()
                             bufferedSink.write(buffer, 0, len)
-                            datenDownload.runtime.filmSize.addAktSize(len.toLong())
+                            if (!datenDownload.runtime.updateSize(start) { addAktSize(len.toLong()) }) return
 
                             //für die Anzeige prüfen ob sich was geändert hat
                             if (aktSize != datenDownload.runtime.filmSize.aktSize) {
@@ -274,31 +255,11 @@ class DirectHttpDownload(
 
     @Throws(IOException::class)
     private fun finishSuccessfulDownload() {
-        if (!start.stoppen) {
-            DirectDownloadPartFiles.moveCompletedPartToFinal(file, finalFile)
-
-            if (
-                datenDownload.quelle == DownloadSource.BUTTON ||
-                DownloadCompletionValidator.validateAndRecordSuccessfulAboDownload(
-                    aboHistoryControllerProvider(),
-                    datenDownload,
-                    start,
-                )
-            ) {
-                start.markFinished()
-            } else {
-                start.markError()
-            }
+        if (!start.stoppen && datenDownload.runtime.runState === start) {
+            val expected = rangeValidator.expectedLength
+            if (expected != null && alreadyDownloaded != expected) throw IOException("Incomplete download")
+            lifecycle.publish(expected ?: alreadyDownloaded)
         }
-    }
-
-    private val errorReporter = DownloadErrorReporter(datenDownload, dialogOwnerProvider, logger)
-
-    private fun printHttpErrorMessage(response: Response) {
-        errorReporter.reportHttpError(response, start.countRestarted)
-
-        state = HttpDownloadState.ERROR
-        start.markError()
     }
 
     private fun buildDownloadRequest(url: HttpUrl): Request {
@@ -314,7 +275,8 @@ class DirectHttpDownload(
     @Throws(IOException::class)
     private fun CoroutineScope.executeDownloadRequest(url: HttpUrl, client: OkHttpClient): Boolean {
         val request = buildDownloadRequest(url)
-        client.newCall(request).execute().use { response ->
+        start.execute(client.newCall(request)) { response ->
+            if (start.stoppen) return false
             if (response.isSuccessful) {
                 rangeValidator.validate(response, alreadyDownloaded)
                 downloadContent(response.body.byteStream())
@@ -323,26 +285,28 @@ class DirectHttpDownload(
 
             val responseCode = response.code
             if (responseCode == HTTP_RANGE_NOT_SATISFIABLE) {
-                // Reset and try once again without range.
+                // A 416 may be our only source of the total length for a chunked retry.
+                rangeValidator.rememberUnsatisfiedRange(response)
+                if (alreadyDownloaded > 0) lifecycle.output.stageRestart()
                 alreadyDownloaded = 0
                 val retryRequest = buildDownloadRequest(url)
-                client.newCall(retryRequest).execute().use { retryResponse ->
+                start.execute(client.newCall(retryRequest)) { retryResponse ->
+                    if (start.stoppen) return false
                     if (retryResponse.isSuccessful) {
                         rangeValidator.validate(retryResponse, alreadyDownloaded)
                         downloadContent(retryResponse.body.byteStream())
                         return true
                     }
-                    printHttpErrorMessage(retryResponse)
+                    lifecycle.fail(retryResponse)
                     return false
                 }
             }
 
             if (responseCode == HttpURLConnection.HTTP_NOT_FOUND) {
                 logger.error("HTTP error 404 received for URL: {}", request.url.toString())
-                state = HttpDownloadState.ERROR
-                start.markError()
+                lifecycle.fail()
             } else {
-                printHttpErrorMessage(response)
+                lifecycle.fail(response)
             }
             return false
         }
@@ -395,92 +359,51 @@ class DirectHttpDownload(
     }
 
     @Synchronized
-    override fun run() {
-        DownloadLogMessages.logStart(datenDownload, start)
+    override fun run() = lifecycle.execute(this) { offset ->
+        alreadyDownloaded = offset
+        val url = datenDownload.downloadUrl.toHttpUrlOrNull()
+            ?: throw IOException("Invalid download URL: ${datenDownload.downloadUrl}")
+        val contentLength = getContentLengthWithFallback(url)
+        if (start.stoppen) return@execute
+        // Keep the playlist heuristic for display only. Even a short
+        // film may have no length in the subsequent chunked response.
+        if (contentLength > 0) rangeValidator.expectLength(contentLength)
+        val current = datenDownload.runtime.updateSize(start) {
+            size = if (contentLength < 300_000) -1 else contentLength
+            aktSize = 0
+        }
+        if (!current) return@execute
+        var retryCount = 0
+        var forceHttp11 = false
 
-        messageBus.publishAsync(DownloadStartEvent())
-
-        runBlocking {
+        while (!start.stoppen) {
+            val client = if (forceHttp11) http11Client else httpClient
+            val attemptStart = alreadyDownloaded
+            val attemptStartedAt = System.nanoTime()
             try {
-                when (val target = resolveDirectDownloadTarget(datenDownload, dialogOwnerProvider)) {
-                    is DirectDownloadTarget.Ready -> {
-                        finalFile = target.finalFile
-                        file = target.partFile
-                        alreadyDownloaded = target.resumeOffset
-                    }
-                    is DirectDownloadTarget.Stopped -> {
-                        state = target.state
-                        return@runBlocking
-                    }
-                }
-
-                val url = datenDownload.downloadUrl.toHttpUrlOrNull()
-                    ?: throw IOException("Invalid download URL: ${datenDownload.downloadUrl}")
-                datenDownload.runtime.filmSize.size = getContentLengthWithFallback(url)
-                datenDownload.runtime.filmSize.aktSize = 0
-                var retryCount = 0
-                var forceHttp11 = false
-
-                while (!start.stoppen) {
-                    val client = if (forceHttp11) http11Client else httpClient
-                    val attemptStart = alreadyDownloaded
-                    val attemptStartedAt = System.nanoTime()
-                    try {
-                        executeDownloadRequest(url, client)
-                        break
-                    } catch (ex: IOException) {
-                        if (ex.isDownloadTimeout()) routeSelector.recordTimeout()
-                        if (ex is SlowDownloadException) routeSelector.switchRoute()
-                        val nextRetryCount = nextDownloadRetryCount(retryCount, attemptStart, alreadyDownloaded)
-                        if (isRetryableStreamException(ex) && nextRetryCount <= MAX_TRANSIENT_DOWNLOAD_RETRIES) {
-                            retryCount = nextRetryCount
-                            forceHttp11 = true
-                            waitForRetry(retryCount, ex)
-                            continue
-                        }
-                        throw ex
-                    } finally {
-                        val bytes = alreadyDownloaded - attemptStart
-                        val elapsedMillis = maxOf(1L, (System.nanoTime() - attemptStartedAt) / 1_000_000L)
-                        logger.info(
-                            "Direct transfer from {}: {} bytes in {} ms ({} KiB/s)",
-                            routeSelector.connectedAddress(), bytes, elapsedMillis, bytes * 1000 / elapsedMillis / 1024,
-                        )
-                    }
-                }
+                executeDownloadRequest(url, client)
+                break
             } catch (ex: IOException) {
-                logger.error("Direct download failed for {}", datenDownload.targetPathFileName, ex)
-                start.markError()
-                state = HttpDownloadState.ERROR
-
-                removeSeenHistoryEntry()
-
-                showDownloadError(ex.localizedMessage)
+                if (ex.isDownloadTimeout()) routeSelector.recordTimeout()
+                if (ex is SlowDownloadException) routeSelector.switchRoute()
+                val nextRetryCount = nextDownloadRetryCount(retryCount, attemptStart, alreadyDownloaded)
+                if (!start.stoppen && isRetryableStreamException(ex) && nextRetryCount <= MAX_TRANSIENT_DOWNLOAD_RETRIES) {
+                    retryCount = nextRetryCount
+                    forceHttp11 = true
+                    waitForRetry(retryCount, ex)
+                    continue
+                }
+                throw ex
             } finally {
-                awaitAncillaryDownloads()
-
-                DownloadCompletionHandler.finalizeDownload(datenDownload, start, state, notificationPublisher)
-
-                messageBus.publishAsync(DownloadFinishedEvent(datenDownload))
-                messageBus.unsubscribe(this@DirectHttpDownload)
+                val bytes = alreadyDownloaded - attemptStart
+                val elapsedMillis = maxOf(1L, (System.nanoTime() - attemptStartedAt) / 1_000_000L)
+                logger.info(
+                    "Direct transfer from {}: {} bytes in {} ms ({} KiB/s)",
+                    routeSelector.connectedAddress(), bytes, elapsedMillis, bytes * 1000 / elapsedMillis / 1024,
+                )
             }
         }
     }
-
-    private fun removeSeenHistoryEntry() {
-        datenDownload.film?.let {
-            logger.trace("Removing failed download entry from history")
-            FilmSeenHistoryController().use { historyController ->
-                historyController.markUnseen(it)
-            }
-        }
-    }
-
-    private suspend fun awaitAncillaryDownloads() {
-        ancillaryDownloads.await()
-    }
-
-    private fun showDownloadError(message: String?) = errorReporter.showDownloadError(message)
 
     companion object {
         private const val HTTP_RANGE_NOT_SATISFIABLE = 416

@@ -33,6 +33,19 @@ class SeenHistoryCacheTest {
     }
 
     @Test
+    fun resetEmptiesPreparedSourcesAndAcceptsSubsequentAudioMarks() {
+        val audio = SeenHistorySource.AUDIOTHEK
+        val url = "https://example.invalid/audio"
+        SeenHistoryCache.load(audio, setOf(url))
+        SeenHistoryCache.resetPrepared()
+        assertTrue(SeenHistoryCache.isPrepared(audio))
+        assertFalse(SeenHistoryCache.contains(audio, url))
+        assertFalse(SeenHistoryCache.isPrepared(SeenHistorySource.FILM))
+        SeenHistoryCache.add(audio, url)
+        assertTrue(SeenHistoryCache.contains(audio, url))
+    }
+
+    @Test
     fun markSeenUpdatesPreparedExactMembership() {
         val url = "https://example.org/newly-seen.mp4"
         SeenHistoryCache.load(SeenHistorySource.FILM, emptySet())

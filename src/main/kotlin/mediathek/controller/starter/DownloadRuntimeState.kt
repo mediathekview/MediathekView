@@ -22,15 +22,39 @@ import mediathek.tool.DownloadSizeState
 
 class DownloadRuntimeState(
     var filmSize: DownloadSizeState = DownloadSizeState(),
-    var runState: DownloadRunState? = null,
+    @Volatile var runState: DownloadRunState? = null,
 ) {
-    fun startRun() {
-        runState = DownloadRunState()
+    @Volatile
+    internal var generation = 0L
+        private set
+
+    fun startRun() = install(DownloadRunState())
+
+    @Synchronized
+    internal fun install(run: DownloadRunState) {
+        generation++
+        filmSize.reset()
+        runState = run
     }
 
-    fun reset() {
-        filmSize.reset()
-        runState = null
+    // Keep ownership checks and progress changes atomic with replacement.
+    @Synchronized
+    internal fun updateSize(run: DownloadRunState, update: DownloadSizeState.() -> Unit): Boolean {
+        if (runState !== run) return false
+        filmSize.update()
+        return true
+    }
+
+    fun reset() = resetIfCurrent(runState)
+
+    internal fun resetIfCurrent(expected: DownloadRunState?) {
+        synchronized(this) {
+            if (runState !== expected) return
+            filmSize.reset()
+            runState = null
+        }
+        // Admission takes the run monitor before the runtime monitor.
+        expected?.completeHistory(failed = false)
     }
 
     fun copyFrom(other: DownloadRuntimeState) {

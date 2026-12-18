@@ -19,7 +19,7 @@
 package mediathek.gui.tabs.tab_film.lifecycle
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
+import mediathek.swing.swingCoroutineScope
 import mediathek.config.application.FilterConfiguration
 import mediathek.filmlisten.FilmListLoadCoordinator
 import mediathek.filmlisten.FilmListLoadListener
@@ -47,7 +47,7 @@ class FilmLifecycleController(private val host: Host) {
         fun closeFilterSelectionModel()
     }
 
-    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val uiScope = swingCoroutineScope()
     private val filmListReloadListener = createFilmListReloadListener()
 
     fun start() {
@@ -74,7 +74,7 @@ class FilmLifecycleController(private val host: Host) {
         launchOnSwing {
             when {
                 !host.filterConfiguration().isShowUnseenOnly -> {
-                    host.tableBinding().repaintVisibleRows()
+                    host.tableBinding().refreshSeenState(event)
                 }
                 event.seen && host.tableBinding().removeFilms(event.films) -> Unit
                 else -> host.requestTableReload()
@@ -100,7 +100,7 @@ class FilmLifecycleController(private val host: Host) {
         }
     }
 
-    private fun launchOnSwing(block: () -> Unit) {
+    private fun launchOnSwing(block: suspend () -> Unit) {
         uiScope.launch { block() }
     }
 

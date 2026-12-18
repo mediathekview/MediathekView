@@ -15,10 +15,14 @@ class AboServices(
 ) {
     private val historyScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val filmAssignmentService = AboFilmAssignmentService()
+    @Volatile
     private var completedAboHistory: AboHistoryController? = null
     private var historyJob: Deferred<Unit>? = null
 
     val list: ListeAbo = ListeAbo(::handleListChanged)
+
+    internal val restartRecoveryPending: Boolean
+        get() = completedAboHistory?.restartRecoveryPending == true
 
     val historyController: AboHistoryController
         get() = checkNotNull(completedAboHistory) {

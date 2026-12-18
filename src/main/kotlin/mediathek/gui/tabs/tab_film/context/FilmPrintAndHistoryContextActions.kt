@@ -18,6 +18,7 @@
 
 package mediathek.gui.tabs.tab_film.context
 
+import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
 import mediathek.gui.tabs.actions.MarkSingleFilmAsSeenAction
 import mediathek.gui.tabs.actions.MarkSingleFilmAsUnseenAction
@@ -28,13 +29,15 @@ import java.awt.event.ActionListener
 import java.awt.print.PrinterException
 import javax.swing.JMenuItem
 import javax.swing.JPopupMenu
+import javax.swing.SwingUtilities
 
 class FilmPrintAndHistoryContextActions(
     private val host: TableContextMenuHandler.Host,
-    private val selectedFilmAtPopupPoint: () -> DatenFilm?,
+    private val popupTarget: () -> DatenFilm?,
 ) {
-    private val unseenAction = MarkSingleFilmAsUnseenAction { selectedFilmAtPopupPoint() }
-    private val seenAction = MarkSingleFilmAsSeenAction { selectedFilmAtPopupPoint() }
+    private val history = FilmSeenHistoryController.writer
+    private val unseenAction = MarkSingleFilmAsUnseenAction { currentTarget(seen = true) }
+    private val seenAction = MarkSingleFilmAsSeenAction { currentTarget(seen = false) }
     private val printActionListener = PrintActionListener()
 
     fun addActions(popupMenu: JPopupMenu, selectedFilm: DatenFilm?) {
@@ -46,15 +49,62 @@ class FilmPrintAndHistoryContextActions(
         selectedFilm?.let { film -> setupHistoryContextActions(popupMenu, film) }
     }
 
-    private fun setupHistoryContextActions(popupMenu: JPopupMenu, film: DatenFilm) {
-        if (!film.isLivestream) {
-            val historyMenuItem = if (hasBeenSeenInHistory(film)) {
-                JMenuItem(unseenAction)
-            } else {
-                JMenuItem(seenAction)
-            }
-            popupMenu.add(historyMenuItem)
+    // A command may have arrived after the popup was built.
+    private fun currentTarget(seen: Boolean): DatenFilm? {
+        val film = popupTarget() ?: return null
+        if (history.isPending(film)) return null
+        if (film.seenHistoryAnnotationEpoch != FilmSeenHistoryController.revision) {
+            // Validate and apply this click in one ordered command, without blocking Swing.
+            history.markIfUnchanged(film, seen)
+            return null
         }
+        return film.takeIf { hasBeenSeenInHistory(it) == seen }
+    }
+
+    private fun currentState(film: DatenFilm): Boolean? {
+        if (history.isPending(film) || film.seenHistoryAnnotationEpoch != FilmSeenHistoryController.revision) {
+            return null
+        }
+        return hasBeenSeenInHistory(film)
+    }
+
+    internal fun setupHistoryContextActions(popupMenu: JPopupMenu, film: DatenFilm) {
+        if (film.isLivestream) return
+        val state = currentState(film)
+        if (state != null) {
+            popupMenu.add(if (state) unseenAction else seenAction)
+            return
+        }
+
+        // A reset or a commit on a duplicate may precede the displayed row refresh.
+        // Keep the listener installed so the gesture guard still wraps it after the read.
+        val item = JMenuItem("Verlauf wird aktualisiert …")
+        item.isEnabled = false
+        var resolved: Boolean? = null
+        item.addActionListener { event ->
+            val seen = resolved ?: return@addActionListener
+            (if (seen) unseenAction else seenAction).actionPerformed(event)
+        }
+        popupMenu.add(item)
+        fun refresh() {
+            history.readFilm(film) { seen, revision ->
+                SwingUtilities.invokeLater {
+                    if (popupTarget() !== film) return@invokeLater
+                    if (revision != FilmSeenHistoryController.revision || history.isPending(film)) {
+                        refresh()
+                        return@invokeLater
+                    }
+                    if (seen == null) {
+                        item.text = "Verlauf nicht verfügbar"
+                    } else {
+                        resolved = seen
+                        item.text = (if (seen) unseenAction else seenAction).getValue(javax.swing.Action.NAME) as String
+                        item.isEnabled = true
+                    }
+                }
+            }
+        }
+        refresh()
     }
 
     private inner class PrintActionListener : ActionListener {

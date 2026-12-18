@@ -1,5 +1,7 @@
 package mediathek.controller.starter
 
+import mediathek.controller.history.FilmHistoryWriter
+import mediathek.daten.DatenFilm
 import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadSource
 import mediathek.daten.DownloadType
@@ -67,6 +69,29 @@ internal class DownloadCompletionHandlerTest {
             ),
             notifications,
         )
+    }
+
+    @Test
+    fun terminalErrorWithoutHttpErrorUndoesOnlyOwnedMarkAndCancellationKeepsIt() {
+        val deleted = mutableListOf<String>()
+        FilmHistoryWriter({ rows -> rows.map { it.url }.toSet() }, { deleted.addAll(it) }, { _, _ -> }).use { writer ->
+            for (cancelled in listOf(false, true)) {
+                val download = download("Run-$cancelled")
+                val start = DownloadRunState().apply {
+                    startTime = LocalDateTime.now()
+                }
+                download.runtime.runState = start
+                val film = DatenFilm().apply { urlNormalQuality = download.filmUrl }
+                writer.startDownloads(listOf(start to film))
+                if (cancelled) start.requestStop()
+                start.markError()
+                DownloadCompletionHandler.finalizeDownload(
+                    download, start, HttpDownloadState.DOWNLOAD, DisabledNotificationBackend,
+                    handleTargetFile = false,
+                )
+            }
+        }
+        assertEquals(listOf("https://example.invalid/film/Run-false"), deleted)
     }
 
     private fun download(title: String): DatenDownload =

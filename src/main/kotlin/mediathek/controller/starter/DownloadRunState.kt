@@ -18,11 +18,91 @@
 
 package mediathek.controller.starter
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import mediathek.controller.MVBandwidthCountingInputStream
+import okhttp3.Call
+import okhttp3.Response
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicInteger
 
-class DownloadRunState {
+class DownloadRunState(
+    // A restored download can start before its film has been associated with the catalog.
+    internal val unlinkedFilmUrl: String = "",
+    internal val unlinkedDownloadUrl: String = "",
+    autoRetryAllowed: Boolean = true,
+) {
+    @Volatile
     var status: StartStatus = StartStatus.INITIALIZED
+
+    @Volatile
+    internal var autoRetryAllowed = autoRetryAllowed
+        private set
+
+    // A rename can temporarily own both the original and the proposed output.
+    internal val outputReservations = AtomicInteger()
+
+    // A worker can exit exceptionally after the transfer and seen decision are
+    // already terminal. Keep that outcome separate from retry and history status.
+    @Volatile
+    internal var cleanupFailed = false
+        private set
+
+    internal fun recordCleanupFailure() {
+        cleanupFailed = true
+    }
+
+    // A stop can race a notification or an output close. Even cancellation exceptions
+    // from those steps are failures, regardless of the transfer's stop flag.
+    internal inline fun runFinalization(action: () -> Unit) {
+        try {
+            action()
+        } catch (failure: Throwable) {
+            recordCleanupFailure()
+            throw failure
+        }
+    }
+
+    internal fun runWorker(action: () -> Unit) {
+        try {
+            action()
+        } catch (failure: Throwable) {
+            val cancelled = stoppen && (failure is CancellationException || failure is InterruptedException)
+            if (!cancelled || failure.suppressed.isNotEmpty()) recordCleanupFailure()
+            throw failure
+        }
+    }
+
+    internal val stopSignal = CompletableDeferred<Unit>()
+
+    @Volatile
+    internal var shuttingDown = false
+        private set
+
+    @Synchronized
+    internal fun beginShutdown() {
+        if (shuttingDown) return
+        // Cancelling an HTTP call can wake its worker immediately.
+        // Settle cancellation before exposing a socket error to the worker.
+        if (!isFinished) requestStop()
+        shuttingDown = true
+        stopSignal.complete(Unit)
+    }
+
+    // Register before execute, including on retries. Registration after stop
+    // cancels immediately. Keep it installed until the response body closes.
+    internal inline fun <T> execute(call: Call, consume: (Response) -> T): T {
+        val registration = stopSignal.invokeOnCompletion { call.cancel() }
+        try {
+            return call.execute().use(consume)
+        } finally {
+            registration.dispose()
+        }
+    }
+
+    internal fun preventAutomaticRetry() {
+        autoRetryAllowed = false
+    }
 
     var startcounter: Int = 0
 
@@ -30,6 +110,11 @@ class DownloadRunState {
      * Prozess des Download
      */
     var process: Process? = null
+
+    // A failed remux or probe ends metadata processing, but the child can
+    // outlive the download thread even after destroyForcibly().
+    @Volatile
+    internal var survivingMetadataProcess: Process? = null
 
     /**
      * Prozent fertiggestellt: -1=nix, 999=99,9%
@@ -71,11 +156,34 @@ class DownloadRunState {
         status = StartStatus.RUNNING
     }
 
+    // Read and written only by the ordered history worker, including across automatic retries.
+    internal var historySequence: Long = 0
+
+    private var historyCompletion: ((Boolean) -> Unit)? = null
+
+    @Synchronized
+    internal fun onHistoryCompletion(completion: (Boolean) -> Unit) {
+        check(historyCompletion == null)
+        historyCompletion = completion
+    }
+
+    // Settle exactly once, before a later shutdown stop can reclassify a failure.
+    @Synchronized
+    internal fun completeHistory(failed: Boolean) {
+        val complete = historyCompletion ?: return
+        historyCompletion = null
+        complete(failed && !stoppen)
+    }
+
+    @Synchronized
     fun markFinished() {
+        completeHistory(failed = false)
         status = StartStatus.FINISHED
     }
 
+    @Synchronized
     fun markError() {
+        completeHistory(failed = true)
         status = StartStatus.ERROR
     }
 
@@ -84,8 +192,11 @@ class DownloadRunState {
         percent = PROGRESS_FERTIG
     }
 
+    @Synchronized
     fun requestStop() {
+        completeHistory(failed = false)
         stoppen = true
+        stopSignal.complete(Unit)
     }
 
     fun incrementStartCounter() {

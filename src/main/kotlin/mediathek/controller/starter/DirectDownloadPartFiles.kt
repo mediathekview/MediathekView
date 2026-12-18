@@ -22,7 +22,6 @@ import mediathek.tool.FileUtils
 import java.io.File
 import java.io.IOException
 import java.nio.file.Files
-import java.nio.file.StandardCopyOption
 
 internal object DirectDownloadPartFiles {
 
@@ -42,6 +41,6 @@ internal object DirectDownloadPartFiles {
 
     @Throws(IOException::class)
     fun moveLegacyFinalFileToPart(finalFile: File, partFile: File) {
-        Files.move(finalFile.toPath(), partFile.toPath(), StandardCopyOption.REPLACE_EXISTING)
+        Files.move(finalFile.toPath(), partFile.toPath())
     }
 }

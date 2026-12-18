@@ -34,7 +34,7 @@ class FilmAboAndBlacklistContextActions(
     private val abos: AboServices,
     private val blacklistServices: BlacklistServices,
     private val createAbo: (DatenFilm, Boolean) -> Unit,
-    private val selectedFilmAtPopupPoint: () -> DatenFilm?,
+    private val popupTarget: () -> DatenFilm?,
 ) {
     private val aboWithoutTitleAction = AboActionListener(false)
     private val aboWithTitleAction = AboActionListener(true)
@@ -107,7 +107,7 @@ class FilmAboAndBlacklistContextActions(
         private val mitTitel: Boolean,
     ) : ActionListener {
         override fun actionPerformed(event: ActionEvent?) {
-            selectedFilmAtPopupPoint()?.let { film ->
+            popupTarget()?.let { film ->
                 host.setSelectionUpdatesSuspended(true)
                 try {
                     val datenAbo = abos.findAboForFilm(film, false)
@@ -128,7 +128,7 @@ class FilmAboAndBlacklistContextActions(
     }
 
     private fun addBlacklistRuleForSelectedFilm(blacklistRuleAppender: (DatenFilm) -> Unit) {
-        selectedFilmAtPopupPoint()?.let { film ->
+        popupTarget()?.let { film ->
             turnOnBlacklist()
             blacklistRuleAppender(film)
         }

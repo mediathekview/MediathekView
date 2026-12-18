@@ -44,7 +44,6 @@ class MainWindowQuitController private constructor(
         downloads: DownloadServices,
         bookmarks: BookmarkServices,
         configurationPersistence: DatenConfigurationPersistence,
-        downloadControlHost: DownloadControlHost,
         dialogCoordinator: MainWindowDialogCoordinator,
         tabRegistry: MainWindowTabRegistry,
         computerShutdown: ComputerShutdown,
@@ -62,7 +61,6 @@ class MainWindowQuitController private constructor(
             confirmApplicationQuit(
                 owner,
                 downloads,
-                downloadControlHost,
                 activeAudiothekDownloads,
                 pauseAudiothekDownloadsForShutdown,
                 requestShutdownComputer,
@@ -73,7 +71,7 @@ class MainWindowQuitController private constructor(
                 .name("MediathekView-shutdown")
                 .daemon(false)
                 .start {
-                    MainWindowShutdownCoordinator(
+                    val historySaved = MainWindowShutdownCoordinator(
                         owner,
                         downloads,
                         bookmarks,
@@ -90,7 +88,7 @@ class MainWindowQuitController private constructor(
                         waitForCommonPoolToComplete,
                         edtRunner,
                     ).shutdown(shutdownComputer)
-                    exitProcess(0)
+                    exitProcess(if (historySaved) 0 else 1)
                 }
         },
         edtRunner,
@@ -146,14 +144,13 @@ class MainWindowQuitController private constructor(
         private fun confirmApplicationQuit(
             owner: JFrame,
             downloads: DownloadServices,
-            downloadControlHost: DownloadControlHost,
             activeAudiothekDownloads: () -> Int,
             pauseAudiothekDownloadsForShutdown: Runnable,
             requestShutdownComputer: Boolean,
         ): QuitConfirmation {
             var shutdownComputer = requestShutdownComputer
-            if (downloads.unfinishedDownloads() > 0) {
-                val dialogBeenden = DialogBeenden(owner, downloads, downloadControlHost)
+            if (!downloads.workFinished()) {
+                val dialogBeenden = DialogBeenden(owner, downloads)
                 dialogBeenden.isVisible = true
                 if (!dialogBeenden.applicationCanTerminate) {
                     return QuitConfirmation.declined()
@@ -175,6 +172,7 @@ class MainWindowQuitController private constructor(
                     JOptionPane.WARNING_MESSAGE,
                 )
                 if (result != JOptionPane.YES_OPTION) {
+                    downloads.setRunningOnlyWait(false)
                     return QuitConfirmation.declined()
                 }
                 pauseAudiothekDownloadsForShutdown.run()

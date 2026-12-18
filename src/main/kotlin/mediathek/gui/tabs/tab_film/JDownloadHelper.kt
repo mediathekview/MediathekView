@@ -4,7 +4,6 @@ import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
-import mediathek.daten.FilmResolution
 import mediathek.tool.SwingErrorDialog
 import mediathek.tool.http.MVHttpClient
 import okhttp3.FormBody
@@ -42,9 +41,7 @@ class JDownloadHelper(
             val client = builder.build()
             client.newCall(request).execute().use {
                 if (it.isSuccessful)
-                    FilmSeenHistoryController().use { historyController ->
-                        historyController.markSeen(film)
-                    }
+                    FilmSeenHistoryController.markSeen(film)
             }
         } catch (_: ConnectException) {
             showErrorMessage()
@@ -72,24 +69,7 @@ class JDownloadHelper(
 
     fun installContextMenu(film: DatenFilm, jPopupMenu: JPopupMenu) {
         val mJD = JMenu("Mit JDownloader herunterladen")
-        val uNormal = film.urlNormalQuality.toHttpUrl()
-        val uHq = film.getUrlFuerAufloesung(FilmResolution.Enum.HIGH_QUALITY).toHttpUrl()
-        val uLow = film.getUrlFuerAufloesung(FilmResolution.Enum.LOW).toHttpUrl()
-
-        if (film.isHighQuality) {
-            val miHq = JMenuItem("in bester Qualität")
-            miHq.addActionListener { downloadUrl(uHq, film) }
-            mJD.add(miHq)
-        }
-        val miNormal = JMenuItem("in normaler Qualität")
-        miNormal.addActionListener { downloadUrl(uNormal, film) }
-        mJD.add(miNormal)
-
-        if (uLow !== uNormal) {
-            val miLow = JMenuItem("in niedriger Qualität")
-            miLow.addActionListener { downloadUrl(uLow, film) }
-            mJD.add(miLow)
-        }
+        mJD.addFilmQualities(film, ::downloadUrl)
         jPopupMenu.add(mJD)
 
         val miWebsiteToJd = JMenuItem("Webseiten-URL an JDownloader übergeben")

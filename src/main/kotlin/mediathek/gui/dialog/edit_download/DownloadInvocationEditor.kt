@@ -35,6 +35,7 @@ internal class DownloadInvocationEditor(
         download.programInvocation = invocation.command
         download.programInvocationArray = invocation.commandArray
         download.automaticArteHlsProgramMap = invocation.automaticArteHlsProgramMap
+        download.outputTemplate = invocation.outputTemplate
         commandField.text = invocation.command
         arrayField.text = invocation.commandArray
     }
@@ -53,6 +54,7 @@ internal class DownloadInvocationEditor(
             private fun changed() {
                 if (!updatingFields) {
                     download.automaticArteHlsProgramMap = false
+                    download.outputTemplate = emptyList()
                     edit(text.trim())
                 }
             }
@@ -63,6 +65,6 @@ internal class DownloadInvocationEditor(
     }
 
     private fun DatenDownload.invocation() = DownloadInvocation(
-        programInvocation, programInvocationArray, automaticArteHlsProgramMap,
+        programInvocation, programInvocationArray, automaticArteHlsProgramMap, outputTemplate,
     )
 }

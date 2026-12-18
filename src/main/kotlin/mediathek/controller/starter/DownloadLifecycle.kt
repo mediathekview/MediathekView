@@ -1,9 +1,5 @@
 package mediathek.controller.starter
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.history.AboHistoryController
@@ -38,19 +34,6 @@ private val logger = LogManager.getLogger(DownloadCompletionHandler::class.java)
 private const val MIN_COMPLETED_DOWNLOAD_PERCENT = 995
 
 internal object DownloadCompletionValidator {
-    fun validateAndRecordSuccessfulAboDownload(
-        aboHistoryController: AboHistoryController,
-        datenDownload: DatenDownload,
-        start: DownloadRunState?,
-    ): Boolean {
-        if (!isSuccessfulDownload(File(datenDownload.targetPathFileName), start)) {
-            return false
-        }
-
-        recordSuccessfulAboDownload(aboHistoryController, datenDownload)
-        return true
-    }
-
     fun recordSuccessfulAboDownload(aboHistoryController: AboHistoryController, datenDownload: DatenDownload) {
         if (datenDownload.isFromAbo) {
             val entry = AboHistoryEntry.today(
@@ -112,8 +95,6 @@ internal object DownloadFileCleanup {
 }
 
 internal object DownloadCompletionHandler {
-    private val mp4MetadataScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
     fun finalizeDownload(
         datenDownload: DatenDownload,
         start: DownloadRunState,
@@ -121,15 +102,36 @@ internal object DownloadCompletionHandler {
         notificationPublisher: NotificationPublisher,
         handleTargetFile: Boolean = true,
         minimumOutputBytes: Long = Konstanten.MIN_FILM_FILE_SIZE_KB,
+        publishedTarget: PublishedDownload? = null,
+        writeMetadata: (DatenDownload, () -> Boolean) -> Unit = { download, owns ->
+            writeMp4Metadata(download, owns, publishedTarget, start)
+        },
     ) {
+        val failed = !start.stoppen && state != HttpDownloadState.CANCEL &&
+                (start.isError || state == HttpDownloadState.ERROR && !start.isFinished)
+        start.completeHistory(failed)
         if (handleTargetFile) {
-            DownloadFileCleanup.deleteIfEmpty(Paths.get(datenDownload.targetPathFileName), minimumOutputBytes)
-            setFileSize(datenDownload)
-
-            if (SystemUtils.IS_OS_MAC_OSX) {
-                writeSpotlightComment(datenDownload, state)
+            val path = publishedTarget?.file?.toPath() ?: Paths.get(datenDownload.targetPathFileName)
+            fun ownsFile() = datenDownload.runtime.runState === start &&
+                Paths.get(datenDownload.targetPathFileName) == path && publishedTarget?.matches() != false
+            synchronized(datenDownload.runtime) {
+                if (ownsFile()) {
+                    DownloadFileCleanup.deleteIfEmpty(path, minimumOutputBytes)
+                    setFileSize(datenDownload, start)
+                }
             }
-            scheduleMp4MetadataWrite(datenDownload, start, state)
+            if (ownsFile()) {
+                if (SystemUtils.IS_OS_MAC_OSX) writeSpotlightComment(datenDownload, state, path)
+                // Keep remux and temporary-file cleanup inside the tracked worker.
+                // Once accepted, finish it on shutdown unless ownership changes.
+                if (state != HttpDownloadState.CANCEL && !start.stoppen && start.isFinished && datenDownload.isMp4Metadata) {
+                    try {
+                        writeMetadata(datenDownload) { !start.stoppen && ownsFile() }
+                    } catch (ex: Exception) {
+                        logger.warn("Cannot write MP4 metadata for {}", path, ex)
+                    }
+                }
+            }
         }
 
         makeBeep()
@@ -140,10 +142,10 @@ internal object DownloadCompletionHandler {
         }
 
         if (state == HttpDownloadState.CANCEL || start.stoppen) {
-            if (datenDownload.runtime.runState === start) DownloadLifecycleActions.reset(datenDownload)
+            datenDownload.runtime.resetIfCurrent(start)
         } else {
-            start.markCompletedProgress()
-            datenDownload.runtime.filmSize.aktSize = -1
+            if (!failed) start.markCompletedProgress()
+            val _ = datenDownload.runtime.updateSize(start) { reset() }
         }
         DownloadStartEventPublisher.publish(datenDownload)
 
@@ -193,11 +195,10 @@ internal object DownloadCompletionHandler {
         notificationPublisher.publish(notification)
     }
 
-    private fun writeSpotlightComment(datenDownload: DatenDownload?, state: HttpDownloadState) {
+    private fun writeSpotlightComment(datenDownload: DatenDownload?, state: HttpDownloadState, filmPath: Path) {
         // we don´t write comments if download was cancelled...
         if (state != HttpDownloadState.CANCEL && datenDownload != null) {
             if (datenDownload.isSpotlight) {
-                val filmPath = Paths.get(datenDownload.targetPathFileName)
                 if (Files.exists(filmPath)) {
                     val strComment = datenDownload.film?.description
                     if (!strComment.isNullOrEmpty()) {
@@ -208,24 +209,14 @@ internal object DownloadCompletionHandler {
         }
     }
 
-    private fun scheduleMp4MetadataWrite(datenDownload: DatenDownload, start: DownloadRunState, state: HttpDownloadState) {
-        if (state == HttpDownloadState.CANCEL || start.stoppen || !start.isFinished || !datenDownload.isMp4Metadata) {
-            return
-        }
-
-        mp4MetadataScope.launch {
-            writeMp4Metadata(datenDownload)
-        }
-    }
-
-    private fun writeMp4Metadata(datenDownload: DatenDownload) {
+    private fun writeMp4Metadata(datenDownload: DatenDownload, ownsFile: () -> Boolean, published: PublishedDownload?, run: DownloadRunState) {
         val ffmpegExecutable = FfmpegExecutableResolver.resolve(datenDownload)
         if (ffmpegExecutable == null) {
             logger.warn("MP4-Metadaten konnten nicht geschrieben werden, ffmpeg wurde nicht gefunden: {}", datenDownload.targetPathFileName)
             return
         }
 
-        Mp4Metadata.writeDefaultTags(datenDownload, ffmpegExecutable)
+        Mp4Metadata.writeDefaultTags(datenDownload, ffmpegExecutable, ownsFile = ownsFile, published = published, run = run)
     }
 
     /**
@@ -233,13 +224,13 @@ internal object DownloadCompletionHandler {
      *
      * @param datenDownload [DatenDownload] with the info of the file
      */
-    private fun setFileSize(datenDownload: DatenDownload) {
+    private fun setFileSize(datenDownload: DatenDownload, start: DownloadRunState) {
         try {
             val testFile = File(datenDownload.targetPathFileName)
             if (testFile.exists()) {
                 val length = testFile.length()
                 if (length > 0) {
-                    datenDownload.runtime.filmSize.size = length
+                    val _ = datenDownload.runtime.updateSize(start) { size = length }
                 }
             }
         } catch (_: Exception) {

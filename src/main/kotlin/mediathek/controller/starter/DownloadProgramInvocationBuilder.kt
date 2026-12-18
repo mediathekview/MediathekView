@@ -28,6 +28,7 @@ internal data class DownloadInvocation(
     val command: String,
     val commandArray: String,
     val automaticArteHlsProgramMap: Boolean = false,
+    val outputTemplate: List<String> = emptyList(),
 )
 
 internal data class DownloadInvocationRequest(
@@ -40,6 +41,11 @@ internal data class DownloadInvocationRequest(
     val subtitleUrl: String,
     val selectedResolution: FilmResolution.Enum? = null,
 )
+
+// Full invocations expand input URLs between ** and these two placeholders.
+// Output validation must leave those inputs untouched.
+internal fun String.expandOutputPath(directory: String, filename: String): String =
+    replace("%a", directory).replace("%b", filename)
 
 internal object DownloadProgramInvocationBuilder {
     private const val ARTE_HLS_WITH_SUBTITLES = "%arteHlsWithSubtitles"
@@ -68,6 +74,7 @@ internal object DownloadProgramInvocationBuilder {
             command = replaceExec(originalCommand.withArteHlsQualityMap(request, " ", includeSubtitles), request),
             commandArray = replaceExec(mappedArray, request),
             automaticArteHlsProgramMap = mappedArray != originalArray,
+            outputTemplate = mappedArray.split(separator),
         )
     }
 
@@ -75,8 +82,7 @@ internal object DownloadProgramInvocationBuilder {
         command.replace("**", request.targetPathFileName)
             .replace("%f", request.downloadUrl)
             .replace("%F", request.rtmpUrl)
-            .replace("%a", request.targetPath)
-            .replace("%b", request.targetFileName)
+            .expandOutputPath(request.targetPath, request.targetFileName)
             .replace("%w", request.websiteUrl)
             .replace("%u", request.subtitleUrl)
 

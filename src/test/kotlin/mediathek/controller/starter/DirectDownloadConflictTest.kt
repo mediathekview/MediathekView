@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import java.nio.file.Path
+import mediathek.tool.FileSpecifier
 import javax.swing.SwingUtilities
 
 class DirectDownloadConflictTest {
@@ -69,9 +70,7 @@ class DirectDownloadConflictTest {
         val newFile = directory.resolve("renamed/new-film.mp4").toFile()
         val download = download(finalFile.toPath())
         val target = resolve(download) {
-            download.targetPath = newFile.parent
-            download.targetPathFileName = newFile.path
-            DirectDownloadChoice(DownloadResult.RESTART_WITH_NEW_NAME, isNewName = true)
+            DirectDownloadChoice(DownloadResult.RESTART_WITH_NEW_NAME, FileSpecifier(newFile.parent, newFile.name))
         }
 
         assertEquals(DirectDownloadTarget.Ready(newFile), target)

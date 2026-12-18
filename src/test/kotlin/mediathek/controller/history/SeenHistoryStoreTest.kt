@@ -4,6 +4,7 @@ import mediathek.daten.DatenFilm
 import mediathek.tool.sql.SqlDatabaseConfig
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -12,6 +13,7 @@ import org.sqlite.SQLiteDataSource
 import java.nio.file.Files
 import java.nio.file.Path
 import java.sql.DriverManager
+import java.sql.SQLException
 
 class SeenHistoryStoreTest {
     private lateinit var tempDirectory: Path
@@ -35,6 +37,46 @@ class SeenHistoryStoreTest {
         Files.deleteIfExists(tempDirectory.resolve("history.db-shm"))
         Files.deleteIfExists(tempDirectory.resolve("history.db-wal"))
         Files.deleteIfExists(tempDirectory)
+    }
+
+    @Test
+    fun maintenanceCanCompactAfterAnInsertOnTheSameConnection() {
+        val history = checkNotNull(store)
+        val entry = SeenHistoryEntry(SeenHistorySource.FILM, "", "Test", "https://example.invalid/test")
+        assertTrue(history.insertSeenEntry(entry))
+        history.performMaintenance(shouldCompact = true)
+        assertTrue(history.containsUrl(entry.source, entry.url))
+    }
+
+    @Test
+    fun ignoredWritesAreVerifiedAndRollBackTheEntireBatch() {
+        val history = checkNotNull(store)
+        val first = SeenHistoryEntry(SeenHistorySource.FILM, "", "A", "https://example.invalid/a")
+        val second = first.copy(title = "B", url = "https://example.invalid/b")
+        val entries = listOf(first, second)
+        dataSource.connection.use { connection ->
+            connection.createStatement().use { sql ->
+                sql.executeUpdate(
+                    "CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history " +
+                            "WHEN NEW.titel = 'B' BEGIN SELECT RAISE(IGNORE); END"
+                )
+                assertThrows(SQLException::class.java) { history.insertSeenEntries(entries) }
+                assertTrue(history.loadUrls(SeenHistorySource.FILM).isEmpty())
+                sql.executeUpdate("DROP TRIGGER reject_insert")
+                assertEquals(setOf(first.url, second.url), history.insertSeenEntries(entries))
+                assertTrue(history.insertSeenEntries(entries).isEmpty())
+                sql.executeUpdate(
+                    "CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history " +
+                            "WHEN OLD.titel = 'B' BEGIN SELECT RAISE(IGNORE); END"
+                )
+                assertThrows(SQLException::class.java) {
+                    history.removeSeenUrls(SeenHistorySource.FILM, entries.map { it.url })
+                }
+                assertEquals(setOf(first.url, second.url), history.loadUrls(SeenHistorySource.FILM))
+                assertThrows(SQLException::class.java) { history.removeAllEntries() }
+                assertEquals(setOf(first.url, second.url), history.loadUrls(SeenHistorySource.FILM))
+            }
+        }
     }
 
     @Test

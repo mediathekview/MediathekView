@@ -49,9 +49,23 @@ class AboHistoryController(
     private val dataSource = SqlDatabaseConfig.createDataSource(databasePath, SqlDatabaseConfig.Profile.ABO_HISTORY)
     private val urlCache = ConcurrentHashMap.newKeySet<String>()
 
+    // Only the history dispatcher mutates the journal. Shutdown reads its
+    // status after the pending download admissions have drained.
+    @Volatile
+    internal var restartRecoveryPending = false
+        private set
+    private var restoreRestartRows = true
+
     init {
         AboHistoryDatabaseBootstrapper(databasePath, dataSource).bootstrap()
         runOnDatabase {
+            openConnection().use { connection ->
+                connection.createStatement().use { statement ->
+                    statement.executeUpdate(CREATE_RESTART_ROWS)
+                    restartRecoveryPending = statement.executeQuery("SELECT 1 FROM abo_restart_rows LIMIT 1").use { it.next() }
+                }
+                if (restartRecoveryPending) finishRestart(connection)
+            }
             migrateLegacyFileIfPresent()
             reloadUrlCache()
         }
@@ -61,46 +75,101 @@ class AboHistoryController(
 
     fun urlExists(urlFilm: String): Boolean = isSupportedUrl(urlFilm) && urlCache.contains(urlFilm)
 
-    fun removeAll() {
-        val changed = runOnDatabase { deleteAllEntries() }
-        if (changed) {
-            updateCacheAndNotify(
-                cacheMutation = urlCache::clear
-            )
+    fun removeAll() = runOnDatabase {
+        retryRecovery()
+        if (deleteAllEntries()) updateCacheAndNotify(urlCache::clear)
+    }
+
+    // Snapshot and delete atomically in the same SQLite database. Until admission
+    // is acknowledged a process exit leaves the original rows recoverable on disk.
+    internal suspend fun removeForRestart(urls: Set<String>, admit: () -> Boolean) {
+        val supported = urls.normalizedSupportedUrls()
+        if (supported.isEmpty()) {
+            val _ = admit()
+            return
         }
+        withContext(databaseDispatcher) {
+            retryRecovery()
+            openConnection().use { connection ->
+                val removed = connection.inTransaction {
+                    prepareStatement("INSERT INTO abo_restart_rows SELECT * FROM abo_history WHERE url = ?").use { statement ->
+                        supported.forEach { statement.bindDeleteUrl(it) }
+                        statement.executeBatch()
+                    }
+                    createStatement().use { it.executeUpdate("DELETE FROM abo_history WHERE id IN (SELECT id FROM abo_restart_rows)") }
+                }
+                if (removed == 0) {
+                    val _ = admit()
+                    return@use
+                }
+                restartRecoveryPending = true
+                restoreRestartRows = true
+                try {
+                    restoreRestartRows = !admit()
+                } finally {
+                    try {
+                        finishRestart(connection)
+                    } finally {
+                        // An unsuccessful restore leaves the deletion committed.
+                        // Cache only what is actually stored, even on cancellation.
+                        if (restartRecoveryPending) updateCacheAndNotify { reloadUrlCache() }
+                        else if (!restoreRestartRows) updateCacheAndNotify { urlCache.removeAll(supported.toSet()) }
+                    }
+                }
+            }
+        }
+    }
+
+    // Never discard the journal unless the entire restore succeeds. Keep newer
+    // rows for the same URL and handle a reused ID without losing the old URL.
+    private fun finishRestart(connection: Connection) {
+        connection.inTransaction {
+            createStatement().use { statement ->
+                if (restoreRestartRows) {
+                    statement.executeUpdate("INSERT OR IGNORE INTO abo_history SELECT * FROM abo_restart_rows")
+                    val missing = "FROM abo_restart_rows r WHERE NOT EXISTS (SELECT 1 FROM abo_history h WHERE h.url = r.url)"
+                    statement.executeUpdate("""
+                        INSERT INTO abo_history(datum, thema, titel, url)
+                        SELECT datum, thema, titel, url $missing ORDER BY id
+                    """.trimIndent())
+                    if (statement.executeQuery("SELECT 1 $missing LIMIT 1").use { it.next() }) {
+                        throw SQLException("Incomplete subscription history restore")
+                    }
+                }
+                statement.executeUpdate("DELETE FROM abo_restart_rows")
+            }
+        }
+        restartRecoveryPending = false
+    }
+
+    private fun retryRecovery() {
+        if (!restartRecoveryPending) return
+        openConnection().use(::finishRestart)
+        updateCacheAndNotify { reloadUrlCache() }
     }
 
     fun removeUrl(urlFilm: String) = removeUrls(listOf(urlFilm))
 
     fun removeUrls(urlsToRemove: Collection<String>): Int {
         val supportedUrls = urlsToRemove.normalizedSupportedUrls()
-        if (supportedUrls.isEmpty()) {
-            return 0
+        if (supportedUrls.isEmpty()) return 0
+        return runOnDatabase {
+            retryRecovery()
+            val removedCount = deleteEntries(supportedUrls)
+            if (removedCount > 0) updateCacheAndNotify { urlCache.removeAll(supportedUrls.toSet()) }
+            removedCount
         }
-
-        val removedCount = runOnDatabase { deleteEntries(supportedUrls) }
-        if (removedCount > 0) {
-            val removedUrlSet = supportedUrls.toSet()
-            updateCacheAndNotify {
-                urlCache.removeAll(removedUrlSet)
-            }
-        }
-        return removedCount
     }
 
     fun add(entry: AboHistoryEntry) = add(listOf(entry))
 
     fun add(entries: List<AboHistoryEntry>) {
         val candidates = entries.filter(::isPersistable)
-        if (candidates.isEmpty()) {
-            return
-        }
-
-        val changed = runOnDatabase { insertEntries(candidates) }
-        if (changed) {
-            val addedUrls = candidates.asSequence().map { it.url }.toSet()
-            updateCacheAndNotify {
-                urlCache.addAll(addedUrls)
+        if (candidates.isEmpty()) return
+        runOnDatabase {
+            retryRecovery()
+            if (insertEntries(candidates)) updateCacheAndNotify {
+                urlCache.addAll(candidates.map { it.url })
             }
         }
     }
@@ -355,6 +424,8 @@ class AboHistoryController(
         private const val ARCHIVED_SUFFIX = ".migrated"
         private const val LEGACY_ENTRY_SEPARATOR = "  |###|  "
         private const val LEGACY_FIELD_SEPARATOR = " |#| "
+        private const val CREATE_RESTART_ROWS =
+            "CREATE TABLE IF NOT EXISTS abo_restart_rows AS SELECT * FROM abo_history WHERE 0"
         private const val SELECT_ALL_SQL = """
             SELECT datum, thema, titel, url
             FROM abo_history

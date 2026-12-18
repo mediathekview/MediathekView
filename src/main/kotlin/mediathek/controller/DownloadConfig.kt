@@ -57,4 +57,5 @@ internal data class DownloadConfig(
     val subtitle: Boolean = false,
     val mp4Metadata: Boolean = false,
     val downloadManager: Boolean = false,
+    val outputTemplate: List<String> = emptyList(),
 )

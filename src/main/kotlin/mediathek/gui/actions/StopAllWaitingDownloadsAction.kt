@@ -18,18 +18,17 @@
 
 package mediathek.gui.actions
 
-import mediathek.gui.tabs.tab_downloads.GuiDownloads
 import java.awt.event.ActionEvent
 import javax.swing.AbstractAction
 
 class StopAllWaitingDownloadsAction(
-    private val guiDownloads: GuiDownloads,
+    private val stop: () -> Unit,
 ) : AbstractAction() {
     init {
         putValue(NAME, "Wartende Downloads stoppen")
     }
 
     override fun actionPerformed(event: ActionEvent?) {
-        guiDownloads.stopAllWaitingDownloads()
+        stop()
     }
 }

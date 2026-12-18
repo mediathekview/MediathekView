@@ -18,6 +18,7 @@
 
 package mediathek.mainwindow
 
+import kotlinx.coroutines.runBlocking
 import mediathek.config.CommandLineOptions
 import mediathek.config.DatenConfigurationPersistence
 import mediathek.config.SettingsResetService
@@ -26,6 +27,8 @@ import mediathek.controller.history.SeenHistoryController
 import mediathek.controller.starter.DownloadServices
 import mediathek.controller.starter.DownloadStartActions
 import mediathek.gui.bookmark.BookmarkServices
+import mediathek.gui.bookmark.finishHistoryAndBookmarks
+import mediathek.gui.tabs.tab_film.table.FilmTableReloader
 import mediathek.shutdown.ComputerShutdown
 import mediathek.tool.RuntimeStatistics
 import java.awt.Cursor
@@ -48,7 +51,10 @@ class MainWindowShutdownCoordinator(
     private val waitForCommonPoolToComplete: Runnable,
     private val edtRunner: ShutdownEdtRunner,
 ) {
-    fun shutdown(shutdownComputer: Boolean) {
+    private var historySaved = false
+    private var downloadsFinished = false
+
+    fun shutdown(shutdownComputer: Boolean): Boolean {
         runOnEdt("Show shutdown wait cursor") {
             owner.cursor = Cursor.getPredefinedCursor(Cursor.WAIT_CURSOR)
         }
@@ -67,7 +73,7 @@ class MainWindowShutdownCoordinator(
                 .shutdown()
         }
 
-        if (shutdownComputer) {
+        return completeShutdown(shutdownComputer, downloadsFinished, historySaved) {
             runInBackground(computerShutdown::requestShutdown)
         }
     }
@@ -79,14 +85,20 @@ class MainWindowShutdownCoordinator(
             .edt("Close memory monitor", dialogCoordinator::closeMemoryMonitor)
             .edt("Close bandwidth monitor", dialogCoordinator::closeBandwidthMonitor)
             .edt("Close abo dialog", dialogCoordinator::closeAboDialog)
-            .background("Save bookmark list") { bookmarks.saveToFile() }
-            .background("Stop starter thread") { downloads.shutdown() }
+            .background("Stop starter thread") {
+                DownloadStartActions.stopAdmission()
+                downloads.shutdown()
+            }
             .edt("Close system tray", closeSystemTray)
             .background("Close notification center", closeNotificationCenter)
             .edt("Dispose main window tabs", tabRegistry::disposeTabs)
-            .background("Stop all downloads") { downloads.requestStopForShutdown() }
-            .background("Finish downloaded film history") { DownloadStartActions.flushSeenHistory() }
-            .background("Perform history maintenance", ::performHistoryMaintenance)
+            .background("Stop all downloads", downloads::requestStopForShutdown)
+            .background("Finish download cleanup") { downloadsFinished = downloads.awaitShutdownCleanup() }
+            .background("Drain film queries") { runBlocking { FilmTableReloader.awaitDisposedQueries() } }
+            .background("Finish history and bookmarks") {
+                historySaved = finishHistoryAndBookmarks(bookmarks::finishAndSave)
+                check(historySaved) { "Seen history or bookmarks could not be fully saved" }
+            }
             .background("Save app data") {
                 configurationPersistence.finishPendingDownloadSaves()
                 configurationPersistence.saveAll()
@@ -97,12 +109,6 @@ class MainWindowShutdownCoordinator(
             .background("Shutdown timer pool", shutdownTimerPool)
             .background("Wait for common pool", waitForCommonPoolToComplete)
             .background("Print runtime statistics", ::printRuntimeStatistics)
-
-    private fun performHistoryMaintenance() {
-        SeenHistoryController().use { history ->
-            history.performMaintenance()
-        }
-    }
 
     private fun printRuntimeStatistics() {
         RuntimeStatistics.printRuntimeStatistics()
@@ -117,12 +123,6 @@ class MainWindowShutdownCoordinator(
     private fun ShutdownCoordinator.edt(description: String, action: () -> Unit): ShutdownCoordinator =
         edt(description, Runnable(action))
 
-    private fun ShutdownCoordinator.background(description: String, action: Runnable): ShutdownCoordinator =
-        register(ShutdownStep(description, ShutdownThread.BACKGROUND, action))
-
-    private fun ShutdownCoordinator.background(description: String, action: () -> Unit): ShutdownCoordinator =
-        background(description, Runnable(action))
-
     private fun runOnEdt(description: String, action: () -> Unit) {
         ShutdownCoordinator(edtRunner)
             .edt(description, action)
@@ -135,3 +135,20 @@ class MainWindowShutdownCoordinator(
             .shutdown()
     }
 }
+
+internal fun completeShutdown(
+    requested: Boolean,
+    downloadsFinished: Boolean,
+    historySaved: Boolean,
+    powerOff: () -> Unit,
+): Boolean {
+    val successful = downloadsFinished && historySaved
+    if (requested && successful) powerOff()
+    return successful
+}
+
+private fun ShutdownCoordinator.background(description: String, action: Runnable): ShutdownCoordinator =
+    register(ShutdownStep(description, ShutdownThread.BACKGROUND, action))
+
+private fun ShutdownCoordinator.background(description: String, action: () -> Unit): ShutdownCoordinator =
+    background(description, Runnable(action))

@@ -64,8 +64,7 @@ class RuntimeExec(
                 ProcessBuilder(*ProcessCommandUtils.tokenizeCommand(strProgCall)).start()
             }
 
-            startStreamConsumer(process, IoType.INPUT)
-            progressConsumer = startStreamConsumer(process, IoType.ERROR)
+            startStreamConsumers(process)
             process
         }.getOrElse { ex ->
             logger.error("Fehler beim Starten", ex)
@@ -79,8 +78,23 @@ class RuntimeExec(
         logger.info("=====================")
     }
 
+    internal fun startStreamConsumers(process: Process) {
+        startStreamConsumer(process, IoType.INPUT)
+        progressConsumer = startStreamConsumer(process, IoType.ERROR)
+    }
+
+    // A descendant can inherit the pipe after the process we launched has exited.
+    // Continue draining it in the background, but fence off all late updates.
     internal fun awaitProgress() {
-        progressConsumer?.join()
+        val consumer = progressConsumer ?: return
+        val deadline = System.nanoTime() + Duration.ofSeconds(1).toNanos()
+        try {
+            while (consumer.isAlive && start?.stoppen != true && System.nanoTime() < deadline) {
+                consumer.join(50)
+            }
+        } finally {
+            progressTracker.finish()
+        }
     }
 
     private fun startStreamConsumer(process: Process, ioType: IoType): Thread =
@@ -125,11 +139,22 @@ class RuntimeExec(
         private var percent = -1
         private var percentStart = -1
 
-        fun acceptErrorLine(input: String) {
-            if (!canTrackProgress()) {
-                return
-            }
+        private var finished = false
 
+        fun finish() {
+            val run = start ?: return
+            synchronized(run) { finished = true }
+        }
+
+        fun acceptErrorLine(input: String) {
+            val run = start ?: return
+            synchronized(run) {
+                if (finished || !canTrackProgress()) return
+                parseLine(input)
+            }
+        }
+
+        private fun parseLine(input: String) {
             // ffmpeg progress and diagnostics are emitted on stderr.
             runCatching {
                 parseDurationSeconds(input).ifPresent { duration -> totalSecs = duration }

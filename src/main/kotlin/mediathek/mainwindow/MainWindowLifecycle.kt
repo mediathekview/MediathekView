@@ -22,7 +22,6 @@ import mediathek.controller.starter.DownloadServices
 import mediathek.daten.blacklist.BlacklistServices
 import mediathek.filmlisten.FilmListLoadCoordinator
 import mediathek.filmlisten.FilmListLoadListener
-import mediathek.filmlisten.FilmListLoadProgress
 import mediathek.filmlisten.NoOpFilmListLoadPresenter
 import mediathek.gui.bookmark.BookmarkServices
 import mediathek.tool.MessageBus
@@ -49,11 +48,6 @@ class MainWindowLifecycle(
     private var filmlistProgressListenerRegistered = false
     private var filmListListenersRegistered = false
     private val filmListLoadPresenter = SwingFilmListLoadPresenter()
-    private val bookmarkRefreshListener = object : FilmListLoadListener {
-        override fun loadFinished(@Suppress("UNUSED_PARAMETER") progress: FilmListLoadProgress) {
-            bookmarks.list.refreshFromCurrentFilmListAsync()
-        }
-    }
 
     fun registerLookAndFeelListener() {
         requireEventDispatchThread()
@@ -85,7 +79,7 @@ class MainWindowLifecycle(
         filmListLoadPresenter.setHost(filmListLoadHost)
         filmListLoader.setLoadPresenter(filmListLoadPresenter)
         filmListLoader.addLoadListener(filmListListener)
-        filmListLoader.addLoadListener(bookmarkRefreshListener)
+        bookmarks.observeFilmList(filmListLoader)
         filmListListenersRegistered = true
     }
 
@@ -154,7 +148,7 @@ class MainWindowLifecycle(
         blacklist.setZeitraumFilterValueProvider(null)
         filmListLoadPresenter.setHost(null)
         filmListLoader.setLoadPresenter(NoOpFilmListLoadPresenter)
-        filmListLoader.removeLoadListener(bookmarkRefreshListener)
+        bookmarks.stopObserving()
         filmListLoader.removeLoadListener(filmListListener)
         filmListListenersRegistered = false
     }

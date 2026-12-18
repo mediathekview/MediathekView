@@ -1,8 +1,13 @@
 package mediathek.gui.tabs.tab_film.table
 
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
 import mediathek.config.application.ApplicationConfiguration
+import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
 import mediathek.filmlisten.FilmCatalog
+import mediathek.gui.messages.history.FilmSeenStateChangedEvent
 import mediathek.gui.tabs.tab_film.filter.FilmFilterController
 import mediathek.gui.tabs.tab_film.helpers.FilmQueryEngine
 import mediathek.gui.tabs.tab_film.search.SearchControlFieldMode
@@ -17,6 +22,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import javax.swing.JPanel
 import javax.swing.JTable
 import javax.swing.SwingUtilities
+import mediathek.swing.SwingDispatch
 
 internal class FilmTableReloaderTest {
     @Test
@@ -91,8 +97,136 @@ internal class FilmTableReloaderTest {
         }
     }
 
+    @Test
+    fun historyChangeDuringQueryDiscardsStaleResultBeforePublishingToRealTable() {
+        lateinit var binding: FilmTableBinding
+        val published = mutableListOf<String?>()
+        SwingDispatch.runAndWait {
+            binding = FilmTableBinding(JTable())
+            binding.table.model.addTableModelListener { published += binding.filmAtViewRow(0)?.title }
+        }
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val queries = AtomicInteger()
+        val host = TestHost(binding, completed::countDown)
+        val reloader = FilmTableReloader(host) {
+            FilmQueryEngine {
+                if (queries.incrementAndGet() == 1) {
+                    started.countDown()
+                    check(release.await(5, TimeUnit.SECONDS))
+                    listOf(film("obsolete"))
+                } else listOf(film("current"))
+            }
+        }
+        try {
+            SwingDispatch.runAndWait { reloader.loadTable() }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            FilmSeenHistoryController.invalidateSharedSeenState()
+            release.countDown()
+            assertTrue(completed.await(5, TimeUnit.SECONDS))
+            assertEquals(listOf("current"), published)
+            assertEquals(2, queries.get())
+        } finally {
+            release.countDown()
+            SwingDispatch.runAndWait {
+                reloader.dispose()
+                binding.dispose()
+            }
+        }
+    }
+
+    @Test
+    fun historyChangeDuringPreparationRetriesWithoutPublishingStaleRows() {
+        lateinit var binding: FilmTableBinding
+        val published = mutableListOf<String?>()
+        SwingDispatch.runAndWait {
+            binding = FilmTableBinding(JTable())
+        }
+        // Seed a selection so preparation must inspect the candidate rows even without sorting.
+        runBlocking { binding.replaceFilms(listOf(film("initial"))) }
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val attempts = AtomicInteger()
+        val obsolete = object : AbstractList<DatenFilm>() {
+            override val size = 2
+            override fun get(index: Int): DatenFilm {
+                started.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                return film("stale-$index")
+            }
+        }
+        val host = TestHost(binding, completed::countDown)
+        val reloader = FilmTableReloader(host) {
+            FilmQueryEngine {
+                if (attempts.incrementAndGet() == 1) obsolete else listOf(film("current"))
+            }
+        }
+        try {
+            SwingDispatch.runAndWait {
+                binding.table.model.addTableModelListener {
+                    if (binding.rowCount > 0) published += binding.filmAtViewRow(0)?.title
+                }
+                reloader.loadTable()
+            }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            FilmSeenHistoryController.invalidateSharedSeenState()
+            release.countDown()
+            assertTrue(completed.await(5, TimeUnit.SECONDS))
+            assertEquals(2, attempts.get())
+            assertEquals(listOf("current"), published)
+        } finally {
+            release.countDown()
+            SwingDispatch.runAndWait {
+                reloader.dispose()
+                binding.dispose()
+            }
+        }
+    }
+
+    @Test
+    fun shutdownDrainsSupersededBlockingQueryAfterDisposalWithoutPublishingRows() = runBlocking {
+        lateinit var binding: FilmTableBinding
+        SwingDispatch.runAndWait { binding = FilmTableBinding(JTable()) }
+        val started = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = AtomicInteger()
+        val candidate = film("late")
+        val reloader = FilmTableReloader(TestHost(binding, { completed.incrementAndGet() })) {
+            FilmQueryEngine {
+                started.countDown()
+                check(release.await(5, TimeUnit.SECONDS))
+                FilmSeenHistoryController.prepareSeenState(listOf(candidate))
+                listOf(candidate)
+            }
+        }
+        try {
+            SwingDispatch.runAndWait { reloader.loadTable() }
+            assertTrue(started.await(5, TimeUnit.SECONDS))
+            SwingDispatch.runAndWait {
+                reloader.loadTable()
+                reloader.dispose()
+                binding.dispose()
+            }
+            val drain = async(start = CoroutineStart.UNDISPATCHED) { FilmTableReloader.awaitDisposedQueries() }
+            assertTrue(!drain.isCompleted)
+            release.countDown()
+            drain.await()
+            assertEquals(FilmSeenHistoryController.revision, candidate.seenHistoryAnnotationEpoch)
+            assertEquals(0, completed.get())
+            SwingDispatch.runAndWait { assertEquals(0, binding.rowCount) }
+        } finally {
+            release.countDown()
+            SwingDispatch.runAndWait {
+                reloader.dispose()
+                binding.dispose()
+            }
+        }
+    }
+
     private class TestHost(
-        private val binding: RecordingBinding,
+        private val binding: FilmTableModelBinding,
         private val completed: () -> Unit,
         private val applyBlacklistAction: () -> Unit = {},
     ) : FilmTableReloader.Host {
@@ -118,12 +252,12 @@ internal class FilmTableReloaderTest {
         override val rowCount: Int get() = replacements.lastOrNull()?.size ?: 0
         override fun filmAtViewRow(viewRow: Int): DatenFilm? = replacements.lastOrNull()?.getOrNull(viewRow)
         override fun selectedFilms(): List<DatenFilm> = emptyList()
-        override suspend fun replaceFilms(films: Collection<DatenFilm>) {
+        override suspend fun replaceFilms(films: Collection<DatenFilm>, historyRevision: Int?) {
             replacements += films.toList()
         }
 
         override fun removeFilms(films: Collection<DatenFilm>): Boolean = false
-        override fun repaintVisibleRows() = Unit
+        override suspend fun refreshSeenState(event: FilmSeenStateChangedEvent) = Unit
         override fun dispose() = Unit
     }
 

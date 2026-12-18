@@ -19,11 +19,10 @@
 package mediathek.gui.dialog
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
+import mediathek.swing.swingCoroutineScope
 import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.starter.DownloadServices
-import mediathek.mainwindow.DownloadControlHost
 import mediathek.swing.AppTerminationIndefiniteProgress
 import mediathek.tool.EscapeKeyHandler
 import mediathek.tool.GetFile
@@ -34,12 +33,10 @@ import net.miginfocom.layout.LC
 import net.miginfocom.swing.MigLayout
 import org.pushingpixels.radiance.swing.ktx.addDelayedWindowListener
 import javax.swing.*
-import kotlin.time.Duration.Companion.milliseconds
 
 class DialogBeenden(
     parent: JFrame,
     private val downloads: DownloadServices,
-    private val downloadControlHost: DownloadControlHost,
 ) : JDialog(parent, true) {
     /**
      * Indicate whether the application can terminate.
@@ -53,8 +50,7 @@ class DialogBeenden(
     var isShutdownRequested = false
         private set
 
-    private val job = SupervisorJob()
-    private val coroutineScope = CoroutineScope(job + Dispatchers.Swing)
+    private val coroutineScope = swingCoroutineScope()
     private var downloadMonitorJob: Job? = null
     private val comboActions: JComboBox<String> = JComboBox(comboBoxModel)
     private val btnContinue: JButton = JButton("Weiter")
@@ -87,24 +83,18 @@ class DialogBeenden(
     /**
      * Handler which will wait untill all downloads have finished.
      *
-     * @param waitForRunningDownloadsOnly if true stop all waiting DL and wait only for those running.
+     * @param waitForRunningDownloadsOnly if true pause new starts and wait only for active transfers.
      */
     private fun waitUntilDownloadsHaveFinished(waitForRunningDownloadsOnly: Boolean = false) {
         cancelDownloadMonitoring()
         glassPane = AppTerminationIndefiniteProgress(isShutdownRequested)
         glassPane?.isVisible = true
 
-        if (waitForRunningDownloadsOnly)
-            downloadControlHost.stopAllWaitingDownloads()
+        downloads.setRunningOnlyWait(waitForRunningDownloadsOnly)
 
         downloadMonitorJob = coroutineScope.launch {
             try {
-                withContext(Dispatchers.IO) {
-                    while (downloads.unfinishedDownloads() > 0) {
-                        ensureActive()
-                        delay(1_000.milliseconds)
-                    }
-                }
+                downloads.awaitWorkFinished(waitForRunningDownloadsOnly)
 
                 applicationCanTerminate = true
                 dispose()
@@ -153,8 +143,9 @@ class DialogBeenden(
     }
 
     override fun dispose() {
+        if (!applicationCanTerminate) downloads.setRunningOnlyWait(false)
         cancelDownloadMonitoring()
-        job.cancel()
+        coroutineScope.cancel()
         super.dispose()
     }
 

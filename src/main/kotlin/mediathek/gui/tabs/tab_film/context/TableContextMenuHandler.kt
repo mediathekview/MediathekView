@@ -18,10 +18,7 @@
 
 package mediathek.gui.tabs.tab_film.context
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.swing.Swing
+import mediathek.swing.swingCoroutineScope
 import mediathek.controller.starter.DownloadServices
 import mediathek.daten.DatenFilm
 import mediathek.daten.DatenPset
@@ -39,11 +36,11 @@ import mediathek.gui.tabs.tab_film.table.FilmTableButtonClickHandler
 import mediathek.tool.GuiFunktionenProgramme
 import mediathek.tool.ProgramSetExporter
 import mediathek.tool.ReplacementRules
-import java.awt.Point
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.JFrame
 import javax.swing.JTable
+import javax.swing.JPopupMenu
 
 /**
  * Implements the context menu for tab film.
@@ -72,7 +69,7 @@ class TableContextMenuHandler(
         fun actions(): FilmUiActions
     }
 
-    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val uiScope = swingCoroutineScope()
     private val filmTableButtonClickHandler = FilmTableButtonClickHandler(host, host.downloads())
     private val createAboAction = CreateNewAboAction(
         host.programSets(),
@@ -92,7 +89,7 @@ class TableContextMenuHandler(
             }
         },
     )
-    private val filmAboAndBlacklistContextActions = FilmAboAndBlacklistContextActions(
+    private fun aboActions(target: () -> DatenFilm?) = FilmAboAndBlacklistContextActions(
         host,
         host.abos(),
         host.blacklist(),
@@ -104,7 +101,7 @@ class TableContextMenuHandler(
                 filmTitel = if (withTitle) film.title else "",
             )
         },
-        this::selectedFilmAtPopupPoint,
+        target,
     )
     private val filmWatchlistContextActions = FilmWatchlistContextActions(host.watchlist())
     private val jDownloadHelper = JDownloadHelper(host.ownerFrame())
@@ -112,91 +109,26 @@ class TableContextMenuHandler(
     private val filmSpecificContextMenuBuilder = FilmSpecificContextMenuBuilder(host, jDownloadHelper, pyLoadHelper)
     private val filmFileAndDuplicateContextActions =
         FilmFileAndDuplicateContextActions(host, host.filmCatalog(), host.blacklist(), uiScope)
-    private val filmPrintAndHistoryContextActions =
-        FilmPrintAndHistoryContextActions(host, this::selectedFilmAtPopupPoint)
-    private val contextMenuBuilder = FilmContextMenuBuilder(
-        host,
-        host.programSets(),
-        filmAboAndBlacklistContextActions,
-        filmWatchlistContextActions,
-        filmSpecificContextMenuBuilder,
-        filmPrintAndHistoryContextActions::addActions,
-        filmFileAndDuplicateContextActions::addActions,
+    private val gestures = FilmTableGestures(
+        host.table(), host::getFilm, filmTableButtonClickHandler::isButtonColumn,
+        filmTableButtonClickHandler::handleButtonClick, ::createPopup,
     )
-    private var popupPoint: Point? = null
-    private var pressedButtonCell: ButtonCell? = null
+
+    private fun createPopup(film: DatenFilm, target: () -> DatenFilm?): JPopupMenu =
+        FilmContextMenuBuilder(
+            host,
+            host.programSets(),
+            aboActions(target),
+            filmWatchlistContextActions,
+            filmSpecificContextMenuBuilder,
+            FilmPrintAndHistoryContextActions(host, target)::addActions,
+            filmFileAndDuplicateContextActions::addActions,
+        ).createContextMenu(film)
 
     override fun mouseClicked(event: MouseEvent) {
-        if (event.button == MouseEvent.BUTTON1) {
-            if (event.clickCount > 1) {
-                host.showFilmInfo()
-            }
-        }
+        if (event.button == MouseEvent.BUTTON1 && event.clickCount > 1) host.showFilmInfo()
     }
 
-    override fun mousePressed(event: MouseEvent) {
-        if (event.isPopupTrigger) {
-            pressedButtonCell = null
-            showMenu(event)
-            return
-        }
-
-        pressedButtonCell = event.buttonCell()
-    }
-
-    override fun mouseReleased(event: MouseEvent) {
-        if (event.isPopupTrigger) {
-            pressedButtonCell = null
-            showMenu(event)
-            return
-        }
-
-        val buttonCell = pressedButtonCell
-        pressedButtonCell = null
-        if (buttonCell != null && buttonCell == event.buttonCell()) {
-            filmTableButtonClickHandler.handleButtonClick(buttonCell.row, buttonCell.column)
-        }
-    }
-
-    private fun showMenu(event: MouseEvent) {
-        popupPoint = event.point
-        val point = popupPoint ?: return
-        val row = host.table().rowAtPoint(point)
-        if (row < 0) {
-            return
-        }
-        host.table().setRowSelectionInterval(row, row)
-
-        val popupMenu = contextMenuBuilder.createContextMenu(host.getFilm(row))
-        popupMenu.show(event.component, event.x, event.y)
-    }
-
-    private fun selectedFilmAtPopupPoint(): DatenFilm? {
-        val point = popupPoint ?: return null
-        val row = host.table().rowAtPoint(point)
-        if (row == -1) {
-            return null
-        }
-        return host.getFilm(row)
-    }
-
-    private fun MouseEvent.buttonCell(): ButtonCell? {
-        if (button != MouseEvent.BUTTON1 || clickCount != 1) {
-            return null
-        }
-
-        val row = host.table().rowAtPoint(point)
-        if (row < 0) {
-            return null
-        }
-
-        val column = host.table().columnAtPoint(point)
-        return if (filmTableButtonClickHandler.isButtonColumn(column)) {
-            ButtonCell(row, column)
-        } else {
-            null
-        }
-    }
-
-    private data class ButtonCell(val row: Int, val column: Int)
+    override fun mousePressed(event: MouseEvent) = gestures.press(event)
+    override fun mouseReleased(event: MouseEvent) = gestures.release(event)
 }

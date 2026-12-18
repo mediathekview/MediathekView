@@ -31,9 +31,11 @@ import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.IoXmlSchreiben
 import mediathek.controller.SenderFilmlistLoadApprover
 import mediathek.controller.history.SeenHistoryController
+import mediathek.controller.starter.DownloadStartActions
 import mediathek.controller.history.SeenHistoryMigrator
 import mediathek.daten.IndexedFilmList
 import mediathek.daten.abo.AboServices
+import mediathek.gui.bookmark.finishHistoryAndBookmarks
 import mediathek.gui.dialog.DialogStarteinstellungen
 import mediathek.gui.tabs.tab_film.filter.FilmLengthSlider
 import mediathek.logging.JavaUtilLoggingConfiguration
@@ -109,7 +111,6 @@ object Main {
                 daten.filmCatalog,
                 daten.filmListLoader,
                 daten.abos,
-                daten.bookmarks,
                 daten.configurationPersistence,
             )
             CliShutdownSignal.install(downloadAndQuitRunner::requestShutdown).use {
@@ -123,15 +124,30 @@ object Main {
                     daten.bookmarks.loadFromFile()
                     daten.watchlist.load()
                 }
+                val historySaved: Boolean
+                val downloadsFinished: Boolean
                 val exitCode = try {
                     downloadAndQuitRunner.run()
                 } finally {
+                    DownloadStartActions.stopAdmission()
                     daten.watchlist.close()
                     daten.downloads.shutdown()
+                    try {
+                        if (downloadAndQuitRunner.batchCompleted) downloadAndQuitRunner.drainCompletedBatch()
+                    } finally {
+                        daten.downloads.requestStopForShutdown()
+                        downloadsFinished = daten.downloads.awaitShutdownCleanup()
+                    }
+                    historySaved = if (downloadAndQuitRunner.saveBookmarksOnShutdown) {
+                        finishHistoryAndBookmarks(daten.bookmarks::finishAndSave)
+                    } else {
+                        DownloadStartActions.finishSeenHistory()
+                    }
+                    if (!historySaved) logger.error("CLI shutdown with incomplete seen history or bookmarks")
                     SeenHistoryController.closeSharedStore()
                     ApplicationConfiguration.getInstance().writeConfiguration()
                 }
-                exitProcess(exitCode)
+                exitProcess(downloadAndQuitRunner.finalExitCode(exitCode, historySaved && downloadsFinished))
             }
         }
 

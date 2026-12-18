@@ -15,15 +15,45 @@ import ca.odell.glazedlists.gui.TableFormat
 import ca.odell.glazedlists.swing.AdvancedTableModel
 import kotlinx.coroutines.*
 import kotlinx.coroutines.swing.Swing
+import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
+import mediathek.daten.ListeFilme
+import mediathek.gui.messages.history.FilmSeenStateChangedEvent
 import java.util.*
 import java.util.concurrent.atomic.AtomicLong
+import mediathek.swing.SwingDispatch
 import javax.swing.DefaultListSelectionModel
 import javax.swing.JTable
 import javax.swing.ListSelectionModel
 import javax.swing.SwingUtilities
 import javax.swing.table.AbstractTableModel
 import javax.swing.table.DefaultTableModel
+
+internal const val PENDING_FILM_REMOVALS = "mediathek.pendingFilmRemovals"
+
+// History is keyed by URL, including marks made through a different film instance.
+internal class PendingRemoval(val films: FilmRemovals)
+
+internal class FilmRemovals {
+    private val identities = Collections.newSetFromMap(IdentityHashMap<DatenFilm, Boolean>())
+    private val urls = mutableSetOf<String>()
+
+    fun addAll(films: Collection<DatenFilm>) {
+        for (film in films) {
+            identities.add(film)
+            film.storedNormalQualityUrl.takeIf { it.isNotBlank() }?.let(urls::add)
+        }
+    }
+
+    operator fun contains(film: DatenFilm) = film in identities || film.storedNormalQualityUrl in urls
+
+    fun isEmpty() = identities.isEmpty()
+
+    fun clear() {
+        identities.clear()
+        urls.clear()
+    }
+}
 
 /** Non-suspending row and selection operations are confined to the Swing EDT. */
 interface FilmTableModelBinding {
@@ -32,9 +62,9 @@ interface FilmTableModelBinding {
 
     fun filmAtViewRow(viewRow: Int): DatenFilm?
     fun selectedFilms(): List<DatenFilm>
-    suspend fun replaceFilms(films: Collection<DatenFilm>)
+    suspend fun replaceFilms(films: Collection<DatenFilm>, historyRevision: Int? = null)
     fun removeFilms(films: Collection<DatenFilm>): Boolean
-    fun repaintVisibleRows()
+    suspend fun refreshSeenState(event: FilmSeenStateChangedEvent)
     fun dispose()
 }
 
@@ -48,7 +78,9 @@ class FilmTableBinding(
     private val modelScope = CoroutineScope(SupervisorJob() + modelDispatcher)
     private val updateGeneration = AtomicLong()
     private var sourceFilms: List<DatenFilm> = emptyList()
-    private val excludedFilms = Collections.newSetFromMap(IdentityHashMap<DatenFilm, Boolean>())
+    // A mouse release can precede the worker publishing an accepted removal.
+    private val pendingRemovals = FilmRemovals()
+    private val excludedFilms = FilmRemovals()
 
     @Volatile
     private var disposed = false
@@ -62,7 +94,7 @@ class FilmTableBinding(
         table.model = tableModel
         selectionModel.selectionMode = ListSelectionModel.MULTIPLE_INTERVAL_SELECTION
         table.selectionModel = selectionModel
-        sorting = FilmTableSortController(table, tableFormat, ::scheduleResort)
+        sorting = FilmTableSortController(table, tableFormat) { scheduleModelUpdate() }
     }
 
     override val rowCount: Int
@@ -84,12 +116,11 @@ class FilmTableBinding(
             .toList()
     }
 
-    override suspend fun replaceFilms(films: Collection<DatenFilm>) {
+    override suspend fun replaceFilms(films: Collection<DatenFilm>, historyRevision: Int?) {
         if (disposed) {
             return
         }
 
-        val replacement = films as? List<DatenFilm> ?: films.toList()
         val selection = withContext(Dispatchers.Swing) { captureSelection() }
         val requestedGeneration = updateGeneration.incrementAndGet()
         var selectionRows = IntArray(0)
@@ -99,7 +130,11 @@ class FilmTableBinding(
                 return@withContext
             }
             excludedFilms.clear()
-            sourceFilms = replacement
+            sourceFilms = when (films) {
+                is ListeFilme -> films.snapshot()
+                is List<DatenFilm> -> films
+                else -> films.toList()
+            }
             displayedFilms = prepareDisplayedFilms()
             if (disposed || requestedGeneration != updateGeneration.get()) {
                 return@withContext
@@ -107,8 +142,10 @@ class FilmTableBinding(
             selectionRows = findSelectedRows(displayedFilms, selection)
         }
         withContext(Dispatchers.Swing) {
-            if (!disposed && requestedGeneration == updateGeneration.get()) {
-                tableModel.replaceElements(displayedFilms)
+            if (!disposed && requestedGeneration == updateGeneration.get() &&
+                (historyRevision == null || historyRevision == FilmSeenHistoryController.revision)
+            ) {
+                publishRows(displayedFilms)
                 restoreSelection(selection, selectionRows)
             }
         }
@@ -121,30 +158,36 @@ class FilmTableBinding(
         }
 
         val filmsToRemove = films.toList()
-        val selection = captureSelection()
-        val requestedGeneration = updateGeneration.incrementAndGet()
-        modelScope.launch {
-            excludedFilms.addAll(filmsToRemove)
-            val displayedFilms = prepareDisplayedFilms()
-            if (disposed || requestedGeneration != updateGeneration.get()) {
-                return@launch
-            }
-            val selectionRows = findSelectedRows(displayedFilms, selection)
-            withContext(Dispatchers.Swing) {
-                if (!disposed && requestedGeneration == updateGeneration.get()) {
-                    tableModel.replaceElements(displayedFilms)
-                    restoreSelection(selection, selectionRows)
-                }
-            }
-        }
+        pendingRemovals.addAll(filmsToRemove)
+        table.putClientProperty(PENDING_FILM_REMOVALS, PendingRemoval(pendingRemovals))
+        scheduleModelUpdate(filmsToRemove)
         return true
     }
 
-    override fun repaintVisibleRows() {
+    private fun publishRows(films: List<DatenFilm>) {
+        pendingRemovals.clear()
+        table.putClientProperty(PENDING_FILM_REMOVALS, null)
+        tableModel.replaceElements(films)
+    }
+
+    override suspend fun refreshSeenState(event: FilmSeenStateChangedEvent) {
         checkEdt()
-        if (!disposed) {
-            table.repaint()
+        if (disposed) return
+        val displayed = tableModel.elements
+        // The event may refer to a bookmark or an earlier catalog. Update other
+        // occurrences without filtering again or moving the selection.
+        withContext(modelDispatcher) {
+            val keys = event.films.mapTo(hashSetOf()) { it.storedNormalQualityUrl }
+            fun update(rows: List<DatenFilm>) {
+                val matches = rows.filter { it.storedNormalQualityUrl in keys }
+                FilmSeenHistoryController.applyCommittedState(event.seen, matches, event.revision)
+            }
+            update(displayed)
+            // A replacement may have finished preparing on this dispatcher while
+            // the EDT still showed the previous objects.
+            if (sourceFilms !== displayed) update(sourceFilms)
         }
+        if (!disposed) table.repaint()
     }
 
     override fun dispose() {
@@ -154,7 +197,9 @@ class FilmTableBinding(
         disposed = true
         updateGeneration.incrementAndGet()
         modelScope.cancel()
-        runOnEdtAndWait {
+        SwingDispatch.runAndWait("Dispose film table") {
+            pendingRemovals.clear()
+            table.putClientProperty(PENDING_FILM_REMOVALS, null)
             sorting.dispose()
             table.clearSelection()
             table.selectionModel = DefaultListSelectionModel()
@@ -197,13 +242,15 @@ class FilmTableBinding(
         }
     }
 
-    private fun scheduleResort() {
+    private fun scheduleModelUpdate(filmsToExclude: List<DatenFilm> = emptyList()) {
         if (disposed) {
             return
         }
         val selection = captureSelection()
         val requestedGeneration = updateGeneration.incrementAndGet()
         modelScope.launch {
+            // A superseding sort must still observe prior removals on the model dispatcher.
+            if (filmsToExclude.isNotEmpty()) excludedFilms.addAll(filmsToExclude)
             val displayedFilms = prepareDisplayedFilms()
             if (disposed || requestedGeneration != updateGeneration.get()) {
                 return@launch
@@ -211,7 +258,7 @@ class FilmTableBinding(
             val selectionRows = findSelectedRows(displayedFilms, selection)
             withContext(Dispatchers.Swing) {
                 if (!disposed && requestedGeneration == updateGeneration.get()) {
-                    tableModel.replaceElements(displayedFilms)
+                    publishRows(displayedFilms)
                     restoreSelection(selection, selectionRows)
                 }
             }
@@ -280,14 +327,6 @@ class FilmTableBinding(
                 storedNormalQualityUrl == identity.storedNormalQualityUrl &&
                 storedWebsiteUrl == identity.storedWebsiteUrl
 
-    private fun runOnEdtAndWait(action: () -> Unit) {
-        if (SwingUtilities.isEventDispatchThread()) {
-            action()
-        } else {
-            SwingUtilities.invokeAndWait(action)
-        }
-    }
-
     private fun checkEdt() {
         check(SwingUtilities.isEventDispatchThread()) { "Film table access must run on the Swing EDT" }
     }
@@ -300,7 +339,8 @@ class FilmTableBinding(
     private class SnapshotFilmTableModel(
         private var format: AdvancedTableFormat<DatenFilm>,
     ) : AbstractTableModel(), AdvancedTableModel<DatenFilm> {
-        private var elements: List<DatenFilm> = emptyList()
+        var elements: List<DatenFilm> = emptyList()
+            private set
 
         override var tableFormat: TableFormat<in DatenFilm>
             get() = format

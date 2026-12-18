@@ -74,12 +74,13 @@ class GuiDownloads(
 ) : JPanel() {
     val startAllDownloadsAction = StartAllDownloadsAction(this)
     val startAllDownloadsTimedAction = StartAllDownloadsTimedAction(this)
-    val stopAllDownloadsAction = StopAllDownloadsAction(this)
-    val stopAllWaitingDownloadsAction = StopAllWaitingDownloadsAction(this)
+    private val stops = DownloadStopActions(downloads, { tabelle }, ::getSelDownloads, ::reloadTable)
+    val stopAllDownloadsAction = stops.all
+    val stopAllWaitingDownloadsAction = stops.waiting
     val refreshDownloadListAction = RefreshDownloadListAction(this)
     val cleanupDownloadListAction = CleanupDownloadListAction(this)
     val playDownloadAction = PlayDownloadAction(this)
-    val stopDownloadsAction = StopDownloadsAction(this)
+    val stopDownloadsAction = stops.selected
     val startDownloadsAction = StartDownloadsAction(this)
     val deferDownloadsAction = DeferDownloadsAction(this)
     val advanceDownloadsAction = AdvanceDownloadsAction(this)
@@ -698,43 +699,29 @@ class GuiDownloads(
 
         val allDownloads = tabelle.downloadsInView()
         downloads.reorderQueueToMatch(allDownloads)
-        val downloadsToCancel = ArrayList<DatenDownload>()
-        val downloadsToStart = ArrayList<DatenDownload>()
-
-        for (download in allDownloads) {
-            val start = download.runtime.runState
-            if (start != null) {
-                if (start.status == StartStatus.RUNNING) {
-                    continue
-                }
-                if (start.status > StartStatus.RUNNING) {
-                    val reply = createDismissableMessageDialog(
+        downloads.ScheduledStarts(allDownloads).use { schedule ->
+            val selected = schedule.requests.filter { request ->
+                val start = request.previous
+                when {
+                    start == null -> true
+                    start.isBeforeFinished -> false
+                    else -> createDismissableMessageDialog(
                         ownerFrame,
                         "Fertiger Download",
-                        "Film nochmal starten?  ==> " + download.title,
+                        "Film nochmal starten?  ==> " + request.download.title,
                         JOptionPane.YES_NO_OPTION,
                         JOptionPane.NO_OPTION,
                         10.seconds,
                         JOptionPane.QUESTION_MESSAGE,
-                    )
-                    if (reply != JOptionPane.YES_OPTION) {
-                        continue
-                    }
-                    downloadsToCancel.add(download)
-                    if (download.isFromAbo) {
-                        abos.historyController.removeUrl(download.historyUrl)
-                    }
+                    ) == JOptionPane.YES_OPTION
                 }
             }
-            downloadsToStart.add(download)
-        }
-
-        downloads.cancelDownloads(downloadsToCancel)
-
-        val dialogBeenden = DialogBeendenZeit(ownerFrame, downloads, downloadsToStart)
-        dialogBeenden.isVisible = true
-        if (dialogBeenden.applicationCanTerminate()) {
-            val _ = quitApplication(dialogBeenden.isShutdownRequested())
+            (schedule.requests - selected.toSet()).forEach(schedule::release)
+            val dialog = DialogBeendenZeit(ownerFrame, downloads, selected)
+            dialog.isVisible = true
+            if (dialog.applicationCanTerminate()) {
+                val _ = quitApplication(dialog.isShutdownRequested())
+            }
         }
 
         reloadTable()
@@ -746,91 +733,68 @@ class GuiDownloads(
         restartFinishedDownloads: Boolean,
         skipManualDownloads: Boolean,
     ) {
-        val downloadsToCancel = ArrayList<DatenDownload>()
-        val downloadsToStart = ArrayList<DatenDownload>()
+        val downloadsToStart = ArrayList<DownloadStartRequest>()
 
         if (tabelle.rowCount == 0) {
             return
         }
 
-        val selectedDownloads = if (processAllDownloads) tabelle.downloadsInView() else getSelDownloads()
-        if (starten && processAllDownloads) {
-            downloads.reorderQueueToMatch(selectedDownloads)
-        }
-
         if (!starten) {
-            downloads.delayNewStarts()
+            stops.stop(processAllDownloads)
+            return
         }
+        val selectedDownloads = if (processAllDownloads) tabelle.downloadsInView() else getSelDownloads()
+        if (processAllDownloads) downloads.reorderQueueToMatch(selectedDownloads)
 
         var answer = -1
         for (download in selectedDownloads) {
-            val start = download.runtime.runState
-            if (starten) {
-                if (start != null) {
-                    if (start.status == StartStatus.RUNNING ||
-                        !restartFinishedDownloads && start.status > StartStatus.RUNNING
-                    ) {
+            val request = DownloadStartRequest(download)
+            val start = request.previous
+            if (start != null) {
+                if (start.status == StartStatus.RUNNING ||
+                    !restartFinishedDownloads && start.status > StartStatus.RUNNING
+                ) {
+                    continue
+                }
+                if (start.status > StartStatus.RUNNING) {
+                    if (answer == -1) {
+                        val text = if (selectedDownloads.size > 1) {
+                            "Es sind bereits fertige Filme dabei,\n" +
+                                "diese nochmal starten?"
+                        } else {
+                            "Film nochmal starten?  ==> " + download.title
+                        }
+                        answer = createDismissableMessageDialog(
+                            ownerFrame,
+                            "Fertiger Download",
+                            text,
+                            JOptionPane.YES_NO_CANCEL_OPTION,
+                            JOptionPane.NO_OPTION,
+                            10.seconds,
+                            JOptionPane.QUESTION_MESSAGE,
+                        )
+                    }
+                    if (answer == JOptionPane.CANCEL_OPTION) {
+                        return
+                    }
+                    if (answer == JOptionPane.NO_OPTION) {
                         continue
                     }
-                    if (start.status > StartStatus.RUNNING) {
-                        if (answer == -1) {
-                            val text = if (selectedDownloads.size > 1) {
-                                "Es sind bereits fertige Filme dabei,\n" +
-                                    "diese nochmal starten?"
-                            } else {
-                                "Film nochmal starten?  ==> " + download.title
-                            }
-                            answer = createDismissableMessageDialog(
-                                ownerFrame,
-                                "Fertiger Download",
-                                text,
-                                JOptionPane.YES_NO_CANCEL_OPTION,
-                                JOptionPane.NO_OPTION,
-                                10.seconds,
-                                JOptionPane.QUESTION_MESSAGE,
-                            )
-                        }
-                        if (answer == JOptionPane.CANCEL_OPTION) {
-                            return
-                        }
-                        if (answer == JOptionPane.NO_OPTION) {
-                            continue
-                        }
-                        downloadsToCancel.add(download)
-                        if (download.isFromAbo) {
-                            abos.historyController.removeUrl(download.historyUrl)
-                        }
-                    }
                 }
-                downloadsToStart.add(download)
-            } else if (start != null && start.status <= StartStatus.RUNNING) {
-                downloadsToCancel.add(download)
             }
+            downloadsToStart.add(request)
         }
-
-        downloads.cancelDownloads(downloadsToCancel)
 
         if (skipManualDownloads) {
-            downloadsToStart.removeIf { download -> !download.isFromAbo || download.isAutomaticStartBlockedByAbo }
+            downloadsToStart.removeIf { !it.download.isFromAbo || it.download.isAutomaticStartBlockedByAbo }
         }
 
-        if (starten) {
-            DownloadStartActions.startAll(downloadsToStart)
-        }
+        downloads.startFromGui(downloadsToStart)
 
         reloadTable()
     }
 
-    fun stopAllWaitingDownloads() {
-        val downloadsToStop = ArrayList<DatenDownload>()
-        for (datenDownload in tabelle.downloadsInView()) {
-            val start = datenDownload.runtime.runState
-            if (start != null && start.status < StartStatus.RUNNING) {
-                downloadsToStop.add(datenDownload)
-            }
-        }
-        downloads.cancelDownloads(downloadsToStop)
-    }
+    fun stopAllWaitingDownloads() = stops.stopWaiting()
 
     private fun updateFilmData() {
         if (!isShowing) {
@@ -915,4 +879,25 @@ class GuiDownloads(
         private const val ACTION_MAP_KEY_START_DOWNLOAD = "dl_start"
         private val logger = LogManager.getLogger(GuiDownloads::class.java)
     }
+}
+
+internal class DownloadStopActions(
+    private val downloads: DownloadServices,
+    private val table: () -> DownloadsTable,
+    private val selection: () -> List<DatenDownload>,
+    private val reload: () -> Unit,
+) {
+    val selected = StopDownloadsAction { stop(false) }
+    val all = StopAllDownloadsAction { stop(true) }
+    val waiting = StopAllWaitingDownloadsAction(::stopWaiting)
+
+    fun stop(processAll: Boolean) {
+        if (table().rowCount == 0) return
+        val targets = if (processAll) table().downloadsInView() else selection()
+        downloads.delayNewStarts()
+        downloads.stopFromGui(targets)
+        reload()
+    }
+
+    fun stopWaiting() = downloads.stopFromGui(table().downloadsInView(), waitingOnly = true)
 }

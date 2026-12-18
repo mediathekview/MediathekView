@@ -261,6 +261,7 @@ class DatenFilm private constructor(
         get() = hasFlag(FLAG_SEEN_HISTORY)
         set(value) = setFlag(FLAG_SEEN_HISTORY, value)
 
+    @Volatile
     var seenHistoryAnnotationEpoch: Int = 0
 
     var isAudioVersion: Boolean

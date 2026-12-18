@@ -18,15 +18,8 @@
 
 package mediathek.gui.tabs.actions
 
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
-import mediathek.gui.messages.history.FilmSeenStateChangedEvent
-import mediathek.tool.MessageBus
-import org.apache.logging.log4j.LogManager
 import java.awt.event.ActionEvent
 import java.awt.event.KeyEvent
 import javax.swing.AbstractAction
@@ -79,50 +72,6 @@ fun hasBeenSeenInHistory(film: DatenFilm): Boolean =
     film.isSeenInHistory
 
 internal object FilmSeenHistoryActionRunner {
-    private val logger = LogManager.getLogger()
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-
-    fun markSeen(films: List<DatenFilm>) {
-        submit(films, seen = true)
-    }
-
-    fun markUnseen(films: List<DatenFilm>) {
-        submit(films, seen = false)
-    }
-
-    private fun submit(films: List<DatenFilm>, seen: Boolean) {
-        val selectedFilms = films.toList()
-        if (selectedFilms.isEmpty()) {
-            return
-        }
-
-        publishSeenState(seen, selectedFilms)
-        scope.launch {
-            runCatching {
-                FilmSeenHistoryController().use { controller ->
-                    if (seen) {
-                        controller.markSeen(
-                            selectedFilms,
-                            updatePreparedState = false,
-                            publishEvent = false,
-                        )
-                    } else {
-                        controller.markUnseen(
-                            selectedFilms,
-                            updatePreparedState = false,
-                            publishEvent = false,
-                        )
-                    }
-                }
-            }.onFailure { ex ->
-                logger.error("Failed to update film seen history", ex)
-                publishSeenState(!seen, selectedFilms)
-            }
-        }
-    }
-
-    private fun publishSeenState(seen: Boolean, films: List<DatenFilm>) {
-        FilmSeenHistoryController.updatePreparedSeenState(seen, films)
-        MessageBus.messageBus.publishAsync(FilmSeenStateChangedEvent(seen, films))
-    }
+    fun markSeen(films: List<DatenFilm>) = FilmSeenHistoryController.writer.mark(films, true)
+    fun markUnseen(films: List<DatenFilm>) = FilmSeenHistoryController.writer.mark(films, false)
 }

@@ -4,7 +4,6 @@ import mediathek.config.Konstanten
 import mediathek.config.application.ApplicationConfiguration
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
-import mediathek.daten.FilmResolution
 import mediathek.tool.SwingErrorDialog
 import mediathek.tool.http.MVHttpClient
 import okhttp3.Credentials
@@ -16,7 +15,6 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import org.apache.logging.log4j.LogManager
 import java.awt.Component
 import javax.swing.JMenu
-import javax.swing.JMenuItem
 import javax.swing.JOptionPane
 import javax.swing.JPopupMenu
 import kotlin.time.Duration.Companion.milliseconds
@@ -25,7 +23,6 @@ import kotlin.time.toJavaDuration
 class PyLoadHelper(
     private val owner: Component,
 ) {
-    private val historyController = FilmSeenHistoryController()
 
     private fun downloadUrl(url: HttpUrl, film: DatenFilm) {
         val config = ApplicationConfiguration.getInstance()
@@ -73,7 +70,7 @@ class PyLoadHelper(
 
             client.newCall(request).execute().use {
                 if (it.isSuccessful) {
-                    historyController.markSeen(film)
+                    FilmSeenHistoryController.markSeen(film)
                 } else {
                     throw RuntimeException("pyLoad HTTP ${it.code}")
                 }
@@ -100,24 +97,7 @@ class PyLoadHelper(
 
         val mJD = JMenu("Mit pyLoad herunterladen")
         mJD.isEnabled = pyLoadConfigured
-        val uNormal = film.urlNormalQuality.toHttpUrl()
-        val uHq = film.getUrlFuerAufloesung(FilmResolution.Enum.HIGH_QUALITY).toHttpUrl()
-        val uLow = film.getUrlFuerAufloesung(FilmResolution.Enum.LOW).toHttpUrl()
-
-        if (film.isHighQuality) {
-            val miHq = JMenuItem("in bester Qualität")
-            miHq.addActionListener { downloadUrl(uHq, film) }
-            mJD.add(miHq)
-        }
-        val miNormal = JMenuItem("in normaler Qualität")
-        miNormal.addActionListener { downloadUrl(uNormal, film) }
-        mJD.add(miNormal)
-
-        if (uLow !== uNormal) {
-            val miLow = JMenuItem("in niedriger Qualität")
-            miLow.addActionListener { downloadUrl(uLow, film) }
-            mJD.add(miLow)
-        }
+        mJD.addFilmQualities(film, ::downloadUrl)
         jPopupMenu.add(mJD)
     }
 

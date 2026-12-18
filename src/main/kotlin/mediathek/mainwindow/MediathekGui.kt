@@ -75,7 +75,6 @@ open class MediathekGui private constructor(
     private val afterMenusInitialized: (MainWindowQuitHost) -> Unit,
 ) : JFrame(),
     FilmBookmarkHost,
-    DownloadControlHost,
     ProgramUpdateHost,
     TrayHost,
     SettingsDialogHost,
@@ -216,7 +215,6 @@ open class MediathekGui private constructor(
         daten.downloads,
         daten.bookmarks,
         daten.configurationPersistence,
-        this,
         dialogCoordinator,
         tabRegistry,
         computerShutdown,
@@ -478,10 +476,6 @@ open class MediathekGui private constructor(
 
     override fun repaintFilmTab() {
         runOnEventDispatchThread { tabs().films.repaint() }
-    }
-
-    override fun stopAllWaitingDownloads() {
-        runOnEventDispatchThread { tabs().downloads.stopAllWaitingDownloads() }
     }
 
     private fun setSelectedListItemsCount(count: Long) {

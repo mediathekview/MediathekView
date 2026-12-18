@@ -49,7 +49,7 @@ object SubtitleExportService {
             }
         }
 
-    private fun doDownloadAndExport(
+    internal fun doDownloadAndExport(
         subtitleUrl: String,
         selectedFilePath: Path,
         filmDuration: Duration?,
@@ -288,6 +288,9 @@ object SubtitleExportService {
         val path: Path,
         val content: String,
     )
+
+    internal fun possibleTargets(base: Path): List<Path> =
+        SubtitleArtifact.entries.map { PathExtensions.withExtension(base, it.extension) }
 
     private enum class SubtitleArtifact(
         val displayName: String,

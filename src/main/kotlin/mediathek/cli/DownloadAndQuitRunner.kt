@@ -18,13 +18,17 @@
 
 package mediathek.cli
 
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.future.asDeferred
+import kotlinx.coroutines.selects.select
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.time.Duration
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import mediathek.config.DatenConfigurationPersistence
 import mediathek.config.StandardLocations
 import mediathek.config.application.ApplicationConfiguration
-import mediathek.controller.history.SeenHistoryController
 import mediathek.controller.starter.DownloadLifecycleActions
 import mediathek.controller.starter.DownloadServices
 import mediathek.controller.starter.DownloadStartActions
@@ -36,7 +40,6 @@ import mediathek.filmlisten.FilmListLoadCoordinator
 import mediathek.filmlisten.FilmListLoadListener
 import mediathek.filmlisten.FilmListLoadProgress
 import mediathek.filmlisten.reader.FilmListReader
-import mediathek.gui.bookmark.BookmarkServices
 import mediathek.tool.BandwidthFormatter
 import mediathek.tool.FileSize
 import org.apache.logging.log4j.LogManager
@@ -49,11 +52,26 @@ class DownloadAndQuitRunner(
     private val filmCatalog: FilmCatalog,
     private val filmListLoader: FilmListLoadCoordinator,
     private val abos: AboServices,
-    private val bookmarks: BookmarkServices,
     private val configurationPersistence: DatenConfigurationPersistence,
 ) {
     private val logger = LogManager.getLogger()
     private val shutdownRequested = AtomicBoolean(false)
+    private val interruptDrain = CompletableDeferred<Unit>()
+    internal var batchCompleted = false
+        private set
+
+    // Called after scheduler shutdown so no new worker can miss the snapshot.
+    internal suspend fun drainCompletedBatch(timeout: Duration = 30.seconds) {
+        if (shutdownRequested.get()) return
+        val pending = downloads.pendingFinalizations().asDeferred()
+        val completed = withTimeoutOrNull(timeout) {
+            select<Unit> {
+                pending.onAwait {}
+                interruptDrain.onAwait {}
+            }
+        }
+        if (completed == null) logger.warn("Timed out waiting for download finalization")
+    }
 
     @Volatile
     private var activeDownloads: List<DatenDownload> = emptyList()
@@ -68,13 +86,23 @@ class DownloadAndQuitRunner(
         }
     }
 
-    fun requestShutdown(): Boolean {
+    internal fun finalExitCode(batchResult: Int, historySaved: Boolean): Int = when {
+        shutdownRequested.get() -> INTERRUPTED_EXIT_CODE
+        !historySaved && batchResult == 0 -> 1
+        else -> batchResult
+    }
+
+    fun requestShutdown(): Boolean = requestShutdown(DownloadStartActions::stopAdmission)
+
+    internal fun requestShutdown(stopAdmission: () -> Unit): Boolean {
         if (!shutdownRequested.compareAndSet(false, true)) {
             logger.info("CLI shutdown is already in progress.")
             return false
         }
 
+        interruptDrain.complete(Unit)
         logger.info("Ctrl-C received. Stopping CLI download mode gracefully...")
+        stopAdmission()
         stopDownloads(activeDownloads)
         return true
     }
@@ -118,6 +146,7 @@ class DownloadAndQuitRunner(
             stopDownloads(downloadsToStart)
         }
         val failedDownloads = monitorDownloads(downloadsToStart)
+        batchCompleted = !shutdownRequested.get()
 
         persistState()
 
@@ -221,7 +250,7 @@ class DownloadAndQuitRunner(
         }
     }
 
-    private suspend fun monitorDownloads(downloads: List<DatenDownload>): Int {
+    internal suspend fun monitorDownloads(downloads: List<DatenDownload>): Int {
         var lastSummary = ""
         while (true) {
             val trackedDownloads = downloads.filter { it.runtime.runState != null }
@@ -230,7 +259,10 @@ class DownloadAndQuitRunner(
             val waiting = trackedDownloads.count { it.runtime.runState?.status == StartStatus.INITIALIZED }
             val runningDownloads = trackedDownloads.filter { it.runtime.runState?.status == StartStatus.RUNNING }
             val finished = trackedDownloads.count { it.runtime.runState?.status == StartStatus.FINISHED }
-            val errors = trackedDownloads.count { it.runtime.runState?.status == StartStatus.ERROR && !it.isInterrupted }
+            // The persisted flag can belong to a previous execution that never resumed.
+            val errors = trackedDownloads.count { download ->
+                download.runtime.runState?.let { it.isError && !it.stoppen } == true
+            }
             val unfinished = waiting + runningDownloads.size
             val averageProgress = if (runningDownloads.isEmpty()) {
                 0
@@ -281,7 +313,7 @@ class DownloadAndQuitRunner(
             }
 
             if (unfinished == 0) {
-                return errors
+                this.downloads.finishCliBatchIfIdle(downloads)?.let { return it }
             }
 
             delay(1.seconds)
@@ -301,13 +333,7 @@ class DownloadAndQuitRunner(
                 continue
             }
 
-            if (start.status < StartStatus.FINISHED) {
-                start.requestStop()
-                DownloadLifecycleActions.markInterrupted(download)
-                if (start.status == StartStatus.INITIALIZED) {
-                    DownloadLifecycleActions.reset(download)
-                }
-            }
+            DownloadLifecycleActions.cancelIfCurrent(download, start, shutdown = true)
         }
     }
 
@@ -315,14 +341,14 @@ class DownloadAndQuitRunner(
         downloads.forEach(DownloadLifecycleActions::markInterrupted)
     }
 
+    internal var saveBookmarksOnShutdown = false
+        private set
+
     private fun persistState() {
         logger.info("Persisting download and configuration state...")
         downloads.cleanupFinishedDownloads()
-        DownloadStartActions.flushSeenHistory()
-        SeenHistoryController().use { history ->
-            history.performMaintenance()
-        }
-        bookmarks.saveToFile()
+        // Save after the final history drain, including any cleanup retries.
+        saveBookmarksOnShutdown = true
         configurationPersistence.saveAll()
         ApplicationConfiguration.getInstance().writeConfiguration()
     }

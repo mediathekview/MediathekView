@@ -45,21 +45,24 @@ class SeenHistoryController : AutoCloseable {
     private val closed = AtomicBoolean(false)
     private val store = sharedStore()
 
-    fun removeAll() {
+    internal fun removeAll(): Boolean {
         val removed = runStoreCatching("removeAll", false) {
             removeAllEntries()
+            // The empty database is authoritative. Keep prepared caches usable
+            // so repainting Audiothek never performs a query per row on Swing.
+            SeenHistoryCache.resetPrepared()
             true
         }
         if (removed) {
-            SeenHistoryCache.clear()
             invalidatePreparedSeenState()
             sendChangeMessage()
         }
+        return removed
     }
 
     internal fun markSeen(entry: SeenHistoryEntry): Boolean {
-        val inserted = runStoreCatching("markSeen single", false) {
-            insertSeenEntry(entry)
+        val inserted = runStore {
+            entry.url in insertSeenEntries(listOf(entry))
         }
         if (inserted) {
             SeenHistoryCache.add(entry.source, entry.url)
@@ -68,22 +71,11 @@ class SeenHistoryController : AutoCloseable {
         return inserted
     }
 
-    internal fun markSeen(candidates: List<SeenHistoryEntry>): Boolean {
-        val success = runStoreCatching("markSeen", false) {
-            if (candidates.isNotEmpty()) {
-                insertSeenEntries(candidates)
-            }
-            true
-        }
-        if (success) {
-            candidates
-                .groupBy(SeenHistoryEntry::source, SeenHistoryEntry::url)
-                .forEach { [source, urls] ->
-                    SeenHistoryCache.add(source, urls)
-                    invalidatePreparedSeenState(source)
-                }
-        }
-        return success
+    internal fun markFilmsSeen(candidates: List<SeenHistoryEntry>): Set<String> {
+        val inserted = runStore { insertSeenEntries(candidates) }
+        SeenHistoryCache.add(SeenHistorySource.FILM, candidates.map { it.url })
+        invalidatePreparedSeenState(SeenHistorySource.FILM)
+        return inserted
     }
 
     internal fun markUnseen(source: SeenHistorySource, url: String): Boolean {
@@ -120,18 +112,16 @@ class SeenHistoryController : AutoCloseable {
             return
         }
 
-        val urls = runStoreCatching("prepareMemoryCache", null as Set<String>?) {
-            loadUrls(source)
-        } ?: return
-
-        SeenHistoryCache.load(source, urls)
+        runStoreCatching("prepareMemoryCache", Unit) {
+            SeenHistoryCache.load(source, loadUrls(source))
+        }
         logger.trace("cache size: {}", SeenHistoryCache.size(source))
     }
 
     fun isMemoryCachePrepared(source: SeenHistorySource = SeenHistorySource.FILM): Boolean =
         SeenHistoryCache.isPrepared(source)
 
-    fun performMaintenance() {
+    fun performMaintenance(): Boolean {
         logger.trace("Start maintenance")
 
         val applicationConfiguration = ApplicationConfiguration.getInstance()
@@ -153,6 +143,7 @@ class SeenHistoryController : AutoCloseable {
         }
 
         logger.trace("Finished maintenance")
+        return success
     }
 
     fun performDatabaseCompact() {
@@ -161,12 +152,14 @@ class SeenHistoryController : AutoCloseable {
         }
     }
 
-    internal fun hasBeenSeen(source: SeenHistorySource, url: String): Boolean {
+    internal fun hasBeenSeen(source: SeenHistorySource, url: String): Boolean = lookupSeen(source, url) ?: false
+
+    internal fun lookupSeen(source: SeenHistorySource, url: String): Boolean? {
         if (SeenHistoryCache.isPrepared(source)) {
             return SeenHistoryCache.contains(source, url)
         }
 
-        return runStoreCatching("hasBeenSeen", false) {
+        return runStoreCatching("hasBeenSeen", null) {
             containsUrl(source, url)
         }
     }
@@ -178,6 +171,7 @@ class SeenHistoryController : AutoCloseable {
     private fun <T> runStore(block: suspend SeenHistoryStore.() -> T): T = runBlocking {
         withContext(databaseDispatcher) {
             check(!closed.get()) { "SeenHistoryController is already closed." }
+            if (terminated || store == null) throw SQLException("Seen history has shut down")
             store.block()
         }
     }
@@ -196,7 +190,7 @@ class SeenHistoryController : AutoCloseable {
     }
 
     private fun sendChangeMessage() {
-        MessageBus.messageBus.publishAsync(SeenHistoryChangedEvent())
+        MessageBus.messageBus.publish(SeenHistoryChangedEvent())
     }
 
     private fun invalidatePreparedSeenState() {
@@ -217,13 +211,20 @@ class SeenHistoryController : AutoCloseable {
         private val sharedStoreLock = Any()
         @Volatile
         private var sharedStore: SeenHistoryStore? = null
+        @Volatile
+        private var terminated = false
 
-        private fun sharedStore(): SeenHistoryStore {
+        private fun sharedStore(): SeenHistoryStore? {
             sharedStore?.let { return it }
 
+            if (terminated) return null
             val createdStore = createStore()
 
             synchronized(sharedStoreLock) {
+                if (terminated) {
+                    createdStore.close()
+                    return null
+                }
                 sharedStore?.let { existingStore ->
                     runCatching { createdStore.close() }
                         .onFailure { logger.warn("Failed to close redundant seen history store", it) }
@@ -263,6 +264,7 @@ class SeenHistoryController : AutoCloseable {
             runBlocking {
                 withContext(databaseDispatcher) {
                     val storeToClose = synchronized(sharedStoreLock) {
+                        terminated = true
                         sharedStore.also { sharedStore = null }
                     }
                     runCatching {
@@ -339,6 +341,12 @@ internal object SeenHistoryCache {
         }
         val seenUrls = cacheFor(source).seenUrls ?: return
         urls.asSequence().filter(String::isNotBlank).forEach(seenUrls::remove)
+    }
+
+    fun resetPrepared() {
+        synchronized(lock) {
+            caches.values.forEach { cache -> cache.seenUrls?.clear() }
+        }
     }
 
     fun clear() {

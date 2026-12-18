@@ -19,7 +19,8 @@
 package mediathek.gui.tabs.tab_film.table
 
 import kotlinx.coroutines.*
-import kotlinx.coroutines.swing.Swing
+import mediathek.swing.swingCoroutineScope
+import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenFilm
 import mediathek.filmlisten.FilmCatalog
 import mediathek.gui.tabs.tab_film.filter.FilmFilterController
@@ -28,6 +29,7 @@ import mediathek.gui.tabs.tab_film.helpers.GuiModelHelperFactory
 import mediathek.gui.tabs.tab_film.search.SearchFieldData
 import org.apache.logging.log4j.LogManager
 import java.awt.Component
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -62,7 +64,7 @@ class FilmTableReloader(
         fun onReloadCompleted(fromSearchField: Boolean)
     }
 
-    private val uiScope = CoroutineScope(SupervisorJob() + Dispatchers.Swing)
+    private val uiScope = swingCoroutineScope()
     private val modelDispatcher = Dispatchers.Default.limitedParallelism(1)
     private var modelJob: Job? = null
     private var generation = 0L
@@ -74,7 +76,12 @@ class FilmTableReloader(
 
     fun dispose() {
         invalidate()
-        uiScope.cancel()
+        // A cancelled query can still be inside a blocking history lookup.
+        // Track the parent so this also covers previously superseded queries.
+        val parent = uiScope.coroutineContext.job
+        draining.add(parent)
+        parent.invokeOnCompletion { draining.remove(parent) }
+        parent.cancel()
     }
 
     fun invalidate() {
@@ -108,15 +115,21 @@ class FilmTableReloader(
                     if (mergedRequest.rebuildBlacklist) {
                         host.applyBlacklist()
                     }
-                    queryEngineFactory(host).query()
+                    val revision = FilmSeenHistoryController.revision
+                    revision to queryEngineFactory(host).query()
                 }
             }
 
             result.fold(
-                onSuccess = { films ->
+                onSuccess = { (revision, films) ->
                     if (requestedGeneration == generation) {
-                        applyFilteredFilms(films, mergedRequest.fromSearchField)
-                        activeRequest = null
+                        if (revision != FilmSeenHistoryController.revision) {
+                            // A history write overtook this query. Preserve its search/blacklist obligations.
+                            requestTableReload()
+                        } else {
+                            applyFilteredFilms(films, mergedRequest.fromSearchField, revision)
+                            if (generation == requestedGeneration) activeRequest = null
+                        }
                     }
                 },
                 onFailure = { thrown ->
@@ -137,15 +150,28 @@ class FilmTableReloader(
     private suspend fun applyFilteredFilms(
         films: Collection<DatenFilm>,
         fromSearchField: Boolean,
+        historyRevision: Int,
     ) {
         host.setSelectionUpdatesSuspended(true)
-        host.tableBinding().replaceFilms(films)
-        host.updateFilmData()
-        host.setSelectionUpdatesSuspended(false)
+        try {
+            host.tableBinding().replaceFilms(films, historyRevision)
+            if (historyRevision != FilmSeenHistoryController.revision) {
+                requestTableReload()
+                return
+            }
+            host.updateFilmData()
+        } finally {
+            host.setSelectionUpdatesSuspended(false)
+        }
         host.onReloadCompleted(fromSearchField)
     }
 
-    private companion object {
+    internal companion object {
+        private val draining = ConcurrentHashMap.newKeySet<Job>()
+
+        // Called off Swing, after tab disposal on Swing.
+        suspend fun awaitDisposedQueries() = draining.toTypedArray().asList().joinAll()
+
         private val logger = LogManager.getLogger()
         private val RELOAD_TABLE_DATA_DELAY = 250.milliseconds
     }
