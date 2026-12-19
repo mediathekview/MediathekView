@@ -135,12 +135,11 @@ private class WatchlistTableModel(
             else -> "Titel"
         }
 
-    override fun getValueAt(row: Int, column: Int): String {
-        val entry = entries[row]
-        return when (column) {
-            0 -> entry.sender
-            1 -> entry.thema
-            else -> entry.title
+    override fun getValueAt(row: Int, column: Int): String = with(entries[row]) {
+        when (column) {
+            0 -> sender
+            1 -> thema
+            else -> title
         }
     }
 }

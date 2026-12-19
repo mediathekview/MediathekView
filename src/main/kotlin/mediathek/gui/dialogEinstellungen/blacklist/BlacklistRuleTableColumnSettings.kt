@@ -57,10 +57,10 @@ internal class BlacklistRuleTableColumnSettings(
 
         restoredColumns
             .sortedWith(compareBy<RestoredColumnState> { it.position }.thenBy { it.column.modelIndex })
-            .forEach { stateColumn ->
-                table.columnModel.addColumn(stateColumn.column)
-                stateColumn.column.preferredWidth = stateColumn.width
-                stateColumn.column.width = stateColumn.width
+            .forEach { (val column, val width) ->
+                table.columnModel.addColumn(column)
+                column.preferredWidth = width
+                column.width = width
             }
     }
 

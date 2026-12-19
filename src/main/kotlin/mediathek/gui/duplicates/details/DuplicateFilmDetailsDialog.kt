@@ -90,7 +90,4 @@ class DuplicateFilmDetailsDialog(
             duplicateList.addAll(duplicates)
         }
     }
-
-    private companion object {
-        }
 }

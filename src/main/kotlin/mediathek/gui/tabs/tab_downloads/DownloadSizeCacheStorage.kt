@@ -46,19 +46,17 @@ internal object DownloadSizeCacheStorage {
         }
 
         return runCatching {
-            val cacheFile = json.decodeFromString<DownloadSizeCacheFile>(storagePath.readText())
-            if (cacheFile.version != FILE_VERSION) {
-                return DownloadSizeCacheSnapshot()
-            }
+            (val lookupResults, val knownAboSizes) = json.decodeFromString<DownloadSizeCacheFile>(storagePath.readText())
+                .takeIf { it.version == FILE_VERSION } ?: return DownloadSizeCacheSnapshot()
 
             DownloadSizeCacheSnapshot(
-                lookupResults = cacheFile.lookupResults
+                lookupResults = lookupResults
                     .asSequence()
                     .filter { it.isFresh(nowMillis) }
                     .filter { it.byteLength > 0 }
                     .take(DownloadSizeCachePolicy.MAXIMUM_ENTRIES)
                     .toList(),
-                knownAboSizes = cacheFile.knownAboSizes
+                knownAboSizes = knownAboSizes
                     .asSequence()
                     .filter { it.isFresh(nowMillis) }
                     .filter { it.byteLength > 0 }

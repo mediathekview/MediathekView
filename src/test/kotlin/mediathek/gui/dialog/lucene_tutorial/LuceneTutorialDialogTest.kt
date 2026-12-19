@@ -37,7 +37,7 @@ internal class LuceneTutorialDialogTest {
                     assertTrue(start > 0)
                     val end = start + selectedText.length
                     help.caret.isSelectionVisible = true
-                    help.caret.setDot(end)
+                    help.caret.dot = end
                     help.caret.moveDot(start)
                     val lightBackground = help.background
 

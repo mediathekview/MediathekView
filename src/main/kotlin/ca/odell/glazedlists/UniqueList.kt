@@ -166,7 +166,8 @@ class UniqueList<E> private constructor(
 
     fun getAll(value: E): MutableList<E> {
         val index = indexOf(value)
-        return if (index == -1) Collections.emptyList() else getAll(index)
+        // A missing group must reject writes, while an existing group returns a mutable copy.
+        return if (index == -1) Collections.emptyList<E>() as MutableList<E> else getAll(index)
     }
 
     override fun dispose() {

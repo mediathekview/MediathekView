@@ -28,10 +28,10 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             for (outcome in listOf("success", "stop", "error")) {
                 val first = DownloadRunState()
                 val second = DownloadRunState()
-                sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectInserts()
                 writer.startDownloads(listOf(first to film))
                 assertFalse(writer.flush())
-                sql("DROP TRIGGER reject_insert")
+                allowInserts()
                 writer.startDownloads(listOf(second to DatenFilm(film)))
                 assertTrue(writer.flush())
                 assertTrue(store.containsUrl(SeenHistorySource.FILM, film.urlNormalQuality))
@@ -57,12 +57,12 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             val first = DownloadRunState()
             writer.startDownloads(listOf(first to film))
             assertTrue(writer.flush())
-            sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectDeletes()
             writer.mark(listOf(film), false)
             assertFalse(writer.flush())
             first.markError()
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_delete")
+            allowDeletes()
             assertTrue(writer.flush())
             assertFalse(store.containsUrl(SeenHistorySource.FILM, film.urlNormalQuality))
             val retry = DownloadRunState()
@@ -77,11 +77,11 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
     fun recoveredWritesClearOnlyTheirOwnSourceAndUrl() = withSelectedFilm { film ->
         withHistory { writer, store, _ ->
             val other = DatenFilm().apply { urlNormalQuality = "https://example.invalid/other" }
-            sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectInserts()
             writer.mark(listOf(film, other), true)
             writer.submitAudio(film.urlNormalQuality) { error("audio failed") }
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_insert")
+            allowInserts()
             writer.mark(listOf(film), true)
             assertFalse(writer.flush())
             writer.mark(listOf(other), false)
@@ -123,7 +123,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
     @Test
     fun failedProvisionalInsertExpiresOnlyAfterLastFailureAndPreservesManualFailure() = withSelectedFilm { film ->
         withHistory { writer, store, _ ->
-            sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectInserts()
             val first = DownloadRunState()
             val second = DownloadRunState()
             writer.startDownloads(listOf(first to film, second to film))
@@ -148,7 +148,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             writer.startDownloads(listOf(third to film))
             third.markError()
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_insert")
+            allowInserts()
             writer.mark(listOf(film), false)
             assertTrue(writer.finish())
         }
@@ -158,7 +158,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
     fun laterProvisionalInsertRepairsDurableSeenDecisionEvenWhenRunFails() = withSelectedFilm { film ->
         withHistory { writer, store, _ ->
             for (manual in listOf(true, false)) {
-                sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectInserts()
                 if (manual) {
                     writer.mark(listOf(film), true)
                 } else {
@@ -168,7 +168,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
                 }
                 assertFalse(writer.flush())
                 assertFalse(writer.isPending(film))
-                sql("DROP TRIGGER reject_insert")
+                allowInserts()
                 val temporary = DownloadRunState()
                 writer.startDownloads(listOf(temporary to film))
                 assertTrue(writer.flush())
@@ -188,10 +188,10 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             val original = DownloadRunState()
             writer.startDownloads(listOf(original to film))
             assertTrue(writer.flush())
-            sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectDeletes()
             writer.mark(listOf(film), false)
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_delete")
+            allowDeletes()
             val later = DownloadRunState()
             writer.startDownloads(listOf(later to film))
             original.markError()
@@ -224,10 +224,10 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
                 }
                 assertTrue(starts.startAll(listOf(restored)))
                 assertTrue(writer.flush())
-                sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectDeletes()
                 writer.mark(listOf(film), false)
                 assertFalse(writer.flush())
-                sql("DROP TRIGGER reject_delete")
+                allowDeletes()
                 original.markError()
                 assertTrue(writer.flush())
                 starts.reconnect(restored, film)
@@ -273,10 +273,10 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
         withHistory { writer, store, _ ->
             writer.mark(listOf(film), true)
             assertTrue(writer.flush())
-            sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectDeletes()
             writer.mark(listOf(film), false)
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_delete")
+            allowDeletes()
             val run = DownloadRunState()
             writer.startDownloads(listOf(run to film))
             assertFalse(writer.flush())
@@ -298,10 +298,10 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
                 val newer = DownloadRunState()
                 writer.startDownloads(listOf(older to film))
                 assertTrue(writer.flush())
-                sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectInserts()
                 writer.mark(listOf(film), true)
                 assertFalse(writer.flush())
-                sql("DROP TRIGGER reject_insert")
+                allowInserts()
                 writer.startDownloads(listOf(newer to film))
                 if (olderFirst) older.markFinished()
                 assertFalse(writer.flush())
@@ -324,10 +324,10 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
                 val newer = DownloadRunState()
                 writer.startDownloads(listOf(older to film))
                 assertTrue(writer.flush())
-                sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectDeletes()
                 writer.mark(listOf(film), false)
                 assertFalse(writer.flush())
-                sql("DROP TRIGGER reject_delete")
+                allowDeletes()
                 writer.startDownloads(listOf(newer to film))
                 if (olderFirst) {
                     older.markFinished()
@@ -351,13 +351,13 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             val other = DatenFilm().apply { urlNormalQuality = "https://example.invalid/other" }
             writer.mark(listOf(other), true)
             assertTrue(writer.flush())
-            sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectInserts()
             val older = DownloadRunState()
             if (order != "single") writer.startDownloads(listOf(older to film))
-            sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectDeletes()
             writer.mark(listOf(other, film), false)
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_delete")
+            allowDeletes()
             writer.mark(listOf(other), false)
             assertFalse(writer.flush())
 
@@ -368,7 +368,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             if (order == "cancel") successful.requestStop() else if (!intervening) successful.markFinished()
             if (order == "newerFirst") older.markFinished()
             assertFalse(writer.flush())
-            sql("DROP TRIGGER reject_insert")
+            allowInserts()
             val repair = DownloadRunState()
             writer.startDownloads(listOf(repair to film))
             if (intervening) {
@@ -393,11 +393,11 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
                 val run = DownloadRunState()
                 writer.startDownloads(listOf(run to film))
                 assertTrue(writer.flush())
-                sql("CREATE TRIGGER reject_delete BEFORE DELETE ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectDeletes()
                 run.markError()
                 assertFalse(writer.flush())
                 assertTrue(store.containsUrl(SeenHistorySource.FILM, url))
-                sql("DROP TRIGGER reject_delete")
+                allowDeletes()
                 if (confirm) {
                     writer.mark(listOf(film), true)
                 } else {
@@ -424,7 +424,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             writer.startDownloads(listOf(run to film))
             writer.mark(listOf(other), true)
             assertTrue(writer.flush())
-            sql("CREATE TRIGGER ignore_delete BEFORE DELETE ON seen_history WHEN OLD.titel='protected' BEGIN SELECT RAISE(IGNORE); END")
+            ignoreProtectedDeletes()
             writer.reset {
                 store.removeAllEntries()
                 true
@@ -434,7 +434,7 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
             run.markError()
             assertFalse(writer.flush())
             assertEquals(setOf(other.urlNormalQuality), store.loadUrls(SeenHistorySource.FILM))
-            sql("DROP TRIGGER ignore_delete")
+            stopIgnoringProtectedDeletes()
             writer.reset {
                 store.removeAllEntries()
                 true
@@ -445,9 +445,12 @@ internal class FilmHistoryPersistenceTest : FilmHistoryFixture() {
     }
 
     @Test
-    fun audioSubmittedAfterBlockedResetSurvivesEvenWhenSubmittingControllerCloses() = withSelectedFilm { film ->
+    fun audioSubmittedAfterBlockedResetSurvivesEvenWhenSubmittingControllerCloses() = withBlockingSelectedFilm { film ->
         val url = film.urlNormalQuality
-        val audio = AudioEntry("", "", "", "Audio", null, null, "", URI(url), null, false, false, false, null)
+        val audio = AudioEntry(
+            "", "", "", "Audio", null, null, "", URI(url), null,
+            isNew = false, isPodcast = false, isDuplicate = false, publishedAt = null,
+        )
         val writer = FilmSeenHistoryController.writer
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)

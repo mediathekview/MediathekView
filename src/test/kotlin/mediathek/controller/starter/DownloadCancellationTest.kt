@@ -8,7 +8,6 @@ import java.time.LocalDateTime
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
-import kotlinx.coroutines.runBlocking
 import mediathek.config.CommandLineOptions
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DownloadType
@@ -49,7 +48,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
             val exec = RuntimeExec(item.runtime.filmSize, run, "unused", "")
             exec.startStreamConsumers(process)
             try {
-                assertTrue(entered.await(5, TimeUnit.SECONDS))
+                assertWorkerEntered(entered)
                 if (cancel) run.requestStop()
                 val drained = FutureTask { exec.awaitProgress() }
                 Thread.ofPlatform().start(drained)
@@ -64,7 +63,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
         }
 
     @Test
-    fun deferCannotDetachRunThatStartedWhileWaiting() = withQueuedFilm { item, _ ->
+    fun deferCannotDetachRunThatStartedWhileWaiting() = withBlockingQueuedFilm { item, _ ->
         val run = checkNotNull(item.runtime.runState)
         val task = FutureTask { DownloadLifecycleActions.defer(item) }
         synchronized(run) {
@@ -90,6 +89,8 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
         run.markRunning()
         val ready = DirectDownloadTarget.Ready(Path.of(item.targetPathFileName).toFile())
         DirectDownloadOutput(ready, run).use { output ->
+            // Seed the partial file before releasing the reservation.
+            @Suppress("BlockingMethodInNonBlockingContext")
             output.open(0).use { it.write(ByteArray(400000)) }
             run.markError()
             assertTrue(FilmSeenHistoryController.writer.flush())
@@ -100,9 +101,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
         assertSame(item, data.downloads.restartDownload())
         val retry = checkNotNull(item.runtime.runState)
         assertEquals(1, retry.countRestarted)
-        val resumed = runBlocking {
-            resolveDirectDownloadTarget(item, { null }, cliMode = true) as DirectDownloadTarget.Ready
-        }
+        val resumed = resolveDirectDownloadTarget(item, { null }, cliMode = true) as DirectDownloadTarget.Ready
         DirectDownloadOutput(resumed, retry).use {
             assertEquals(400000L, resumed.resumeOffset)
             retry.markError()
@@ -113,7 +112,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun terminalRestartInterruptsSubtitleAndHandsOffReservation(cdn: Boolean) = withQueuedFilm { item, data ->
+    fun terminalRestartInterruptsSubtitleAndHandsOffReservation(cdn: Boolean) = withBlockingQueuedFilm { item, data ->
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -159,7 +158,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
                 data.downloads.trackWorker(worker, run)
             }
             launch(old)
-            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertWorkerEntered(entered)
             // The server cannot finish the subtitle until after both workers exit.
             assertTrue(old.isFinished)
             assertEquals(400000L, Files.size(target))
@@ -188,7 +187,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @CsvSource("false,HEAD", "true,HEAD", "false,GET", "true,GET", "false,416")
-    fun stopInterruptsInflightHttpCall(cdn: Boolean, phase: String) = withQueuedFilm { item, data ->
+    fun stopInterruptsInflightHttpCall(cdn: Boolean, phase: String) = withBlockingQueuedFilm { item, data ->
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val entered = CountDownLatch(1)
         val release = CountDownLatch(1)
@@ -229,7 +228,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
                 else DirectHttpDownload({ error("Unexpected subscription") }, item, {})
             worker.start()
             data.downloads.trackWorker(worker, run)
-            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertWorkerEntered(entered)
             if (phase == "GET") data.downloads.cancelCaptured(listOf(DownloadRunSelection(item, checkNotNull(item.runtime.runState))))
             else data.downloads.requestStopForShutdown()
             data.downloads.pendingFinalizations().get(5, TimeUnit.SECONDS)
@@ -279,13 +278,13 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
         run.startTime = LocalDateTime.now()
         val worker = ExternalProgramDownload({ error("Unexpected subscription") }, item, {})
         data.downloads.requestStopForShutdown()
-        worker.run()
+        worker.runSynchronously()
         assertNull(run.process)
         assertEquals("original", Files.readString(file))
     }
 
     @Test
-    fun cancellingDetectionReleasesStarterAndClosesPendingHead() = withQueuedFilm { item, data ->
+    fun cancellingDetectionReleasesStarterAndClosesPendingHead() = withBlockingQueuedFilm { item, data ->
         val coordinator = DownloadStartCoordinator(data.downloads, { error("Unexpected subscription") }, {}, { true })
         val run = checkNotNull(item.runtime.runState)
         java.net.ServerSocket(0, 1, java.net.InetAddress.getByName("127.0.0.1")).use { server ->
@@ -314,7 +313,7 @@ internal class DownloadCancellationTest : DownloadFilmFixture() {
     }
 
     @Test
-    fun restartDuringDetectionLeavesReplacementQueued() = withQueuedFilm { item, data ->
+    fun restartDuringDetectionLeavesReplacementQueued() = withBlockingQueuedFilm { item, data ->
         val original = checkNotNull(item.runtime.runState)
         val restarted = CountDownLatch(1)
         val coordinator = DownloadStartCoordinator(data.downloads, { error("Unexpected subscription") }, {}, { true }) { _, _ ->

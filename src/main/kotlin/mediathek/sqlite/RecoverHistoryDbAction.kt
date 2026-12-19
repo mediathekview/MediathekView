@@ -60,17 +60,18 @@ class RecoverHistoryDbAction(private val owner: Frame) : AbstractAction() {
         val progressDialog = SqliteRecoveryProgressDialog(owner)
         val job = uiScope.launch {
             try {
-                val summary = recoverService.recover(sourceDatabase, targetDatabase) { progress ->
-                    withContext(Dispatchers.Swing) {
-                        progressDialog.updateProgress(progress.message, progress.indeterminate)
+                (val source = sourceDatabase, val target = targetDatabase, val duplicateCount) =
+                    recoverService.recover(sourceDatabase, targetDatabase) { (val message, val indeterminate) ->
+                        withContext(Dispatchers.Swing) {
+                            progressDialog.updateProgress(message, indeterminate)
+                        }
                     }
-                }
                 JOptionPane.showMessageDialog(
                     owner,
                     "Wiederherstellung abgeschlossen.\n" +
-                        "Quelle:\n${summary.sourceDatabase}\n\n" +
-                        "Ziel:\n${summary.targetDatabase}\n\n" +
-                        "Entfernte Duplikate:\n${summary.duplicateCount}\n\n" +
+                        "Quelle:\n$source\n\n" +
+                        "Ziel:\n$target\n\n" +
+                        "Entfernte Duplikate:\n$duplicateCount\n\n" +
                         "Beenden Sie MediathekView, löschen Sie die alte Datenbank und benennen die wiederhergestellte Datenbank um.",
                     Konstanten.PROGRAMMNAME,
                     JOptionPane.INFORMATION_MESSAGE

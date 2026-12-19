@@ -21,6 +21,7 @@ package ca.odell.glazedlists.swing
 
 import ca.odell.glazedlists.BasicEventList
 import ca.odell.glazedlists.GlazedLists
+import ca.odell.glazedlists.gui.TableFormat
 import ca.odell.glazedlists.matchers.TextMatcherEditor
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
@@ -35,6 +36,31 @@ import javax.swing.text.Document
 import javax.swing.text.PlainDocument
 
 class AutoCompleteSupportBehaviorTest {
+    @Test
+    fun tableEditorsExposeSourceItemsAndUniqueColumnValues() = onEdt {
+        val items = BasicEventList<String>().apply { addAll(listOf("beta", "alpha", "beta")) }
+        val format = object : TableFormat<String> {
+            override fun getColumnCount() = 1
+            override fun getColumnName(column: Int) = "Name"
+            override fun getColumnValue(baseObject: String, column: Int) = baseObject.uppercase()
+        }
+        val direct = AutoCompleteSupport.createTableCellEditor(items).getAutoCompleteSupport()
+        try {
+            assertEquals(items, direct.itemList)
+            val strings = mutableListOf<String>()
+            direct.textFilterator.getFilterStrings(strings, "alpha")
+            assertEquals(listOf("alpha"), strings)
+        } finally {
+            direct.uninstall()
+        }
+        val column = AutoCompleteSupport.createTableCellEditor(format, items, 0).getAutoCompleteSupport()
+        try {
+            assertEquals(listOf("ALPHA", "BETA"), column.itemList)
+        } finally {
+            column.uninstall()
+        }
+    }
+
     @Test
     fun defaultsAndMutableOptionsRoundTrip() = onEdt {
         val combo = JComboBox<String>()

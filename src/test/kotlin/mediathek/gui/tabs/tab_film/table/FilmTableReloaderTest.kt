@@ -203,6 +203,8 @@ internal class FilmTableReloaderTest {
         }
         try {
             SwingDispatch.runAndWait { reloader.loadTable() }
+            // Wait on the test thread while the background operation is paused.
+            @Suppress("BlockingMethodInNonBlockingContext")
             assertTrue(started.await(5, TimeUnit.SECONDS))
             SwingDispatch.runAndWait {
                 reloader.loadTable()

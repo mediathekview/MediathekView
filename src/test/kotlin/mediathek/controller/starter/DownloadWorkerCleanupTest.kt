@@ -56,7 +56,7 @@ internal class DownloadWorkerCleanupTest : DownloadFilmFixture() {
         "false,false,cancel", "true,false,cancel", "false,false,interrupt", "true,false,interrupt",
     )
     fun finalizerFailureSurvivesWorkerRemovalAndBlocksPowerOff(cdn: Boolean, trackLate: Boolean, kind: String) =
-        withQueuedFilm { item, data ->
+        withBlockingQueuedFilm { item, data ->
             val run = checkNotNull(item.runtime.runState)
             run.startTime = LocalDateTime.now()
             val entered = CountDownLatch(1)
@@ -85,7 +85,7 @@ internal class DownloadWorkerCleanupTest : DownloadFilmFixture() {
             checkCompletion(item, worker) {
                 worker.start()
                 try {
-                    assertTrue(entered.await(5, TimeUnit.SECONDS))
+                    assertWorkerEntered(entered)
                     if (!trackLate) {
                         downloads.trackWorker(worker, run)
                         assertFalse(downloads.pendingFinalizations().isDone)
@@ -120,7 +120,7 @@ internal class DownloadWorkerCleanupTest : DownloadFilmFixture() {
             DirectDownloadTarget.Stopped.RESUME_FAILED
         })
         checkCompletion(item, worker) {
-            if (cancel) assertThrows(CancellationException::class.java) { worker.run() } else worker.run()
+            if (cancel) assertThrows(CancellationException::class.java) { worker.runSynchronously() } else worker.runSynchronously()
             data.downloads.trackWorker(worker, run)
         }
         assertTrue(data.downloads.awaitShutdownCleanup(5.seconds))
@@ -140,7 +140,7 @@ internal class DownloadWorkerCleanupTest : DownloadFilmFixture() {
             Mockito.mockConstruction(DirectDownloadOutput::class.java) { output, _ ->
                 Mockito.doThrow(IllegalStateException("Injected close failure")).`when`(output).close()
             }.use {
-                assertThrows(IllegalStateException::class.java) { worker.run() }
+                assertThrows(IllegalStateException::class.java) { worker.runSynchronously() }
             }
             data.downloads.trackWorker(worker, run)
         }
@@ -174,7 +174,7 @@ internal class DownloadWorkerCleanupTest : DownloadFilmFixture() {
                         process
                     }
                 }.use {
-                    val failure = assertThrows(IllegalStateException::class.java) { worker.run() }
+                    val failure = assertThrows(IllegalStateException::class.java) { worker.runSynchronously() }
                     assertEquals(cancel, failure is CancellationException)
                 }
                 data.downloads.trackWorker(worker, run)

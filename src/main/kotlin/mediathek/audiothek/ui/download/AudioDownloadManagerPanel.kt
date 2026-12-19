@@ -150,11 +150,7 @@ class AudioDownloadManagerPanel : JPanel(BorderLayout()) {
     }
 
     private fun calculateAggregateProgress(items: List<AudioDownloadItem>): Double {
-        val activeItems = items.filter {
-            it.state == AudioDownloadTaskState.DOWNLOADING &&
-                !it.progressIndeterminate &&
-                (it.totalBytes ?: 0L) > 0L
-        }
+        val activeItems = items.filter(AudioDownloadItem::hasMeasurableProgress)
         if (activeItems.isEmpty()) {
             return 0.0
         }
@@ -164,10 +160,15 @@ class AudioDownloadManagerPanel : JPanel(BorderLayout()) {
             return 0.0
         }
 
-        val downloadedBytes = activeItems.sumOf { it.downloadedBytes.coerceAtMost(it.totalBytes ?: 0L) }
+        val downloadedBytes = activeItems.sumOf { (val downloadedBytes, val totalBytes) ->
+            downloadedBytes.coerceAtMost(totalBytes ?: 0L)
+        }
         return downloadedBytes.toDouble() / totalBytes.toDouble()
     }
 }
+
+private fun AudioDownloadItem.hasMeasurableProgress(): Boolean =
+    state == AudioDownloadTaskState.DOWNLOADING && !progressIndeterminate && (totalBytes ?: 0L) > 0L
 
 data class DownloadSummary(
     val activeCount: Int,
@@ -344,7 +345,7 @@ private class AudioDownloadRowPanel(
 
 private fun AudioDownloadTaskSnapshot.toListItem(): AudioDownloadItem {
     val restartAllowed = isRestartAllowed(state, errorMessage)
-    val primaryAction = resolvePrimaryAction(state, restartAllowed)
+    val [primaryLabel, primaryEnabled] = resolvePrimaryAction(state, restartAllowed)
     val progressPercent = totalBytes
         ?.takeIf { it > 0L }
         ?.let { ((downloadedBytes.coerceAtMost(it).toDouble() / it.toDouble()) * 100.0).roundToInt().coerceIn(0, 100) }
@@ -368,7 +369,7 @@ private fun AudioDownloadTaskSnapshot.toListItem(): AudioDownloadItem {
         AudioDownloadTaskState.FAILED -> sanitizeFailureMessage(errorMessage)
     }
 
-    val secondary = when (state) {
+    val [secondaryLabel, secondaryEnabled] = when (state) {
         AudioDownloadTaskState.DOWNLOADING,
         AudioDownloadTaskState.PAUSED -> "Abbrechen" to true
         AudioDownloadTaskState.FAILED,
@@ -391,10 +392,10 @@ private fun AudioDownloadTaskSnapshot.toListItem(): AudioDownloadItem {
         progressText = progressText,
         progressPercent = progressPercent,
         progressIndeterminate = state == AudioDownloadTaskState.DOWNLOADING && (totalBytes ?: 0L) <= 0L,
-        primaryLabel = primaryAction.first,
-        primaryEnabled = primaryAction.second,
-        secondaryLabel = secondary.first,
-        secondaryEnabled = secondary.second,
+        primaryLabel = primaryLabel,
+        primaryEnabled = primaryEnabled,
+        secondaryLabel = secondaryLabel,
+        secondaryEnabled = secondaryEnabled,
         removeEnabled = removeEnabled,
         downloadedBytes = downloadedBytes,
         totalBytes = totalBytes

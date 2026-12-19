@@ -12,8 +12,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import mediathek.config.Daten
 import mediathek.daten.DatenDownload
@@ -27,6 +29,8 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
     @Test
     fun metadataSnapshotCannotBeChangedByInheritedHandle() = withPublishedFilm { item, _, published ->
         var handle: FileChannel? = null
+        // The callback opens the handle inside the try block, after use would capture null.
+        @Suppress("ConvertTryFinallyToUseCall")
         try {
             val written = Mp4Metadata.writeCheckedTags(item, dir.resolve("ffmpeg"), published::matches, { _, _, temporary, _ ->
                 Files.write(temporary, taggedMp4())
@@ -113,7 +117,7 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
         val worker = Thread.ofPlatform().start(task)
         data.downloads.trackWorker(worker, run)
         val drain = try {
-            assertTrue(entered.await(5, TimeUnit.SECONDS))
+            assertWorkerEntered(entered)
             data.downloads.cleanupFinishedDownloads()
             when (outcome) {
                 "replaced" -> Files.writeString(published.file.toPath(), "replacement")
@@ -138,6 +142,8 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(strings = ["queued", "downloading", "current", "reserved", "released", "failed", "replacedMovie", "deletedMovie", "shutdownQueued", "shutdownActive"])
+    // The runBlocking fixture checks files synchronously between test steps.
+    @Suppress("BlockingMethodInNonBlockingContext")
     fun subtitlePublicationBelongsToOriginalRun(mode: String) = withQueuedFilm { item, data ->
         val movie = publishMovie(item)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -161,10 +167,10 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
             server.start()
             item.isSubtitle = true
             item.subtitleUrl = "http://127.0.0.1:${server.address.port}/file.vtt"
-            runBlocking {
+            coroutineScope {
                 val jobs = DirectDownloadAncillaryFiles.start(this, item, run, org.apache.logging.log4j.LogManager.getLogger())
                 if (mode in setOf("downloading", "shutdownActive", "reserved", "released", "failed", "replacedMovie", "deletedMovie")) {
-                    withContext(Dispatchers.IO) { assertTrue(entered.await(5, TimeUnit.SECONDS)) }
+                    withContext(Dispatchers.IO) { assertWorkerEntered(entered) }
                 }
                 if (mode == "current" || mode == "reserved" || mode == "released") run.markFinished()
                 if (mode == "failed") {
@@ -188,7 +194,7 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
                     data.downloads.requestStopForShutdown()
                     assertTrue(run.shuttingDown)
                     assertFalse(run.stoppen)
-                    kotlinx.coroutines.withTimeout(5000) { jobs.await(movie) }
+                    withTimeout(5.seconds) { jobs.await(movie) }
                 } else if (mode == "reserved") {
                     val owner = DownloadReservation(original.toFile(), DownloadRunState())
                     assertTrue(owner.acquire())
@@ -251,6 +257,8 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(strings = ["current", "cancel", "reserved", "shutdown", "replacedMovie"])
+    // The runBlocking fixture checks files synchronously between test steps.
+    @Suppress("BlockingMethodInNonBlockingContext")
     fun infoFileRechecksOwnershipAfterSizeLookup(mode: String) = withQueuedFilm { item, data ->
         val movie = publishMovie(item)
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -272,10 +280,10 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
             server.start()
             item.isInfoFile = true
             item.downloadUrl = "http://127.0.0.1:${server.address.port}/${UUID.randomUUID()}.mp4"
-            runBlocking {
+            coroutineScope {
                 val jobs = DirectDownloadAncillaryFiles.start(this, item, run, org.apache.logging.log4j.LogManager.getLogger())
                 try {
-                    assertTrue(entered.await(5, TimeUnit.SECONDS))
+                    assertWorkerEntered(entered)
                     if (mode == "current" || mode == "reserved") run.markFinished()
                     if (mode == "replacedMovie") {
                         run.markFinished()
@@ -286,7 +294,7 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
                         run.markFinished()
                         data.downloads.shutdown()
                         data.downloads.requestStopForShutdown()
-                        kotlinx.coroutines.withTimeout(5000) { jobs.await(movie) }
+                        withTimeout(5.seconds) { jobs.await(movie) }
                     }
                     if (mode == "cancel") {
                         data.downloads.cancelCaptured(listOf(DownloadRunSelection(item, checkNotNull(item.runtime.runState))))
@@ -307,7 +315,7 @@ internal class DownloadPublicationTest : DownloadFilmFixture() {
         assertEquals(1L, Files.list(dir).use { files -> files.filter { it != movie.file.toPath() }.count() })
     }
 
-    private fun withPublishedFilm(test: (DatenDownload, DownloadRunState, PublishedDownload) -> Unit) = withDownloadFilm { selected ->
+    private fun withPublishedFilm(test: (DatenDownload, DownloadRunState, PublishedDownload) -> Unit) = withBlockingDownloadFilm { selected ->
         val target = dir.resolve("published.mp4")
         val download = DatenDownload().apply {
             this.film = selected

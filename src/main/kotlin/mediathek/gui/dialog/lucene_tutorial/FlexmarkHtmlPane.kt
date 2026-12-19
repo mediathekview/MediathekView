@@ -62,7 +62,7 @@ internal class FlexmarkHtmlPane : JEditorPane() {
         htmlEditorKit = createEditorKit()
         installTheme()
         setHtml(html)
-        caret.setDot(selectionAnchor)
+        caret.dot = selectionAnchor
         caret.moveDot(selectionLead)
         caret.isSelectionVisible = selectionVisible
         SwingUtilities.invokeLater { scrollRectToVisible(scrollPosition) }

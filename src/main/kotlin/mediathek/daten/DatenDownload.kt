@@ -500,8 +500,9 @@ class DatenDownload() : Comparable<DatenDownload> {
     private fun templateForStorage(): List<String> {
         if (outputTemplate.isNotEmpty() || art != DownloadType.PROGRAM) return outputTemplate
         val program = pSet?.listeProg?.firstOrNull { it.name == programName } ?: return emptyList()
-        val invocation = buildProgramInvocation(program)
-        return if (invocation.commandArray == programInvocationArray) invocation.outputTemplate else emptyList()
+        return buildProgramInvocation(program)
+            .takeIf { it.commandArray == programInvocationArray }
+            ?.outputTemplate.orEmpty()
     }
 
     private fun buildProgramInvocation(programm: DatenProg) =

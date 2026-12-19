@@ -18,6 +18,8 @@
 
 package mediathek.audiothek.model
 
+// Preserve this public model even though there are currently no in-project callers.
+@Suppress("unused")
 data class EditorialCategory(
     val id: String,
     val title: String,

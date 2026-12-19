@@ -232,7 +232,8 @@ private class AutoCompleteSupportState<E>(
 
     private val comboBoxModel: AutoCompleteComboBoxModel
     private val renderer: ListCellRenderer<Any?>?
-    private val filteredItems: FilterList<E>
+    val itemList: EventList<E>
+        field: FilterList<E>
     private val firstItemList: EventList<E>
     private val allItemsFiltered: CompositeList<E>
     private val allItemsUnfiltered: CompositeList<E>
@@ -290,12 +291,12 @@ private class AutoCompleteSupportState<E>(
             filterMatcherEditor = TextMatcherEditor(actualFilterator)
             filterMatcherEditor.mode = TextMatcherEditor.STARTS_WITH
             filterMatcher = PrefixFilter()
-            filteredItems = FilterList(items, filterMatcherEditor)
+            itemList = FilterList(items, filterMatcherEditor)
             firstItemList = BasicEventList(items.publisher, items.readWriteLock)
 
             allItemsFiltered = CompositeList(items.publisher, items.readWriteLock)
             allItemsFiltered.addMemberList(firstItemList)
-            allItemsFiltered.addMemberList(filteredItems)
+            allItemsFiltered.addMemberList(itemList)
             comboBoxModel = AutoCompleteComboBoxModel(allItemsFiltered)
 
             allItemsUnfiltered = CompositeList(items.publisher, items.readWriteLock)
@@ -500,9 +501,6 @@ private class AutoCompleteSupportState<E>(
     val textFilterator: TextFilterator<in E>
         get() = filterMatcherEditor.filterator!!
 
-    val itemList: EventList<E>
-        get() = filteredItems
-
     var correctsCase: Boolean
         get() = correctsCaseState
         set(value) {
@@ -649,7 +647,7 @@ private class AutoCompleteSupportState<E>(
             comboBoxModel.dispose()
             allItemsFiltered.dispose()
             allItemsUnfiltered.dispose()
-            filteredItems.dispose()
+            itemList.dispose()
             comboBoxState = null
         } finally {
             items.readWriteLock.writeLock().unlock()

@@ -103,10 +103,10 @@ internal class FilmHistoryOrderingTest : FilmHistoryFixture() {
                 val sibling = DownloadRunState()
                 writer.startDownloads(listOf(first to film))
                 assertTrue(writer.flush())
-                sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+                rejectInserts()
                 writer.startDownloads(listOf(sibling to DatenFilm(film), DownloadRunState() to other))
                 assertFalse(writer.flush())
-                sql("DROP TRIGGER reject_insert")
+                allowInserts()
                 if (cancel) sibling.requestStop() else sibling.markFinished()
                 first.markError()
                 assertFalse(writer.flush())
@@ -215,10 +215,10 @@ internal class FilmHistoryOrderingTest : FilmHistoryFixture() {
         }, { urls -> deleted.addAll(urls) }, { _, _ -> }).use { writer ->
             writer.startDownloads(runs)
             writer.startDownloads(siblings)
-            runs.forEachIndexed { index, (run, _) ->
+            runs.forEachIndexed { index, [run, _] ->
                 if (index % 2 == 0) run.requestStop() else run.markError()
             }
-            siblings.forEach { (run, _) -> run.markError() }
+            siblings.forEach { [run, _] -> run.markError() }
             assertTrue(writer.finish())
             assertEquals(films.size, inserts)
             assertEquals(films.filterIndexed { index, _ -> index % 2 == 1 }.map { it.urlNormalQuality }.toSet(), deleted)
@@ -388,7 +388,7 @@ internal class FilmHistoryOrderingTest : FilmHistoryFixture() {
                 DownloadLifecycleActions::defer,
                 { downloads.clearQueuedDownloads() },
             )
-            for ((index, cancel) in abandon.withIndex()) {
+            for ([index, cancel] in abandon.withIndex()) {
                 val queued = DownloadRunState()
                 val sibling = DownloadRunState()
                 val item = DatenDownload().apply { runtime.runState = queued }

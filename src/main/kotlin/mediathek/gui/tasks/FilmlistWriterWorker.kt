@@ -61,7 +61,7 @@ internal class FilmlistWriterWorker(
                         progressUpdates.trySend(progress)
                     }
                 }
-                etag?.let { FilmListMetadataStore.writeEtag(it.sourceUrl, it.value) }
+                etag?.let { (val sourceUrl, val value) -> FilmListMetadataStore.writeEtag(sourceUrl, value) }
             }
             progressUpdates.trySend(100)
         } finally {

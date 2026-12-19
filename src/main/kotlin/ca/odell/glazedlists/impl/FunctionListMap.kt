@@ -30,16 +30,15 @@ import java.util.function.BiConsumer
 internal class FunctionListMap<K, V> : DisposableMap<K, V> {
     private val keyList: MutableList<K>
     private var cachedKeySet: KeySet<K, V>? = null
-    private val valueList: EventList<V>
     private var cachedEntrySet: MutableSet<MutableMap.MutableEntry<K, V>>? = null
     private val keyFunction: (V) -> K
     private val delegate: MutableMap<K, V>
     private val eventListener: ListEventListener<V>
 
     constructor(source: EventList<V>, keyFunction: (V) -> K) {
-        valueList = source
+        values = source
         eventListener = ListEventListener(::processListChanges)
-        valueList.addListEventListener(eventListener)
+        values.addListEventListener(eventListener)
         this.keyFunction = keyFunction
 
         keyList = BasicEventList(source.size)
@@ -50,7 +49,7 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
     }
 
     override fun dispose() {
-        valueList.removeListEventListener(eventListener)
+        values.removeListEventListener(eventListener)
 
         cachedKeySet = null
         cachedEntrySet = null
@@ -77,7 +76,7 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
 
     private fun putNoAgreementCheck(key: K, value: V): V? {
         if (!containsKey(key)) {
-            valueList.add(value)
+            values.add(value)
             return null
         }
 
@@ -91,10 +90,10 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
     }
 
     private fun replaceValue(replaceInstance: V, newValue: V): Boolean {
-        if (valueList is RandomAccess) {
-            for (index in valueList.size - 1 downTo 0) {
-                if (valueList[index] === replaceInstance) {
-                    valueList[index] = newValue
+        if (values is RandomAccess) {
+            for (index in values.size - 1 downTo 0) {
+                if (values[index] === replaceInstance) {
+                    values[index] = newValue
                     return true
                 }
             }
@@ -102,7 +101,7 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
         }
 
         val foundMatch = AtomicBoolean(false)
-        valueList.replaceAll { value ->
+        values.replaceAll { value ->
             if (foundMatch.get()) {
                 value
             } else if (value === replaceInstance) {
@@ -128,27 +127,27 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
     }
 
     override fun clear() {
-        valueList.clear()
+        values.clear()
     }
 
     override fun remove(key: K): V? {
         if (!containsKey(key)) return null
 
         val value = get(key) as V
-        valueList.removeIf { candidate -> candidate === value }
+        values.removeIf { candidate -> candidate === value }
         return value
     }
 
     @get:JvmName("values")
     override val values: MutableCollection<V>
-        get() = valueList
+        field: EventList<V>
 
     @get:JvmName("keySet")
     override val keys: MutableSet<K>
         get() {
             var current = cachedKeySet
             if (current == null) {
-                current = KeySet(keyList, valueList, this)
+                current = KeySet(keyList, values, this)
                 cachedKeySet = current
             }
             return current
@@ -161,7 +160,7 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
             if (current == null) {
                 current = EntrySet(
                     keyList,
-                    valueList,
+                    values,
                     delegate,
                     keyFunction,
                     this
@@ -204,7 +203,7 @@ internal class FunctionListMap<K, V> : DisposableMap<K, V> {
     }
 
     private fun elementAdded(index: Int) {
-        val value = valueList[index]
+        val value = values[index]
         val key = key(value)
         keyList.add(index, key)
         putInDelegate(key, value)

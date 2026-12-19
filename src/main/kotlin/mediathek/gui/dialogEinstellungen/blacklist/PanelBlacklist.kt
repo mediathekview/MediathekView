@@ -481,13 +481,13 @@ class PanelBlacklist(
         val selectedTableRow = jTableBlacklist.selectedRow
         if (selectedTableRow != -1) {
             val modelIndex = jTableBlacklist.convertRowIndexToModel(selectedTableRow)
-            val rule = tableModel.getRule(modelIndex)
-            jCheckBoxRuleActive.isSelected = rule.active
-            jComboBoxSender.selectedItem = rule.sender
-            comboThemaLaden(rule.thema)
-            jComboBoxThema.selectedItem = rule.thema
-            jTextFieldTitel.text = rule.titel
-            jTextFieldThemaTitel.text = rule.topicTitle
+            (val active, val sender, val thema, val titel, val topicTitle) = tableModel.getRule(modelIndex)
+            jCheckBoxRuleActive.isSelected = active
+            jComboBoxSender.selectedItem = sender
+            comboThemaLaden(thema)
+            jComboBoxThema.selectedItem = thema
+            jTextFieldTitel.text = titel
+            jTextFieldThemaTitel.text = topicTitle
         }
     }
 

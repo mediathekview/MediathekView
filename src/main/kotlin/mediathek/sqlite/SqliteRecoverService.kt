@@ -70,6 +70,8 @@ class SqliteRecoverService {
 
         onProgress(RecoveryProgress("Erzeuge Recovery-SQL aus ${normalizedSource.fileName}...", true))
 
+        // Process operations inherit Dispatchers.IO from recover().
+        @Suppress("BlockingMethodInNonBlockingContext")
         coroutineScope {
             val recoverProcess = ProcessBuilder(
                 sqlite3Path.toAbsolutePath().toString(),

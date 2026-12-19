@@ -35,14 +35,13 @@ class BlacklistRuleTableModel(
     override fun getColumnCount(): Int =
         COLUMN_COUNT
 
-    override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
-        val rule = blacklist[rowIndex]
-        return when (columnIndex) {
-            BLACKLIST_ACTIVE -> rule.active
-            BLACKLIST_SENDER -> rule.sender
-            BLACKLIST_THEMA -> rule.thema
-            BLACKLIST_TITEL -> rule.titel
-            BLACKLIST_THEMA_TITEL -> rule.topicTitle
+    override fun getValueAt(rowIndex: Int, columnIndex: Int): Any = with(blacklist[rowIndex]) {
+        when (columnIndex) {
+            BLACKLIST_ACTIVE -> active
+            BLACKLIST_SENDER -> sender
+            BLACKLIST_THEMA -> thema
+            BLACKLIST_TITEL -> titel
+            BLACKLIST_THEMA_TITEL -> topicTitle
             BLACKLIST_FILTERED -> getFilteredCount(rowIndex)
             else -> error("Unexpected value: $columnIndex")
         }
@@ -98,16 +97,7 @@ class BlacklistRuleTableModel(
         }
     }
 
-    fun getRule(fromModelIndex: Int): BlacklistRule {
-        val rule = blacklist[fromModelIndex]
-        return BlacklistRule(
-            rule.sender,
-            rule.thema,
-            rule.titel,
-            rule.topicTitle,
-            rule.active,
-        )
-    }
+    fun getRule(fromModelIndex: Int): BlacklistRule = blacklist[fromModelIndex].copy()
 
     fun hasZeroFilteredCount(modelIndex: Int): Boolean =
         getFilteredCount(modelIndex) == 0

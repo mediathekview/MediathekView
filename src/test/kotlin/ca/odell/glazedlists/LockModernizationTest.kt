@@ -198,12 +198,13 @@ internal class LockModernizationTest {
         val source = BasicEventList<String>(lock).apply { addAll(listOf("first", "second")) }
         val listener = object : EventListener {}
         val uninstalledElements = mutableListOf<String>()
-        var handler: ObservableElementChangeHandler<out String>? = null
+        val attachments = mutableListOf<Boolean>()
         var cleanupHeldWriteLock = false
-        var installCount = 0
         val connector = object : ObservableElementList.Connector<String> {
+            private var installCount = 0
+
             override fun installListener(element: String): EventListener {
-                if (++installCount == 2) throw IllegalStateException("installation failed")
+                check(++installCount != 2) { "installation failed" }
                 return listener
             }
 
@@ -214,7 +215,7 @@ internal class LockModernizationTest {
 
             override fun setObservableElementList(list: ObservableElementChangeHandler<out String>?) {
                 if (list == null) cleanupHeldWriteLock = cleanupHeldWriteLock || lock.isWriteLockedByCurrentThread
-                handler = list
+                attachments.add(list != null)
             }
         }
 
@@ -223,7 +224,7 @@ internal class LockModernizationTest {
         }
 
         assertEquals(listOf("first"), uninstalledElements)
-        assertNull(handler)
+        assertEquals(listOf(true, false), attachments)
         assertFalse(cleanupHeldWriteLock)
     }
 
@@ -422,8 +423,10 @@ internal class LockModernizationTest {
         val source = BasicEventList<String>().apply { add("value") }
         val cleanupStarted = CountDownLatch(1)
         val releaseCleanup = CountDownLatch(1)
-        var cleanupCalls = 0
         val connector = object : ObservableElementList.Connector<String> {
+            var cleanupCalls = 0
+                private set
+
             override fun installListener(element: String): EventListener = object : EventListener {}
 
             override fun uninstallListener(element: String, listener: EventListener) {
@@ -455,7 +458,7 @@ internal class LockModernizationTest {
             }
         }
 
-        assertEquals(2, cleanupCalls)
+        assertEquals(2, connector.cleanupCalls)
     }
 
     @Test

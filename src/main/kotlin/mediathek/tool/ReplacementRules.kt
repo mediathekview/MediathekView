@@ -82,11 +82,11 @@ class ReplacementRules {
 
     fun replace(strCheck: String, path: Boolean): String {
         var result = strCheck
-        for (entry in snapshot()) {
-            if (path && entry.from in PATH_SEPARATORS) {
+        for ((val from, val to) in snapshot()) {
+            if (path && from in PATH_SEPARATORS) {
                 continue
             }
-            result = result.replace(entry.from, entry.to)
+            result = result.replace(from, to)
         }
         return result
     }

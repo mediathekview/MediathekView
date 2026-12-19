@@ -27,7 +27,7 @@ import picocli.CommandLine
 internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun invalidFilmIsRejectedBeforeReplacingApprovedTarget(lowProgress: Boolean) = withQueuedFilm { item, _ ->
+    fun invalidFilmIsRejectedBeforeReplacingApprovedTarget(lowProgress: Boolean) = withBlockingQueuedFilm { item, _ ->
         val original = Files.write(Path.of(item.targetPathFileName), ByteArray(400000) { 17 })
         val run = checkNotNull(item.runtime.runState)
         val target = DirectDownloadTarget.Ready(original.toFile())
@@ -43,7 +43,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun directAndFfmpegExcludeEachOther(directFirst: Boolean) = withQueuedFilm { item, _ ->
+    fun directAndFfmpegExcludeEachOther(directFirst: Boolean) = withBlockingQueuedFilm { item, _ ->
         val file = dir.resolve("shared.mp4").toFile()
         item.targetPathFileName = file.path
         item.programInvocationArray = "ffmpeg<>-i<>${item.downloadUrl}<>-c<>copy<>-bsf:a<>aac_adtstoasc<>${file.path}"
@@ -68,13 +68,13 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @CsvSource("movie,movie", "movie,Movie", "Straße,STRAẞE", "İ,i\u0307", "ı,I")
+    // The runBlocking fixture checks files synchronously between test steps.
+    @Suppress("BlockingMethodInNonBlockingContext")
     fun resumeOwnsPartEvenBeforeFirstResponse(name: String, alias: String) = withQueuedFilm { item, _ ->
         val file = Files.writeString(dir.resolve("$name.mp4"), "legacy")
         item.targetPathFileName = file.toString()
         val run = checkNotNull(item.runtime.runState)
-        val ready = runBlocking {
-            resolveDirectDownloadTarget(item, { null }, cliMode = true) as DirectDownloadTarget.Ready
-        }
+        val ready = resolveDirectDownloadTarget(item, { null }, cliMode = true) as DirectDownloadTarget.Ready
         val other = dir.resolve("$alias.mp4")
         val second = DatenDownload().apply {
             downloadUrl = item.downloadUrl
@@ -104,7 +104,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun finalAndPartNamesConflictInEitherOrder(reverse: Boolean) = withQueuedFilm { item, _ ->
+    fun finalAndPartNamesConflictInEitherOrder(reverse: Boolean) = withBlockingQueuedFilm { item, _ ->
         val file = Path.of(item.targetPathFileName)
         val part = Path.of("$file.part")
         val run = checkNotNull(item.runtime.runState)
@@ -129,7 +129,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
     }
 
     @Test
-    fun directOutputExcludesCompetingReservationThroughMetadata() = withQueuedFilm { item, _ ->
+    fun directOutputExcludesCompetingReservationThroughMetadata() = withBlockingQueuedFilm { item, _ ->
         val target = dir.resolve("download.mp4").toFile()
         item.title = "Tagged"
         item.isMp4Metadata = true
@@ -157,7 +157,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(strings = ["short", "success", "cancel", "short416", "success416"])
-    fun rangeFallbackPreservesOriginalUntilCommit(mode: String) = withQueuedFilm { item, _ ->
+    fun rangeFallbackPreservesOriginalUntilCommit(mode: String) = withBlockingQueuedFilm { item, _ ->
         val target = Path.of(item.targetPathFileName)
         val original = ByteArray(450000) { 17 }
         val part = Files.write(Path.of("$target.part"), original)
@@ -191,7 +191,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
             }
             server.start()
             item.downloadUrl = "http://127.0.0.1:${server.address.port}/"
-            DirectHttpDownload({ error("Unexpected subscription") }, item, {}).run()
+            DirectHttpDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             assertEquals(0L, fallback.count)
             assertTrue(FilmSeenHistoryController.writer.flush())
             assertEquals(!mode.startsWith("short"), checkNotNull(item.film).isSeenInHistory)
@@ -220,6 +220,8 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
         run.startTime = LocalDateTime.now()
         val failed = mode in setOf("longFailure", "failure", "cancel")
         var child: FileChannel? = null
+        // The callback opens the handle inside the try block, after use would capture null.
+        @Suppress("ConvertTryFinallyToUseCall")
         try {
             Mockito.mockConstruction(RuntimeExec::class.java) { runtime, context ->
                 val path = Path.of((context.arguments()[4] as List<*>).last() as String)
@@ -232,7 +234,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
                     process
                 }
             }.use {
-                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
                 assertEquals(1, it.constructed().size)
             }
             assertEquals(!failed, run.isFinished)
@@ -272,7 +274,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
                     Files.write(output, ByteArray(400000))
                     process
                 }
-            }.use { worker.run() }
+            }.use { worker.runSynchronously() }
         }
         val thread = Thread.ofPlatform().start(task)
         data.downloads.trackWorker(thread, run)
@@ -294,7 +296,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
     }
 
     @Test
-    fun publicationRechecksAfterWaitingForRunMonitor() = withQueuedFilm { item, _ ->
+    fun publicationRechecksAfterWaitingForRunMonitor() = withBlockingQueuedFilm { item, _ ->
         val file = Files.writeString(Path.of(item.targetPathFileName), "approved")
         val run = checkNotNull(item.runtime.runState)
         val target = DirectDownloadTarget.Ready(file.toFile())
@@ -318,7 +320,7 @@ internal class DownloadOutputOwnershipTest : DownloadFilmFixture() {
     }
 
     @Test
-    fun approvedRestartReplacesOnlyTheVerifiedFile() = withQueuedFilm { item, _ ->
+    fun approvedRestartReplacesOnlyTheVerifiedFile() = withBlockingQueuedFilm { item, _ ->
         val file = Files.writeString(Path.of(item.targetPathFileName), "approved")
         val target = DirectDownloadTarget.Ready(file.toFile())
         DirectDownloadOutput(target, checkNotNull(item.runtime.runState)).use { output ->

@@ -162,8 +162,8 @@ class ExternalProgramDownload(
                         ExternalFileSnapshot.copy(best, recovery, Files.size(best)) {
                             if (!transferCurrent()) {
                                 val now = recoveryNanoTime()
-                                if (stoppedAt == null) stoppedAt = now
-                                now - checkNotNull(stoppedAt) < SECONDS.toNanos(2)
+                                val startTime = stoppedAt ?: now.also { stoppedAt = it }
+                                now - startTime < SECONDS.toNanos(2)
                             } else true
                         }
                         Files.move(recovery, destination)
@@ -214,7 +214,7 @@ class ExternalProgramDownload(
     }
 
     private fun prepareCompanionRetry(output: Path): Map<Path, FileState?> =
-        companionStates(output).mapValues { (source, identity) ->
+        companionStates(output).mapValues { [source, identity] ->
             // Preserve continuation bytes but detach descriptors inherited by
             // the failed process's children before measuring the next attempt.
             try {
@@ -237,7 +237,7 @@ class ExternalProgramDownload(
         }
 
     private fun publishCompanions(output: Path) {
-        for ((source, identity) in companionStates(output)) {
+        for ([source, identity] in companionStates(output)) {
             if (!transferCurrent()) return
             if (source in priorCompanions && (priorCompanions[source] == null || priorCompanions[source] == identity)) continue
             val name = source.fileName
@@ -330,14 +330,15 @@ class ExternalProgramDownload(
         val original = candidate.state() ?: return false
         // A zero exit code alone must not publish the previous failed attempt.
         beforeAttempt?.let { previous ->
-            val prior = checkNotNull(previousIdentity)
-            val replaced = previousLink?.let { !Files.isSameFile(it, candidate.toPath()) }
-                ?: (prior.key != null && original.key != null && prior.key != original.key)
-            // Continuation tools may merely restore the server timestamp.
-            // Without a replacement or different bytes there is no evidence of progress.
-            if (!replaced && prior.size == original.size &&
-                ExternalFileSnapshot.matches(previous, candidate.toPath(), original.size, ::transferCurrent)
-            ) return false
+            with(checkNotNull(previousIdentity)) {
+                val replaced = previousLink?.let { !Files.isSameFile(it, candidate.toPath()) }
+                    ?: (key != null && original.key != null && key != original.key)
+                // Continuation tools may merely restore the server timestamp.
+                // Without a replacement or different bytes there is no evidence of progress.
+                if (!replaced && size == original.size &&
+                    ExternalFileSnapshot.matches(previous, candidate.toPath(), original.size, ::transferCurrent)
+                ) return false
+            }
         }
         // Subtitle cue timestamps do not measure completion of the conversion.
         val valid = if (subtitleOnly) {

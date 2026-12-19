@@ -45,10 +45,10 @@ class MainWindowMenuTabSwitchController(
         }
 
         if (filmMenuListener == null) {
-            filmMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(filmTab()))
+            filmMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(filmTab.invoke()))
         }
         if (downloadMenuListener == null) {
-            downloadMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(downloadTab()))
+            downloadMenuListener = MenuTabSwitchListener(tabbedPane, requireNotNull(downloadTab.invoke()))
         }
 
         if (ApplicationConfiguration.getInstance().installTabSwitchListener) {

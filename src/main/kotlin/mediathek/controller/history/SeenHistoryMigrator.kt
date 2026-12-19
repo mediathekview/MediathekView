@@ -56,12 +56,12 @@ class SeenHistoryMigrator(
                 }
 
                 prepareStatement(INSERT_STMT).use { insertStatement ->
-                    historyEntries.forEach { entry ->
-                        insertStatement.setObject(1, entry.date)
+                    historyEntries.forEach { (val date, val theme, val title, val url) ->
+                        insertStatement.setObject(1, date)
                         insertStatement.setString(2, SeenHistorySource.FILM.name)
-                        insertStatement.setString(3, entry.theme)
-                        insertStatement.setString(4, entry.title)
-                        insertStatement.setString(5, entry.url)
+                        insertStatement.setString(3, theme)
+                        insertStatement.setString(4, title)
+                        insertStatement.setString(5, url)
                         insertStatement.executeUpdate()
                     }
                 }

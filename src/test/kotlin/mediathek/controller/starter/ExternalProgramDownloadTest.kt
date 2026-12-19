@@ -211,9 +211,8 @@ internal class ExternalProgramDownloadTest {
         }
         assertEquals(succeeds, state.isFinished)
         assertEquals(!succeeds, state.isError)
-        val retained = succeeds
-        assertEquals(retained, Files.exists(target))
-        if (retained) assertEquals(bytes.toLong(), Files.size(target))
+        assertEquals(succeeds, Files.exists(target))
+        if (succeeds) assertEquals(bytes.toLong(), Files.size(target))
     }
 
     @ParameterizedTest
@@ -222,12 +221,10 @@ internal class ExternalProgramDownloadTest {
         val download = standardFfmpegDownload().apply { quelle = DownloadSource.DOWNLOAD }
         val final = Path.of(download.targetPathFileName)
         val part = final.resolveSibling("${final.fileName}.part")
-        val args = if (executable == "cmd.exe") {
-            listOf(executable, "/c", "vlc.exe", download.downloadUrl, ":sout=#standard{access=file,mux=ts,dst=\"$final\"}")
-        } else if (executable == "vlc") {
-            listOf(executable, download.downloadUrl, ":sout=#standard{access=file,mux=mp4,dst=$final}", "--play-and-exit")
-        } else {
-            listOf(executable, "-i", download.downloadUrl, "-c", "copy", "-bsf:a", "aac_adtstoasc", final.toString())
+        val args = when (executable) {
+            "cmd.exe" -> listOf(executable, "/c", "vlc.exe", download.downloadUrl, ":sout=#standard{access=file,mux=ts,dst=\"$final\"}")
+            "vlc" -> listOf(executable, download.downloadUrl, ":sout=#standard{access=file,mux=mp4,dst=$final}", "--play-and-exit")
+            else -> listOf(executable, "-i", download.downloadUrl, "-c", "copy", "-bsf:a", "aac_adtstoasc", final.toString())
         }
         download.programInvocation = args.joinToString(" ")
         download.programInvocationArray = args.joinToString(RuntimeExec.TRENNER_PROG_ARRAY)

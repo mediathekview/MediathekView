@@ -47,25 +47,29 @@ class GuiFilmeModelHelper(
         allFilms: Collection<DatenFilm>,
         filterContext: GuiModelHelperSupport.FilterExecutionContext,
     ): Collection<DatenFilm> {
-        val state = filterContext.state
+        (
+            val showNewOnly, val showBookMarkedOnly, val showLivestreamsOnly, val showHighQualityOnly,
+            val dontShowTrailers, val dontShowSignLanguage, val dontShowGeoblocked,
+            val dontShowAudioVersions, val dontShowAbos, val dontShowDuplicates, val showSubtitlesOnly,
+        ) = filterContext.state
         var stream = allFilms.parallelStream()
             .filterIf(filterContext.hasSelectedSenders) { film -> filterContext.senderFilter(film) }
-            .filterIf(state.showNewOnly, DatenFilm::isNew)
-            .filterIf(state.showBookMarkedOnly, DatenFilm::isBookmarked)
-            .filterIf(state.showLivestreamsOnly, DatenFilm::isLivestream)
-            .filterIf(state.showHighQualityOnly, DatenFilm::isHighQuality)
-            .filterIf(state.dontShowTrailers) { film -> !film.isTrailerTeaser }
-            .filterIf(state.dontShowSignLanguage) { film -> !film.isSignLanguage }
+            .filterIf(showNewOnly, DatenFilm::isNew)
+            .filterIf(showBookMarkedOnly, DatenFilm::isBookmarked)
+            .filterIf(showLivestreamsOnly, DatenFilm::isLivestream)
+            .filterIf(showHighQualityOnly, DatenFilm::isHighQuality)
+            .filterIf(dontShowTrailers) { film -> !film.isTrailerTeaser }
+            .filterIf(dontShowSignLanguage) { film -> !film.isSignLanguage }
 
-        if (state.dontShowGeoblocked) {
+        if (dontShowGeoblocked) {
             val geographicLocation = ApplicationConfiguration.getInstance().geographicLocation
             stream = stream.filter { film -> !film.isGeoBlockedForLocation(geographicLocation) }
         }
         stream = stream
-            .filterIf(state.dontShowAudioVersions) { film -> !film.isAudioVersion }
-            .filterIf(state.dontShowAbos) { film -> film.abo == null }
-            .filterIf(state.dontShowDuplicates) { film -> !film.isDuplicate }
-            .filterIf(state.showSubtitlesOnly, DatenFilm::hasAnySubtitles)
+            .filterIf(dontShowAudioVersions) { film -> !film.isAudioVersion }
+            .filterIf(dontShowAbos) { film -> film.abo == null }
+            .filterIf(dontShowDuplicates) { film -> !film.isDuplicate }
+            .filterIf(showSubtitlesOnly, DatenFilm::hasAnySubtitles)
 
         stream = support.applyCommonFilters(stream, filterContext)
         if (filterContext.hasSearchTerms) {

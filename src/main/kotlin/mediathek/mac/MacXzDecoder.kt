@@ -5,6 +5,7 @@ import mediathek.tool.xz.NativeXzStream
 import mediathek.tool.xz.loadNativeXzApi
 import org.apache.commons.lang3.SystemUtils
 import java.lang.foreign.*
+import java.lang.invoke.MethodHandle
 import java.lang.foreign.MemoryLayout.PathElement.groupElement
 import java.lang.foreign.ValueLayout.*
 import java.nio.ByteBuffer
@@ -129,9 +130,9 @@ internal object MacXzDecoder {
         private val lookup = SymbolLookup.libraryLookup("/usr/lib/libcompression.dylib", Arena.global())
         private val linker = Linker.nativeLinker()
 
-        val init = downcall("compression_stream_init", ADDRESS, JAVA_INT, JAVA_INT)
-        val process = downcall("compression_stream_process", ADDRESS, JAVA_INT)
-        val destroy = downcall("compression_stream_destroy", ADDRESS)
+        val init: MethodHandle = downcall("compression_stream_init", ADDRESS, JAVA_INT, JAVA_INT)
+        val process: MethodHandle = downcall("compression_stream_process", ADDRESS, JAVA_INT)
+        val destroy: MethodHandle = downcall("compression_stream_destroy", ADDRESS)
 
         private fun downcall(name: String, vararg arguments: MemoryLayout) =
             linker.downcallHandle(lookup.find(name).orElseThrow(), FunctionDescriptor.of(JAVA_INT, *arguments))

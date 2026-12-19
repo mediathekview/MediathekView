@@ -7,7 +7,7 @@ enum class StartStatus {
     ERROR,
     ;
 
-    fun isBefore(other: StartStatus): Boolean = compareTo(other) < 0
+    fun isBefore(other: StartStatus): Boolean = other.isAfter(this)
 
     fun isAfter(other: StartStatus): Boolean = compareTo(other) > 0
 

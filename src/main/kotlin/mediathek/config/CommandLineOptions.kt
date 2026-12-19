@@ -42,7 +42,7 @@ object CommandLineOptions {
 
     @field:CommandLine.Option(
         names = ["-dpm", "--dns-preference-mode"],
-        description = ["Bevorzugtes IP-Protokoll für DNS festlegen: \${COMPLETION-CANDIDATES}"],
+        description = [$$"Bevorzugtes IP-Protokoll für DNS festlegen: ${COMPLETION-CANDIDATES}"],
         converter = [IPvPreferenceModeConverter::class],
         completionCandidates = IPvPreferenceModeCandidates::class,
     )

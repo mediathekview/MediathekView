@@ -340,7 +340,7 @@ class FilmListReaderTest {
         } else {
             compress(filmListPayload(firstEntry, secondEntry))
         }
-        val tail = if (rejectNative) compress(secondEntry + "}") else ByteArray(0)
+        val tail = if (rejectNative) compress("$secondEntry}") else ByteArray(0)
         val firstFilm = CountDownLatch(1)
         val parsedBeforeTail = AtomicBoolean()
         val films = ListeFilme()

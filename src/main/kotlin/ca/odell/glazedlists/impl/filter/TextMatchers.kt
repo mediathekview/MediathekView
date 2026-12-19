@@ -79,16 +79,15 @@ internal object TextMatchers {
         val result = searchTerms.filterTo(ArrayList(searchTerms.size)) { it.text.isNotEmpty() }
 
         for (index in result.lastIndex downTo 0) {
-            val candidate = result[index]
-            if (candidate.isRequired) continue
+            val text = result[index].takeUnless { it.isRequired }?.text ?: continue
 
             for (otherIndex in result.indices) {
                 if (index == otherIndex) continue
                 val other = result[otherIndex]
                 val redundant = if (negated) {
-                    other.text in candidate.text
+                    other.text in text
                 } else {
-                    candidate.text in other.text
+                    text in other.text
                 }
                 if (!redundant) continue
 

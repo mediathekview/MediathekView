@@ -58,6 +58,8 @@ class FilmListLoadCoordinatorTest {
 
     @ParameterizedTest
     @EnumSource(FilmListDownloadType::class)
+    // The runBlocking fixture checks files synchronously between test steps.
+    @Suppress("BlockingMethodInNonBlockingContext")
     fun `interrupted download can be retried and publishes its ETag only on save`(type: FilmListDownloadType) = runBlocking {
         val date = if (type == FilmListDownloadType.DIFF_ONLY) {
             LocalDate.now().atTime(12, 0).format(DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm"))
@@ -65,8 +67,11 @@ class FilmListLoadCoordinatorTest {
             "15.05.2026, 12:00"
         }
         val savedPath = Path.of(StandardLocations.getFilmlistFilePathString())
-        val previousCatalog = filmListPayload(date, filmEntry("Old title"))
-        Files.writeString(savedPath, previousCatalog)
+        val expectedCatalog = filmListPayload(date, filmEntry("Old title"))
+        Files.writeString(savedPath, expectedCatalog)
+
+        fun assertCatalogUnchanged(actual: String) = assertEquals(expectedCatalog, actual)
+
         val filmCatalog = FilmCatalog()
         FilmListReader().use { assertNull(it.readFilmListe(savedPath.toString(), filmCatalog.allFilms, 0)) }
 
@@ -122,7 +127,7 @@ class FilmListLoadCoordinatorTest {
             }
             assertEquals(firstGets, gets.toList())
             assertEquals(listOf("Old title"), filmCatalog.allFilms.map { it.title })
-            assertEquals(previousCatalog, Files.readString(savedPath))
+            assertCatalogUnchanged(Files.readString(savedPath))
             for (downloadType in FilmListDownloadType.entries) {
                 assertEquals(oldEtag, FilmListMetadataStore.readEtag(url(downloadType)))
             }
@@ -134,7 +139,7 @@ class FilmListLoadCoordinatorTest {
                 presenter.awaitEntered()
                 assertEquals(firstGets + type, gets.toList())
                 assertEquals(oldEtag, FilmListMetadataStore.readEtag(url(type)))
-                assertEquals(previousCatalog, Files.readString(savedPath))
+                assertCatalogUnchanged(Files.readString(savedPath))
             } finally {
                 presenter.release()
             }
@@ -162,6 +167,8 @@ class FilmListLoadCoordinatorTest {
     }
 
     @Test
+    // The runBlocking fixture checks files synchronously between test steps.
+    @Suppress("BlockingMethodInNonBlockingContext")
     fun `failed catalog save leaves the previous ETag in place`() = runBlocking {
         val source = "https://example.test/filmlist.xz"
         FilmListMetadataStore.writeEtag(source, "\"old\"")

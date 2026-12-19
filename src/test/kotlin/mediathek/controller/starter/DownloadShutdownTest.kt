@@ -10,7 +10,10 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.swing.Swing
@@ -20,7 +23,6 @@ import mediathek.controller.history.AboHistoryEntry
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadType
-import mediathek.gui.tabs.tab_downloads.DownloadListFilter
 import mediathek.gui.tabs.tab_downloads.DownloadStopActions
 import mediathek.gui.tabs.tab_downloads.DownloadsTable
 import org.junit.jupiter.api.Assertions.*
@@ -66,7 +68,7 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
                 item.runtime.reset()
             }
         }
-        val result = downloads.startSelected(pending) { fail<Unit>("Idle download removed subscription history") }
+        val result = downloads.startSelected(pending) { fail("Idle download removed subscription history") }
         val admitted = mode == "admit"
         assertEquals(if (admitted) StartResult.STARTED else StartResult.EMPTY, result)
         assertEquals(admitted, item.runtime.runState != null)
@@ -108,7 +110,7 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
             downloads.addDownload(active)
             val entered = CountDownLatch(1)
             val release = CountDownLatch(1)
-            kotlinx.coroutines.coroutineScope {
+            coroutineScope {
                 val task = async(Dispatchers.Swing) {
                     downloads.startSelected(listOf(DownloadStartRequest(item))) {
                         entered.countDown()
@@ -116,11 +118,11 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
                     }
                 }
                 try {
-                    assertTrue(entered.await(5, TimeUnit.SECONDS))
+                    assertWorkerEntered(entered)
                     withContext(Dispatchers.Swing) {
                         val table = DownloadsTable(downloads::reorderVisibleDownloads)
                         table.reload(downloads.queuedDownloads(),
-                            DownloadListFilter(false, false, false, false, false, true, false))
+                            allDownloads.copy(onlyRun = true))
                         assertEquals(listOf(active), table.downloadsInView())
                         downloads.setRunningOnlyWait(true)
                         assertFalse(downloads.workFinished(runningOnly = true))
@@ -155,7 +157,7 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
             run.outputReservations.incrementAndGet()
             withContext(Dispatchers.Swing) {
                 val table = DownloadsTable(downloads::reorderVisibleDownloads)
-                table.reload(downloads.queuedDownloads(), DownloadListFilter(false, false, false, false, false, false, false))
+                table.reload(downloads.queuedDownloads(), allDownloads)
                 assertEquals(listOf(item), table.downloadsInView())
                 downloads.setRunningOnlyWait(true)
                 if (stop) DownloadStopActions(downloads, { table }, { listOf(item) }) {}.waiting.actionPerformed(null)
@@ -218,7 +220,7 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
     }
 
     @Test
-    fun survivingMetadataChildKeepsShutdownPendingUntilExit() = withQueuedFilm { item, data ->
+    fun survivingMetadataChildKeepsShutdownPendingUntilExit() = withBlockingQueuedFilm { item, data ->
         val run = checkNotNull(item.runtime.runState)
         run.markFinished()
         val process = Mockito.mock(Process::class.java)
@@ -264,7 +266,7 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
         assertSame(item, data.downloads.restartDownload())
         assertNull(data.downloads.finishCliBatchIfIdle(batch))
         checkNotNull(item.runtime.runState).markError()
-        assertEquals(1, runBlocking { runner.monitorDownloads(batch) })
+        assertEquals(1, runner.monitorDownloads(batch))
         assertNull(data.downloads.restartDownload())
         data.downloads.cleanupFinishedDownloads()
         data.downloads.requestStopForShutdown()
@@ -319,6 +321,8 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
                     val jobs = DirectDownloadAncillaryFiles.start(this, item, run, org.apache.logging.log4j.LogManager.getLogger())
                     run.markFinished()
                     terminal.countDown()
+                    // This latch deliberately holds the dedicated subtitle worker.
+                    @Suppress("BlockingMethodInNonBlockingContext")
                     check(release.await(10, TimeUnit.SECONDS))
                     jobs.await(movie)
                 }
@@ -331,13 +335,13 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
             assertEquals(0, runner.finalExitCode(0, true))
             assertEquals(1, runner.finalExitCode(0, false))
             assertEquals(2, runner.finalExitCode(2, true))
-            runBlocking {
+            coroutineScope {
                 if (mode == "interrupt") {
                     val drain = async(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) { runner.drainCompletedBatch() }
                     assertFalse(drain.isCompleted)
                     // Keep the process-wide admission gate open for subsequent tests.
                     assertTrue(runner.requestShutdown {})
-                    kotlinx.coroutines.withTimeout(5000) { drain.await() }
+                    withTimeout(5.seconds) { drain.await() }
                     data.downloads.requestStopForShutdown()
                     release.countDown()
                 } else if (expire) {
@@ -393,7 +397,7 @@ internal class DownloadShutdownTest : DownloadFilmFixture() {
                 data.downloads.requestStopForShutdown()
                 process
             }
-        }.use { worker.run() }
+        }.use { worker.runSynchronously() }
         data.downloads.trackWorker(worker, run)
         data.downloads.shutdown()
         val pending = data.downloads.pendingFinalizations()

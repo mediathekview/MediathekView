@@ -202,7 +202,7 @@ class FilmDescriptionPanel(
 
     private val currentBaseInfo: String
         get() = currentFilm?.let { "${it.sender} - ${it.thema} - ${it.title}" }
-            ?: currentAudioEntry?.let { "${it.channel} - ${it.theme} - ${it.title}" }
+            ?: currentAudioEntry?.let { (val channel, val theme, val title) -> "$channel - $theme - $title" }
             .orEmpty()
 
     private fun showFilmDescription(film: DatenFilm) {

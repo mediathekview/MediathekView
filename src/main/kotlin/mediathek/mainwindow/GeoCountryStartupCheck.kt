@@ -63,22 +63,22 @@ class GeoCountryStartupCheck(
 
     private fun readMismatch(): CountryMismatch? {
         val configuredCountry = ApplicationConfiguration.getInstance().geographicLocation
-        val detectedLocation = detectLocation() ?: return null
+        (val mappedCountry, val countryCode) = detectLocation() ?: return null
         return CountryMismatch(
             configuredCountry = configuredCountry,
-            detectedCountry = detectedLocation.mappedCountry,
-            detectedCountryCode = detectedLocation.countryCode,
-        ).takeIf { it.detectedCountry != it.configuredCountry }
+            detectedCountry = mappedCountry,
+            detectedCountryCode = countryCode,
+        ).takeIf { (val detectedCountry, val configuredCountry) -> detectedCountry != configuredCountry }
     }
 
     private fun detectLocation(): DetectedLocation? {
         return GeoLocationDetector.detectLocation(
             httpClient = httpClient,
             userAgent = readUserAgent(),
-        )?.let {
+        )?.let { (val countryCode, val mappedCountry) ->
             DetectedLocation(
-                countryCode = it.countryCode,
-                mappedCountry = it.mappedCountry,
+                countryCode = countryCode,
+                mappedCountry = mappedCountry,
             )
         }
     }

@@ -26,7 +26,7 @@ import mediathek.daten.DownloadType
 import mediathek.gui.messages.FilmsDownloadStartedEvent
 import mediathek.gui.messages.StartEvent
 import mediathek.tool.MessageBus
-import java.util.IdentityHashMap
+import java.util.*
 
 object DownloadStartActions {
     private val admission = DownloadAdmission(FilmSeenHistoryController.writer)
@@ -138,7 +138,7 @@ internal class DownloadAdmission(private val writer: FilmHistoryWriter) {
         }
         // Reserve marks before exposing runs. Never publish bus events under this lock.
         if (!writer.startDownloads(runs, retryOf)) return null
-        unique.forEach { (download, run) ->
+        unique.forEach { [download, run] ->
             if (stopPrevious) download.runtime.runState?.requestStop()
             download.runtime.install(run)
         }

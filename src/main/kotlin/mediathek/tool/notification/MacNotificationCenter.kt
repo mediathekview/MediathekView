@@ -193,8 +193,8 @@ class MacNotificationCenter(
             val notifications = pendingNotifications.filter(PendingNotification::isActive)
             pendingNotifications.clear()
 
-            notifications.forEach { message ->
-                deliverModern(message.title, message.body)
+            notifications.forEach { (val title, val body) ->
+                deliverModern(title, body)
             }
         }
 

@@ -222,9 +222,9 @@ class ZdfOnlineSearchService(
                         }
                     }
                 }
-                downloads.sortedBy { it.verticalResolution }.forEach { info ->
-                    variants.getOrPut(info.language) { MutableZdfDownloadVariant(info.language) }
-                        .setUrl(info.quality, info.uri)
+                downloads.sortedBy { it.verticalResolution }.forEach { (val language, val quality, val uri) ->
+                    variants.getOrPut(language) { MutableZdfDownloadVariant(language) }
+                        .setUrl(quality, uri)
                 }
             }
         }

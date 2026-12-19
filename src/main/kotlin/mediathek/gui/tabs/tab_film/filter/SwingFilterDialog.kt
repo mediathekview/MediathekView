@@ -439,19 +439,20 @@ class SwingFilterDialog internal constructor(
                 return@launch
             }
 
-            val currentState = filterController.state()
-            if (currentState.currentFilter != requestedState.currentFilter ||
-                currentState.checkedChannels != requestedState.checkedChannels
-            ) {
-                return@launch
+            val previousThema = with(filterController.state()) {
+                if (currentFilter != requestedState.currentFilter ||
+                    checkedChannels != requestedState.checkedChannels
+                ) {
+                    return@launch
+                }
+                thema
             }
 
-            val previousThema = currentState.thema
-            val renderModel = filterController.renderModel(availableThemen)
+            (val state, val renderedThemen = availableThemen) = filterController.renderModel(availableThemen)
             withSuppressedEvents(SuppressedEventType.THEMA) {
-                filterView.renderAvailableThemen(renderModel.state, renderModel.availableThemen)
+                filterView.renderAvailableThemen(state, renderedThemen)
             }
-            if (renderModel.state.thema != previousThema) {
+            if (state.thema != previousThema) {
                 filterController.requestTableReload()
             }
         }

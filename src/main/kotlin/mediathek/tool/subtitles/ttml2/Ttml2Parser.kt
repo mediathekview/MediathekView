@@ -397,19 +397,19 @@ class Ttml2Parser {
 
     private fun normalizeRunsWhitespace(runs: List<StyledRun>): List<StyledRun> {
         val out = ArrayList<StyledRun>(runs.size)
-        for (run in runs) {
+        for ((val text, val style) in runs) {
             val normalized =
-                run.text
+                text
                     .replace("\\n", "\u0000")
                     .replace(Regex("[ \\t\\x0B\\f\\r]+"), " ")
                     .replace("\u0000", "\\n")
-            out.add(StyledRun(normalized, run.style))
+            out.add(StyledRun(normalized, style))
         }
 
         for (i in out.indices) {
-            val run = out[i]
-            val normalized = run.text.replace(Regex(" *\\\\n *"), "\\\\n").trim()
-            out[i] = StyledRun(normalized, run.style)
+            (val text, val style) = out[i]
+            val normalized = text.replace(Regex(" *\\\\n *"), "\\\\n").trim()
+            out[i] = StyledRun(normalized, style)
         }
         return out
     }

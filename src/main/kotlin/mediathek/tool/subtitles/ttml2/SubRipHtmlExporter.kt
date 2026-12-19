@@ -31,18 +31,16 @@ class SubRipHtmlExporter {
     fun export(doc: SubtitleDocument): String = buildString {
         var index = 1
 
-        for (cue in doc.cues) {
+        for ((val start, val end, val runs) in doc.cues) {
             append(index++)
             append(LINE_SEPARATOR)
-            append(formatTimestamp(cue.start))
+            append(formatTimestamp(start))
             append(" --> ")
-            append(formatTimestamp(cue.end))
+            append(formatTimestamp(end))
             append(LINE_SEPARATOR)
 
             var previousStyle: TextStyle? = null
-            for (run in cue.runs) {
-                val currentStyle = run.style
-
+            for ((val text, val currentStyle = style) in runs) {
                 if (previousStyle != null && previousStyle != currentStyle) {
                     append(closeTags(previousStyle))
                 }
@@ -50,7 +48,7 @@ class SubRipHtmlExporter {
                     append(openTags(currentStyle))
                 }
 
-                append(escapeText(run.text))
+                append(escapeText(text))
                 previousStyle = currentStyle
             }
             if (previousStyle != null) {

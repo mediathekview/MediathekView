@@ -73,15 +73,14 @@ class AssExporter(
             append("{\\pos($x,$y)\\an$an}")
 
             var previousStyle = TextStyle.EMPTY
-            for (run in cue.runs) {
-                val currentStyle = run.style
+            for ((val text, val currentStyle = style) in cue.runs) {
                 if (currentStyle != previousStyle) {
                     append("{")
                     append(styleDelta(previousStyle, currentStyle))
                     append("}")
                     previousStyle = currentStyle
                 }
-                append(escapeAss(run.text).replace("\\n", "\\N"))
+                append(escapeAss(text).replace("\\n", "\\N"))
             }
         }
 

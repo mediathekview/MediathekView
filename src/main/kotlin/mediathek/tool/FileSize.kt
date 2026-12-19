@@ -143,7 +143,7 @@ object FileSize {
             return LookupResult(INVALID_SIZE.toLong())
         }
 
-        val result = try {
+        (val byteLength, val resolutionUrl) = try {
             if (url.encodedPath.endsWith(".m3u8")) {
                 HlsEgressPolicy.requirePublicHttpUrl(url)
                 if (!url.shouldBypassCachedHlsLookup()) {
@@ -175,17 +175,17 @@ object FileSize {
             return hlsLookupLogger(url, LookupResult(INVALID_SIZE.toLong()))
         }
 
-        val lookupResult = if (result.byteLength < ONE_MIB) {
-            logger.debug("File size lookup for {} was below threshold: {}", url, result.byteLength)
+        val lookupResult = if (byteLength < ONE_MIB) {
+            logger.debug("File size lookup for {} was below threshold: {}", url, byteLength)
             LookupResult(
                 byteLength = INVALID_SIZE.toLong(),
-                resolutionUrl = result.resolutionUrl,
+                resolutionUrl = resolutionUrl,
                 quality = quality,
             )
         } else {
             LookupResult(
-                byteLength = result.byteLength,
-                resolutionUrl = result.resolutionUrl,
+                byteLength = byteLength,
+                resolutionUrl = resolutionUrl,
                 quality = quality,
             )
         }

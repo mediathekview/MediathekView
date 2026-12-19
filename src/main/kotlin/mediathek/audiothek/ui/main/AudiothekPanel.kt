@@ -468,6 +468,8 @@ class AudiothekPanel(
     }
 
     private suspend fun loadExternalSearchEntries(query: String): List<AudioEntry> {
+        // An interrupted proxy search also falls back to an empty result.
+        @Suppress("SuppressedCancellationException")
         return runCatching { onlineSearchProxyRepository.search(query) }
             .onFailure { logger.warn("Online-Suche über Proxy fehlgeschlagen für '{}'", query, it) }
             .getOrDefault(emptyList())

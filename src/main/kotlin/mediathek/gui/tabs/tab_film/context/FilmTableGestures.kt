@@ -63,6 +63,9 @@ internal class FilmTableGestures(
                 if (action != null) {
                     val label = item.text
                     item.action = object : Action by action {
+                        // Keep Swing's enabled-state check on the wrapper.
+                        override fun accept(sender: Any?): Boolean = super.accept(sender)
+
                         override fun actionPerformed(event: ActionEvent?) {
                             if (valid() && action.isEnabled) action.actionPerformed(event)
                         }

@@ -125,7 +125,7 @@ internal object LuceneSyntaxScanner {
                 '\\' -> index = skipEscape(index)
                 '"' -> index = if (index == start + 1 || this[index - 1].isQuerySpace()) {
                     // Lucene allows a lone quote as part of a bare range bound.
-                    afterLiteral(index, '"') ?: index + 1
+                    afterLiteral(index, '"') ?: (index + 1)
                 } else index + 1
                 ']', '}' -> return index + 1
                 else -> index++

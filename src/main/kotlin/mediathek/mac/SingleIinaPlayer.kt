@@ -58,10 +58,7 @@ class SingleIinaPlayer(
         try {
             ProcessBuilder("/usr/bin/osascript", "-e", script).start()
         } catch (ex: IOException) {
-            val iinaPath = MacMultimediaPlayerLocator.findIinaPlayer()
-            if (iinaPath == null) {
-                throw ex
-            }
+            val iinaPath = MacMultimediaPlayerLocator.findIinaPlayer() ?: throw ex
 
             val appBundlePath = iinaPath.parent.parent.parent.toAbsolutePath().toString()
             val processBuilder = ProcessBuilder("open", "-a", appBundlePath, url)

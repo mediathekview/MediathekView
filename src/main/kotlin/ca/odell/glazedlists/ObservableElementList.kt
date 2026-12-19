@@ -54,7 +54,10 @@ open class ObservableElementList<E>(
 
     init {
         val installedListeners = ArrayList<ElementCleanup<E>>()
+        // Registration can throw after attaching a listener. Rollback needs both flags.
+        @Suppress("CanBeVal")
         var connectorAttachmentAttempted = false
+        @Suppress("CanBeVal")
         var sourceListenerRegistrationAttempted = false
         source.readWriteLock.writeLock().lock()
         val initializationFailure = try {

@@ -54,9 +54,9 @@ class ArteOnlineSearchService internal constructor(
                 .mapNotNull { it.jsonObjectOrNull() }
                 .filter { it.hasVideoStreams() }
             for (item in items) {
-                for (variant in loadFromSearchItem(item, language, configCache)) {
-                    if (seen.add(variant.identity)) {
-                        results.add(variant.result)
+                for ((val identity, val result) in loadFromSearchItem(item, language, configCache)) {
+                    if (seen.add(identity)) {
+                        results.add(result)
                     }
                 }
             }
@@ -172,8 +172,8 @@ class ArteOnlineSearchService internal constructor(
             .flatMap { stream -> stream.audioVariants() }
             .sortedWith(compareBy<ArteAudioVariant> { it.language != "de" }.thenBy { it.audioDescription })
             .distinctBy { it.language }
-        return variants.map { variant ->
-            val languageLabel = variant.language?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.GERMAN) }
+        return variants.map { (val language, val url, val stream, val audioDescription) ->
+            val languageLabel = language?.let { Locale.forLanguageTag(it).getDisplayLanguage(Locale.GERMAN) }
             val displayTitle = if (languageLabel.isNullOrBlank()) title else "$title ($languageLabel)"
             val result = OnlineSearchResult(
                 provider = OnlineSearchProvider.ARTE,
@@ -182,16 +182,16 @@ class ArteOnlineSearchService internal constructor(
                 title = displayTitle,
                 description = metadata.string("description").orEmpty(),
                 websiteUrl = websiteUrl,
-                normalQualityUrl = variant.url,
-                lowQualityUrl = variant.url,
-                highQualityUrl = variant.url,
-                subtitleUrl = loadSubtitleUrl(variant.stream, variant.language ?: "de"),
+                normalQualityUrl = url,
+                lowQualityUrl = url,
+                highQualityUrl = url,
+                subtitleUrl = loadSubtitleUrl(stream, language ?: "de"),
                 broadcastTime = parseArteDate(attributes["rights"]?.jsonObjectOrNull()?.string("begin")),
                 duration = metadata["duration"]?.jsonObjectOrNull()
                     ?.get("seconds")?.jsonPrimitive?.longOrNull?.let(Duration::ofSeconds),
-                isAudioDescription = variant.audioDescription,
+                isAudioDescription = audioDescription,
             )
-            ArteLanguageResult("$programId:${variant.language.orEmpty()}", result)
+            ArteLanguageResult("$programId:${language.orEmpty()}", result)
         }
     }
 

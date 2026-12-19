@@ -97,6 +97,8 @@ open class InfiniteProgressPanel(
         }
 
         val graphics2D = graphics as Graphics2D
+        // Graphics2D accepts Map in the setter but returns RenderingHints from the getter.
+        @Suppress("UsePropertyAccessSyntax")
         graphics2D.setRenderingHints(hints)
         graphics2D.color = Color(255, 255, 255, (alphaLevel * shield).toInt())
         graphics2D.fillRect(0, 0, width, height)

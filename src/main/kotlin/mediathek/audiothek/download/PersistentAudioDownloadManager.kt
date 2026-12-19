@@ -133,10 +133,7 @@ class PersistentAudioDownloadManager(
     }
 
     fun remove(taskId: String) {
-        val task = tasks[taskId] ?: return
-        if (task.job?.isActive == true) {
-            return
-        }
+        val task = tasks[taskId]?.takeUnless { it.job?.isActive == true } ?: return
         deleteIfExists(Path.of(task.snapshot.tempFile))
         tasks.remove(taskId)
         persistAndNotify(force = true)

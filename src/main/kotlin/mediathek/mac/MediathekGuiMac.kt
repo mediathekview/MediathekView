@@ -121,6 +121,8 @@ class MediathekGuiMac(daten: Daten) : MediathekGui(
      */
     private suspend fun checkForCorrectArchitecture() {
         logger.trace("Checking for correct JVM architecture on macOS...")
+        // The optional architecture warning is best effort during startup.
+        @Suppress("SuppressedCancellationException")
         try {
             val isAppleSilicon = processorBrand().lowercase().contains("apple")
             //println("isAppleSilicon: $isAppleSilicon")

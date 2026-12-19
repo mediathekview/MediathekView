@@ -55,7 +55,7 @@ class ArdOnlineSearchService(
         val title = item.string("title") ?: return null
         val topic = item["show"]?.jsonObjectOrNull()?.string("title") ?: title
         val media = item["mediaCollection"]?.jsonObjectOrNull()?.get("embedded")?.jsonObjectOrNull()
-        val qualityUrls = media?.qualityUrls() ?: return null
+        (val normalUrl, val highUrl) = media?.qualityUrls() ?: return null
         val duration = media.durationSeconds()?.let(Duration::ofSeconds)
         val broadcast = item.string("broadcastedOn")?.let {
             ZonedDateTime.parse(it).withZoneSameInstant(BERLIN).toLocalDateTime()
@@ -67,8 +67,8 @@ class ArdOnlineSearchService(
             title = title.replace("Hörfassung", "Audiodeskription"),
             description = item.string("synopsis").orEmpty(),
             websiteUrl = "https://www.ardmediathek.de/video/$id",
-            normalQualityUrl = qualityUrls.normalUrl,
-            highQualityUrl = qualityUrls.highUrl,
+            normalQualityUrl = normalUrl,
+            highQualityUrl = highUrl,
             subtitleUrl = media.subtitleUrl(),
             broadcastTime = broadcast,
             duration = duration,

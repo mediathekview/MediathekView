@@ -101,7 +101,9 @@ class WatchlistServices internal constructor(
         synchronized(stateLock) { pendingNotifications.toList() }
 
     suspend fun load() {
-        val snapshot = try {
+        // An interrupted load must disable writes to protect the existing file.
+        @Suppress("SuppressedCancellationException")
+        (val loadedEntries = entries, val notifications, val hasUnseenNotifications) = try {
             withContext(Dispatchers.IO) { persistence.read(storagePath) }
         } catch (exception: UnsupportedWatchlistVersionException) {
             synchronized(stateLock) { writesEnabled = false }
@@ -127,11 +129,11 @@ class WatchlistServices internal constructor(
 
         synchronized(stateLock) {
             entries.clear()
-            entries.addAll(snapshot.entries)
+            entries.addAll(loadedEntries)
             pendingNotifications.clear()
-            pendingNotifications.addAll(snapshot.notifications)
+            pendingNotifications.addAll(notifications)
             // Never restore a badge without anything to show.
-            unseenNotifications = snapshot.hasUnseenNotifications && snapshot.notifications.isNotEmpty()
+            unseenNotifications = hasUnseenNotifications && notifications.isNotEmpty()
             dirty = false
             fullWriteRequired = false
         }
@@ -147,12 +149,13 @@ class WatchlistServices internal constructor(
 
     fun findEntryFor(film: DatenFilm, withTitle: Boolean): DatenWatchlistEntry? =
         synchronized(stateLock) {
-            entries.firstOrNull { entry ->
-                entry.sender.equals(film.sender, ignoreCase = true) &&
-                    entry.thema.equals(film.thema, ignoreCase = true) &&
-                    (if (withTitle) entry.title.equals(film.title, ignoreCase = true) else entry.title.isEmpty())
-            }
+            entries.firstOrNull { it.matchesFilm(film, withTitle) }
         }
+
+    private fun DatenWatchlistEntry.matchesFilm(film: DatenFilm, withTitle: Boolean): Boolean =
+        sender.equals(film.sender, ignoreCase = true) &&
+            thema.equals(film.thema, ignoreCase = true) &&
+            (if (withTitle) title.equals(film.title, ignoreCase = true) else title.isEmpty())
 
     /** Removes the entry and all notifications belonging to it. Safe to call from the EDT. */
     fun removeEntry(entryId: String): Job =
@@ -483,6 +486,8 @@ class WatchlistServices internal constructor(
             )
         }
 
+        // An interrupted write must mark the next flush for a full retry.
+        @Suppress("SuppressedCancellationException")
         try {
             withContext(Dispatchers.IO) {
                 if (change == null || synchronized(stateLock) { fullWriteRequired }) {

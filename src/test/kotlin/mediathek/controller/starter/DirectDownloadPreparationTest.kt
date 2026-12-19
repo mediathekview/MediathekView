@@ -93,7 +93,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
 
     private enum class Response { CANCEL, PART, FINAL, SUCCESS, LOCKED, OVERSIZED, COMPLETE }
 
-    private fun transfer(cdn: Boolean, response: Response) = withDownloadFilm { selected ->
+    private fun transfer(cdn: Boolean, response: Response) = withBlockingDownloadFilm { selected ->
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val cli = CommandLine(CommandLineOptions)
         val requested = CountDownLatch(1)
@@ -201,15 +201,19 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
                     assertFalse(DownloadStartActions.retry(download, run))
                     assertFalse(selected.isSeenInHistory)
                     assertEquals(listOf(MessageType.ERROR), notifications)
-                    if (response == Response.PART) {
-                        assertEquals("second transfer", Files.readString(part))
-                        assertFalse(Files.exists(target))
-                    } else if (response == Response.FINAL) {
-                        assertEquals("other final", Files.readString(target))
-                        assertFalse(Files.exists(part))
-                    } else {
-                        assertFalse(Files.exists(target))
-                        assertEquals(if (response == Response.LOCKED) 400000L else 400001L, Files.size(part))
+                    when (response) {
+                        Response.PART -> {
+                            assertEquals("second transfer", Files.readString(part))
+                            assertFalse(Files.exists(target))
+                        }
+                        Response.FINAL -> {
+                            assertEquals("other final", Files.readString(target))
+                            assertFalse(Files.exists(part))
+                        }
+                        else -> {
+                            assertFalse(Files.exists(target))
+                            assertEquals(if (response == Response.LOCKED) 400000L else 400001L, Files.size(part))
+                        }
                     }
                 }
             }
@@ -222,7 +226,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(ints = [0, 1])
-    fun incompleteCdnChunksHaveBoundedRetries(bytes: Int) = withQueuedFilm { item, _ ->
+    fun incompleteCdnChunksHaveBoundedRetries(bytes: Int) = withBlockingQueuedFilm { item, _ ->
         val file = Files.writeString(Path.of(item.targetPathFileName), "original")
         val part = Files.write(Path.of("$file.part"), ByteArray(300000))
         val cli = CommandLine(CommandLineOptions)
@@ -249,7 +253,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
             item.downloadUrl = "http://127.0.0.1:${server.address.port}/"
             val run = checkNotNull(item.runtime.runState)
             run.startTime = LocalDateTime.now()
-            CdnAwareDirectDownloadThread({ error("Unexpected subscription") }, item, {}).run()
+            CdnAwareDirectDownloadThread({ error("Unexpected subscription") }, item, {}).runSynchronously()
             assertEquals(3, requests.get())
             assertTrue(run.isError)
             assertEquals(300000L + bytes * 3, Files.size(part))
@@ -264,7 +268,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(booleans = [false, true])
-    fun oversizedCdnResponseCannotBePublishedOnRetry(chunked: Boolean) = withQueuedFilm { item, data ->
+    fun oversizedCdnResponseCannotBePublishedOnRetry(chunked: Boolean) = withBlockingQueuedFilm { item, data ->
         val cli = CommandLine(CommandLineOptions)
         val file = Files.writeString(Path.of(item.targetPathFileName), "original")
         val prefix = ByteArray(300000) { 31 }
@@ -291,7 +295,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
                 if (attempt == 1) assertSame(item, data.downloads.restartDownload())
                 val run = checkNotNull(item.runtime.runState)
                 run.startTime = LocalDateTime.now()
-                CdnAwareDirectDownloadThread({ error("Unexpected subscription") }, item, {}).run()
+                CdnAwareDirectDownloadThread({ error("Unexpected subscription") }, item, {}).runSynchronously()
                 assertTrue(run.isError)
                 assertArrayEquals(prefix, Files.readAllBytes(part))
                 assertEquals("original", Files.readString(file))
@@ -358,7 +362,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
                 process
             }
         }.use {
-            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             Mockito.verify(it.constructed().first()).awaitProgress()
             assertEquals(if (mode == "truncate") mediathek.config.Konstanten.MAX_EXTERNAL_STARTS else 2, it.constructed().size)
         }
@@ -385,7 +389,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @CsvSource("265000,false", "290000,false", "290000,true")
-    fun shortChunkedFilmUsesHeadWhenDetectionDisabledOrExpired(bytes: Int, enabled: Boolean) = withQueuedFilm { item, data ->
+    fun shortChunkedFilmUsesHeadWhenDetectionDisabledOrExpired(bytes: Int, enabled: Boolean) = withBlockingQueuedFilm { item, data ->
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val stopped = CountDownLatch(1)
         val coordinator = DownloadStartCoordinator(
@@ -434,7 +438,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
 
     @ParameterizedTest
     @ValueSource(ints = [20, 399000, 99000])
-    fun invalidHttpBodyPreservesExistingFinal(bytes: Int) = withQueuedFilm { item, _ ->
+    fun invalidHttpBodyPreservesExistingFinal(bytes: Int) = withBlockingQueuedFilm { item, _ ->
         val resume = bytes == 99000
         val tooSmall = bytes == 20
         val file = Files.writeString(Path.of(item.targetPathFileName), "original")
@@ -468,7 +472,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
             val worker = DirectHttpDownload({ error("Unexpected subscription") }, item, {}, resolveTarget = {
                 DirectDownloadTarget.Ready(file.toFile(), resumeOffset = if (resume) 300000 else 0)
             })
-            worker.run()
+            worker.runSynchronously()
             assertEquals(0L, requested.count)
             assertTrue(run.isError)
             assertEquals("original", Files.readString(file))
@@ -483,7 +487,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
 
     private enum class Scenario { FAILED_MOVE, STOP_BEFORE, STOP_IN_PROMPT, PART_APPEARED, RETRY, RESTART, RENAME, THROW }
 
-    private fun exercise(cdn: Boolean, scenario: Scenario) = withDownloadFilm { selected ->
+    private fun exercise(cdn: Boolean, scenario: Scenario) = withBlockingDownloadFilm { selected ->
         val writer = FilmSeenHistoryController.writer
         val target = Files.writeString(dir.resolve("film.mp4"), "original")
         val part = dir.resolve("film.mp4.part")
@@ -538,7 +542,7 @@ internal class DirectDownloadPreparationTest : DownloadFilmFixture() {
             DirectHttpDownload({ error("Unexpected transfer") }, download, publisher, resolveTarget = resolve)
         }
         if (scenario == Scenario.STOP_BEFORE) run.requestStop()
-        worker.run()
+        worker.runSynchronously()
         assertTrue(writer.flush())
         assertEquals("original", Files.readString(target))
         if (scenario == Scenario.PART_APPEARED || scenario == Scenario.RESTART) {

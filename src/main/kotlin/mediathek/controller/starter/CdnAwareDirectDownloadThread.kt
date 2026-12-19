@@ -199,7 +199,7 @@ class CdnAwareDirectDownloadThread internal constructor(
     private suspend fun CoroutineScope.executeChunkedDownload(url: HttpUrl, totalSize: Long) {
         var retryCount = 0
 
-        while (!start.stoppen && datenDownload.runtime.runState === start && alreadyDownloaded < totalSize) {
+        chunks@ while (!start.stoppen && datenDownload.runtime.runState === start && alreadyDownloaded < totalSize) {
             val chunkStart = alreadyDownloaded
             val chunkEnd = minOf(chunkStart + DOWNLOAD_CHUNK_SIZE - 1, totalSize - 1)
             val request = buildChunkRequest(url, chunkStart, chunkEnd)
@@ -236,7 +236,7 @@ class CdnAwareDirectDownloadThread internal constructor(
                         }
 
                         HTTP_RANGE_NOT_SATISFIABLE if alreadyDownloaded >= totalSize -> {
-                            break
+                            break@chunks
                         }
 
                         HttpURLConnection.HTTP_NOT_FOUND -> {

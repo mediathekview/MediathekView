@@ -182,17 +182,17 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
         }
         connection.prepareStatement(INSERT_ENTRY_SQL).use { entryStatement ->
             connection.prepareStatement(INSERT_SEEN_FILM_ID_SQL).use { seenStatement ->
-                snapshot.entries.forEachIndexed { position, entry ->
-                    entryStatement.setString(1, entry.id)
+                snapshot.entries.forEachIndexed { position, (val id, val name, val sender, val thema, val title, val seenFilmIds) ->
+                    entryStatement.setString(1, id)
                     entryStatement.setInt(2, position)
-                    entryStatement.setString(3, entry.name)
-                    entryStatement.setString(4, entry.sender)
-                    entryStatement.setString(5, entry.thema)
-                    entryStatement.setString(6, entry.title)
+                    entryStatement.setString(3, name)
+                    entryStatement.setString(4, sender)
+                    entryStatement.setString(5, thema)
+                    entryStatement.setString(6, title)
                     entryStatement.addBatch()
 
-                    entry.seenFilmIds.forEach { filmId ->
-                        seenStatement.setString(1, entry.id)
+                    seenFilmIds.forEach { filmId ->
+                        seenStatement.setString(1, id)
                         seenStatement.setString(2, filmId)
                         seenStatement.addBatch()
                     }
@@ -202,16 +202,19 @@ internal object WatchlistDatabaseStorage : WatchlistPersistence {
             }
         }
         connection.prepareStatement(INSERT_NOTIFICATION_SQL).use { statement ->
-            snapshot.notifications.forEachIndexed { position, notification ->
+            snapshot.notifications.forEachIndexed { position, (
+                val entryId, val entryName, val filmId, val sender, val thema, val title,
+                val sendeDatum, val urlNormalQuality,
+            ) ->
                 statement.setInt(1, position)
-                statement.setString(2, notification.entryId)
-                statement.setString(3, notification.entryName)
-                statement.setString(4, notification.filmId)
-                statement.setString(5, notification.sender)
-                statement.setString(6, notification.thema)
-                statement.setString(7, notification.title)
-                statement.setString(8, notification.sendeDatum)
-                statement.setString(9, notification.urlNormalQuality)
+                statement.setString(2, entryId)
+                statement.setString(3, entryName)
+                statement.setString(4, filmId)
+                statement.setString(5, sender)
+                statement.setString(6, thema)
+                statement.setString(7, title)
+                statement.setString(8, sendeDatum)
+                statement.setString(9, urlNormalQuality)
                 statement.addBatch()
             }
             statement.executeBatch()

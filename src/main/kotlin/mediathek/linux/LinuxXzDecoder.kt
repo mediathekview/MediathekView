@@ -4,6 +4,7 @@ import mediathek.tool.xz.NativeXzException
 import mediathek.tool.xz.NativeXzStream
 import mediathek.tool.xz.loadNativeXzApi
 import java.lang.foreign.*
+import java.lang.invoke.MethodHandle
 import java.lang.foreign.MemoryLayout.PathElement.groupElement
 import java.lang.foreign.ValueLayout.*
 import java.nio.ByteBuffer
@@ -131,8 +132,8 @@ internal object LinuxXzDecoder {
         private val lookup = SymbolLookup.libraryLookup("liblzma.so.5", Arena.global())
         private val linker = Linker.nativeLinker()
 
-        val init = downcall("lzma_stream_decoder", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT))
-        val code = downcall("lzma_code", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT))
+        val init: MethodHandle = downcall("lzma_stream_decoder", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_LONG, JAVA_INT))
+        val code: MethodHandle = downcall("lzma_code", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT))
         private val endHandle = downcall("lzma_end", FunctionDescriptor.ofVoid(ADDRESS))
 
         fun end(stream: MemorySegment) {

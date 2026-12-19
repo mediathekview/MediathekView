@@ -1,5 +1,6 @@
 package mediathek.tool
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -17,6 +18,57 @@ import kotlin.time.Duration.Companion.milliseconds
 
 internal class HlsPlaylistSizeEstimatorTest {
     private val estimator = HlsPlaylistSizeEstimator(segmentParallelism = 2)
+
+    @Test
+    fun optionalAudioCancellationKeepsVideoBytesButVideoPlaylistCancellationPropagates() {
+        val master = "https://example.org/master.m3u8".toHttpUrl()
+        val playlist = """
+            #EXTM3U
+            #EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="de",NAME="Deutsch",URI="audio.m3u8"
+            #EXT-X-STREAM-INF:BANDWIDTH=500000,AUDIO="de"
+            video.m3u8
+        """.trimIndent()
+        var audioRequested = false
+        fun estimate(cancelVideo: Boolean) = runBlocking {
+            estimator.estimate(
+                playlistUrl = master,
+                textLoader = { url ->
+                    when (url.encodedPath) {
+                        "/master.m3u8" -> playlist
+                        "/video.m3u8" -> {
+                            if (cancelVideo) throw CancellationException("video")
+                            mediaPlaylist("video.ts")
+                        }
+                        "/audio.m3u8" -> {
+                            audioRequested = true
+                            throw CancellationException("audio")
+                        }
+                        else -> error("Unexpected playlist $url")
+                    }
+                },
+                contentLengthLoader = { 1234L },
+            )
+        }
+
+        assertEquals(1234L, estimate(cancelVideo = false).totalBytes)
+        assertTrue(audioRequested)
+        assertThrows(CancellationException::class.java) { estimate(cancelVideo = true) }
+    }
+
+    @Test
+    fun cancellationOfOneSegmentWorkerLeavesTheOtherWorkersTotal() {
+        val result = runBlocking {
+            estimator.estimate(
+                playlistUrl = "https://example.org/video.m3u8".toHttpUrl(),
+                textLoader = { mediaPlaylist("first.ts") + "\n#EXTINF:4.0,\nsecond.ts" },
+                contentLengthLoader = { url ->
+                    if (url.encodedPath == "/first.ts") throw CancellationException("first worker")
+                    1234L
+                },
+            )
+        }
+        assertEquals(1234L, result.totalBytes)
+    }
 
     @Test
     fun selectsLargestVariantAndReportsAllAvailableBitrates() {

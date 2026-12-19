@@ -71,7 +71,7 @@ import java.util.function.Consumer;
  * Toast.frameInsets                    Insets      10,10,10,10     (default)
  * Toast.margin                         Insets      8,8,8,8         (default)
  * <p>
- * Toast.showCloseButton                boolean     true            (default)
+ * {@value ToastClientProperties#TOAST_SHOW_CLOSE_BUTTON} boolean true (default)
  * Toast.closeIconColor                 Color
  *
  * <p>
@@ -82,9 +82,7 @@ import java.util.function.Consumer;
  * Toast.warning.icon                   Icon
  * Toast.error.icon                     Icon
  * Toast.closeIcon                      Icon
- */
-
-/**
+ *
  * @author Raven
  */
 public class Notifications {
@@ -92,6 +90,8 @@ public class Notifications {
     private static final Logger log = LogManager.getLogger(Notifications.class);
     private static Notifications instance;
     private JFrame frame;
+    // EnumMap rejects null locations and changes the traversal order of move and clearAll.
+    @SuppressWarnings("MapReplaceableByEnumMap")
     private final Map<Location, List<NotificationAnimation>> lists = new HashMap<>();
     private final NotificationHolder notificationHolder = new NotificationHolder();
 
@@ -161,7 +161,7 @@ public class Notifications {
     }
 
     public void show(Type type, Location location, long duration, String message) {
-        initStart(new NotificationAnimation(type, location, duration, message), duration);
+        initStart(new NotificationAnimation(type, location, duration, message));
     }
 
     public void show(JComponent component) {
@@ -174,10 +174,10 @@ public class Notifications {
     }
 
     public void show(Location location, long duration, JComponent component) {
-        initStart(new NotificationAnimation(location, duration, component), duration);
+        initStart(new NotificationAnimation(location, duration, component));
     }
 
-    private synchronized boolean initStart(NotificationAnimation notificationAnimation, long duration) {
+    private synchronized boolean initStart(NotificationAnimation notificationAnimation) {
         int limit = FlatUIUtils.getUIInt("Toast.limit", -1);
         if (limit == -1 || getCurrentShowCount(notificationAnimation.getLocation()) < limit) {
             notificationAnimation.start();
@@ -190,10 +190,8 @@ public class Notifications {
 
     private synchronized void notificationClose(NotificationAnimation notificationAnimation) {
         NotificationAnimation hold = notificationHolder.getHold(notificationAnimation.getLocation());
-        if (hold != null) {
-            if (initStart(hold, hold.getDuration())) {
-                notificationHolder.removeHold(hold);
-            }
+        if (hold != null && initStart(hold)) {
+            notificationHolder.removeHold(hold);
         }
     }
 
@@ -276,7 +274,7 @@ public class Notifications {
         private int horizontalSpace;
         private int animationMove;
         private boolean top;
-        private boolean close = false;
+        private boolean close;
 
         public NotificationAnimation(Type type, Location location, long duration, String message) {
             installDefault();
@@ -284,7 +282,7 @@ public class Notifications {
             this.duration = duration;
             window = new JWindow(frame);
             ToastNotificationPanel toastNotificationPanel = createNotification(type, message);
-            toastNotificationPanel.putClientProperty(ToastClientProperties.TOAST_CLOSE_CALLBACK, (Consumer) o -> close());
+            toastNotificationPanel.putClientProperty(ToastClientProperties.TOAST_CLOSE_CALLBACK, (Consumer<Object>) _ -> close());
             window.setContentPane(toastNotificationPanel);
             window.setFocusableWindowState(false);
             window.pack();
@@ -416,7 +414,7 @@ public class Notifications {
                     return height;
                 }
                 double v = n.animate * (n.window.getHeight() + UIScale.scale(horizontalSpace));
-                height += top ? v : -v;
+                height = top ? (int) (height + v) : (int) (height - v);
             }
             return height;
         }

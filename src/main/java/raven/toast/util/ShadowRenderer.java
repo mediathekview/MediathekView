@@ -5,6 +5,8 @@ import java.awt.image.BufferedImage;
 import java.awt.image.Raster;
 import java.awt.image.WritableRaster;
 
+// Preserve subclassing and identity equality for this public renderer.
+@SuppressWarnings("ClassCanBeRecord")
 public class ShadowRenderer {
 
     private final int size;
@@ -61,7 +63,7 @@ public class ShadowRenderer {
                 BufferedImage.TYPE_INT_ARGB);
         int[] dstBuffer = new int[dstWidth * dstHeight];
         int[] srcBuffer = new int[srcWidth * srcHeight];
-        getPixels(image, 0, 0, srcWidth, srcHeight, srcBuffer);
+        getPixels(image, srcWidth, srcHeight, srcBuffer);
         int lastPixelOffset = right * dstWidth;
         float hSumDivider = 1.0f / shadowSize;
         float vSumDivider = opacity / shadowSize;
@@ -134,39 +136,33 @@ public class ShadowRenderer {
                 }
             }
         }
-        setPixels(dst, 0, 0, dstWidth, dstHeight, dstBuffer);
+        setPixels(dst, dstWidth, dstHeight, dstBuffer);
         return dst;
     }
 
-    private int[] getPixels(BufferedImage img, int x, int y, int w, int h, int[] pixels) {
+    private void getPixels(BufferedImage img, int w, int h, int[] pixels) {
         if (w == 0 || h == 0) {
-            return new int[0];
-        }
-        if (pixels == null) {
-            pixels = new int[w * h];
-        } else if (pixels.length < w * h) {
-            throw new IllegalArgumentException("pixels array must have a length" + " >= w*h");
+            return;
         }
         int imageType = img.getType();
         if (imageType == BufferedImage.TYPE_INT_ARGB || imageType == BufferedImage.TYPE_INT_RGB) {
             Raster raster = img.getRaster();
-            return (int[]) raster.getDataElements(x, y, w, h, pixels);
+            raster.getDataElements(0, 0, w, h, pixels);
+        } else {
+            img.getRGB(0, 0, w, h, pixels, 0, w);
         }
-        return img.getRGB(x, y, w, h, pixels, 0, w);
     }
 
-    private void setPixels(BufferedImage img, int x, int y, int w, int h, int[] pixels) {
-        if (pixels == null || w == 0 || h == 0) {
+    private void setPixels(BufferedImage img, int w, int h, int[] pixels) {
+        if (w == 0 || h == 0) {
             return;
-        } else if (pixels.length < w * h) {
-            throw new IllegalArgumentException("pixels array must have a length" + " >= w*h");
         }
         int imageType = img.getType();
         if (imageType == BufferedImage.TYPE_INT_ARGB || imageType == BufferedImage.TYPE_INT_RGB) {
             WritableRaster raster = img.getRaster();
-            raster.setDataElements(x, y, w, h, pixels);
+            raster.setDataElements(0, 0, w, h, pixels);
         } else {
-            img.setRGB(x, y, w, h, pixels, 0, w);
+            img.setRGB(0, 0, w, h, pixels, 0, w);
         }
     }
 }

@@ -290,8 +290,8 @@ class LivestreamPanel(
             try {
                 val show = showDetailSemaphore.withPermit {
                     withContext(Dispatchers.IO) {
-                        val response = showService.getShow(entry.key)
-                        response.shows.firstOrNull().takeIf { response.error == null }
+                        (val shows, val error) = showService.getShow(entry.key)
+                        shows.firstOrNull().takeIf { error == null }
                     }
                 }
                 updateShowDetails(entry, index, show)

@@ -12,7 +12,6 @@ import mediathek.controller.history.AboHistoryEntry
 import mediathek.controller.history.FilmSeenHistoryController
 import mediathek.daten.DatenDownload
 import mediathek.daten.DownloadType
-import mediathek.gui.tabs.tab_downloads.DownloadListFilter
 import mediathek.gui.tabs.tab_downloads.DownloadStopActions
 import mediathek.gui.tabs.tab_downloads.DownloadsTable
 import mediathek.gui.tabs.tab_downloads.DownloadsTableSelection
@@ -120,7 +119,7 @@ internal class SubscriptionRestartTest : DownloadFilmFixture() {
                 }
             }
             try {
-                assertTrue(entered.await(5, TimeUnit.SECONDS))
+                assertWorkerEntered(entered)
                 val tick = FutureTask {
                     assertNull(downloads.nextStart())
                     assertNull(downloads.restartDownload())
@@ -140,12 +139,14 @@ internal class SubscriptionRestartTest : DownloadFilmFixture() {
                     Unit
                 }
                 Thread.startVirtualThread(tick)
+                // Wait on the test thread while the background operation is paused.
+                @Suppress("BlockingMethodInNonBlockingContext")
                 tick.get(5, TimeUnit.SECONDS)
                 withContext(Dispatchers.Swing) {
                     assertFalse(result.isCompleted)
                     if (gui) {
                         val table = DownloadsTable(downloads::reorderVisibleDownloads)
-                        table.reload(items, DownloadListFilter(false, false, false, false, false, false, false))
+                        table.reload(items, allDownloads)
                         assertEquals(2, table.rowCount)
                         table.setRowSelectionInterval(0, 1)
                         val selection = DownloadsTableSelection(table, table)
@@ -218,7 +219,7 @@ internal class SubscriptionRestartTest : DownloadFilmFixture() {
             kotlinx.coroutines.coroutineScope {
                 val task = async(Dispatchers.Swing) { downloads.startSelected(items.map(::DownloadStartRequest)) }
                 try {
-                    assertTrue(entered.await(5, TimeUnit.SECONDS))
+                    assertWorkerEntered(entered)
                     assertSame(original, item.runtime.runState)
                     assertFalse(original.stoppen)
                     assertNull(idle.runtime.runState)
@@ -264,7 +265,7 @@ internal class SubscriptionRestartTest : DownloadFilmFixture() {
         assertFalse(downloads.workFinished())
         withContext(Dispatchers.Swing) {
             val table = DownloadsTable(downloads::reorderVisibleDownloads)
-            table.reload(listOf(item), DownloadListFilter(false, false, false, false, false, false, false))
+            table.reload(listOf(item), allDownloads)
             table.setRowSelectionInterval(0, 0)
             val selection = DownloadsTableSelection(table, table)
             val stops = DownloadStopActions(downloads, { table }, selection::selectedDownloadsOrShowError) {}

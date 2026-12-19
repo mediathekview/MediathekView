@@ -518,13 +518,12 @@ class AudiothekTable(
         }
 
         mergedColumns.values
-            .filter { it.visible || !it.definition.toggleable }
+            .filter(RestoredColumnState::isVisibleOrRequired)
             .sortedWith(compareBy<RestoredColumnState> { it.position }.thenBy { it.definition.modelIndex })
-            .forEach { stateColumn ->
-                val definition = stateColumn.definition
+            .forEach { (val definition, val width) ->
                 val column = allColumns[definition.modelIndex] ?: return@forEach
                 columnModel.addColumn(column)
-                applyRestoredWidth(column, definition, stateColumn.width)
+                applyRestoredWidth(column, definition, width)
             }
 
         updateVisibleColumnPositions()
@@ -733,6 +732,8 @@ class AudiothekTable(
         val width: Int,
         val position: Int
     ) {
+        fun isVisibleOrRequired(): Boolean = visible || !definition.toggleable
+
         fun toSerializable(): AudiothekColumnState {
             return AudiothekColumnState(
                 id = definition.name,

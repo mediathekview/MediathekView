@@ -38,8 +38,7 @@ class MutableTableModelEvent(source: TableModel) : TableModelEvent(source) {
 
     /** Maps a Glazed Lists change to the corresponding Swing table event. */
     fun setValues(startIndex: Int, endIndex: Int, listChangeType: Int) {
-        firstRow = startIndex
-        lastRow = endIndex
+        setRange(startIndex, endIndex)
         when (listChangeType) {
             ListEvent.INSERT -> type = INSERT
             ListEvent.DELETE -> type = DELETE

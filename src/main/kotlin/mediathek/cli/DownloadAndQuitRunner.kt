@@ -65,7 +65,7 @@ class DownloadAndQuitRunner(
         if (shutdownRequested.get()) return
         val pending = downloads.pendingFinalizations().asDeferred()
         val completed = withTimeoutOrNull(timeout) {
-            select<Unit> {
+            select {
                 pending.onAwait {}
                 interruptDrain.onAwait {}
             }

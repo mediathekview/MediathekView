@@ -179,21 +179,21 @@ class WebVttToTtml2Converter {
         append("  <body style=\"s0\" region=\"r0\">\n")
         append("    <div>\n")
 
-        for (cue in cues) {
+        for ((val begin, val end, val id, val settings, val payloadLines) in cues) {
             append("      <p")
-            append(" begin=\"").append(formatTtmlTime(cue.begin)).append("\"")
-            append(" end=\"").append(formatTtmlTime(cue.end)).append("\"")
+            append(" begin=\"").append(formatTtmlTime(begin)).append("\"")
+            append(" end=\"").append(formatTtmlTime(end)).append("\"")
 
-            cue.id?.takeIf { it.isNotBlank() }?.let { id ->
+            id?.takeIf { it.isNotBlank() }?.let { id ->
                 append(" xml:id=\"").append(xmlIdSafe(id)).append("\"")
             }
 
-            mapAlignToTtml(cue.settings["align"])?.let { textAlign ->
+            mapAlignToTtml(settings["align"])?.let { textAlign ->
                 append(" tts:textAlign=\"").append(textAlign).append("\"")
             }
 
             append(">")
-            append(convertInlineMarkup(cue.payloadLines.joinToString("\n")))
+            append(convertInlineMarkup(payloadLines.joinToString("\n")))
             append("</p>\n")
         }
 
@@ -266,7 +266,7 @@ class WebVttToTtml2Converter {
                             if (closing) {
                                 closeSpan(stack, out, OpenSpan.anyClass())
                             } else {
-                                mapClassesToStyleId(tag.classes)?.let { styleId ->
+                                tag.styleId()?.let { styleId ->
                                     val span = OpenSpan.classStyle(styleId)
                                     stack.push(span)
                                     out.append("<span style=\"").append(styleId).append("\">")
@@ -312,7 +312,9 @@ class WebVttToTtml2Converter {
         val settings: Map<String, String>,
     )
 
-    private data class TagInfo(val name: String, val classes: List<String>)
+    private data class TagInfo(val name: String, val classes: List<String>) {
+        fun styleId(): String? = classes.firstNotNullOfOrNull(VTT_CLASS_TO_TTML_STYLE::get)
+    }
 
     private enum class SpanKind {
         BOLD,
@@ -498,9 +500,6 @@ class WebVttToTtml2Converter {
         private fun Char.isNameStart(): Boolean = isLetter() || this == '_' || this == ':'
 
         private fun Char.isNameChar(): Boolean = isNameStart() || isDigit() || this == '-' || this == '.'
-
-        private fun mapClassesToStyleId(classes: List<String>?): String? =
-            classes?.firstNotNullOfOrNull(VTT_CLASS_TO_TTML_STYLE::get)
 
         private fun closeSpan(stack: ArrayDeque<OpenSpan>, out: StringBuilder, target: OpenSpan) {
             if (stack.isEmpty()) {

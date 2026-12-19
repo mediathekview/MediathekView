@@ -448,6 +448,7 @@ internal class DebugListBehaviorTest {
         list.addListEventListener(listener)
         val publisher = list.publisher
         val lock = list.readWriteLock
+        assertSame(delegate.readWriteLock, list.delegatedReadWriteLock)
         val readers = list.sanctionedReaderThreads
         val writers = list.sanctionedWriterThreads
 

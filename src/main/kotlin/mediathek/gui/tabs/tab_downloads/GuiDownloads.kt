@@ -119,12 +119,12 @@ class GuiDownloads(
         .expireAfterWrite(DownloadSizeCachePolicy.maximumEntryAge.toJavaDuration())
         .build<String, CachedAboSize>()
         .apply {
-            downloadSizeCacheSnapshot.knownAboSizes.forEach { entry ->
+            downloadSizeCacheSnapshot.knownAboSizes.forEach { (val key, val byteLength, val storedAtMillis) ->
                 put(
-                    entry.key,
+                    key,
                     CachedAboSize(
-                        byteLength = entry.byteLength,
-                        storedAtMillis = entry.storedAtMillis,
+                        byteLength = byteLength,
+                        storedAtMillis = storedAtMillis,
                     ),
                 )
             }
@@ -435,8 +435,7 @@ class GuiDownloads(
 
     @Synchronized
     private fun reloadTable() {
-        val displayFilter = filterController.displayFilter
-        val viewFilter = filterController.viewFilter
+        (val displayFilter, val viewFilter) = filterController
         val filter = DownloadListFilter(
             onlyAbos = displayFilter.onlyAbos(),
             onlyDownloads = displayFilter.onlyDownloads(),

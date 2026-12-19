@@ -112,8 +112,8 @@ internal object Mp4Metadata {
                     if (run?.stoppen == true || !ownsFile()) return false
                     if (run?.shuttingDown != true) return true
                     val now = System.nanoTime()
-                    if (shutdownAt == null) shutdownAt = now
-                    return now - checkNotNull(shutdownAt) < TimeUnit.SECONDS.toNanos(5)
+                    val startTime = shutdownAt ?: now.also { shutdownAt = it }
+                    return now - startTime < TimeUnit.SECONDS.toNanos(5)
                 }
                 ExternalFileSnapshot.copy(temporaryTarget, snapshot, Files.size(temporaryTarget), ::current)
                 if (!hasMediaBoxes(snapshot) || !current()) return false
@@ -269,17 +269,18 @@ internal object Mp4Metadata {
             interrupted = true
             return false
         } finally {
-            if (process.isAlive) {
+            val cleanupInterrupted = if (process.isAlive) {
                 try {
                     process.destroyForcibly()
                     if (!process.waitFor(2, TimeUnit.SECONDS)) logger.warn("Metadata process did not terminate")
+                    false
                 } catch (_: InterruptedException) {
-                    interrupted = true
+                    true
                 } finally {
                     if (process.isAlive) run?.survivingMetadataProcess = process
                 }
-            }
-            if (interrupted) Thread.currentThread().interrupt()
+            } else false
+            if (interrupted || cleanupInterrupted) Thread.currentThread().interrupt()
         }
     }
 

@@ -51,7 +51,7 @@ internal class FilmHistoryShutdownTest : FilmHistoryFixture() {
     }
 
     @Test
-    fun shutdownDrainsAcceptedRefreshAndRejectsLateCallbacks() = withSelectedFilm { film ->
+    fun shutdownDrainsAcceptedRefreshAndRejectsLateCallbacks() = withBlockingSelectedFilm { film ->
         val file = dir.resolve("last-refresh.json")
         val catalog = ListeFilme().apply { add(film) }
         val bookmarks = BookmarkDataList(catalog)
@@ -245,7 +245,7 @@ internal class FilmHistoryShutdownTest : FilmHistoryFixture() {
     fun rejectedLastWriteFailsDrainAndCloseWithoutSkippingBookmarkSave() = withSelectedFilm { film ->
         val path = dir.resolve("history.db")
         SeenHistoryStore(SqlDatabaseConfig.createDataSource(path), path).use { store ->
-            sql("CREATE TRIGGER reject_insert BEFORE INSERT ON seen_history BEGIN SELECT RAISE(ABORT,'blocked'); END")
+            rejectInserts()
             val writer = FilmHistoryWriter(store::insertSeenEntries, { true }, { _, _ -> error("Unexpected event") })
             var saved = false
             writer.mark(listOf(film), true)

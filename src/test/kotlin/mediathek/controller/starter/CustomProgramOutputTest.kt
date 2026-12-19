@@ -39,7 +39,7 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
             Mockito.mockConstruction(RuntimeExec::class.java) { runtime, _ ->
                 Mockito.`when`(runtime.exec(true)).thenReturn(process)
             }.use {
-                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             }
             assertTrue(run.isError)
             assertEquals("unrelated", Files.readString(file))
@@ -87,7 +87,7 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
             run.startTime = LocalDateTime.now()
             val process = Mockito.mock(Process::class.java)
             val bytes = ByteArray(400000) { 17 }
-            val history = Mockito.mock(mediathek.controller.history.AboHistoryController::class.java)
+            val history = Mockito.mock(AboHistoryController::class.java)
             Mockito.`when`(process.exitValue()).thenReturn(0)
             try {
                 cli.parseArgs("--download-quit")
@@ -107,7 +107,7 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                         process
                     }
                 }.use {
-                    ExternalProgramDownload({ history }, item, {}).run()
+                    ExternalProgramDownload({ history }, item, {}).runSynchronously()
                     assertEquals(1, it.constructed().size)
                 }
                 assertFalse(run.isFinished)
@@ -162,7 +162,7 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                 process
             }
         }.use {
-            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             assertEquals(2, it.constructed().size)
         }
         assertTrue(run.isFinished)
@@ -204,24 +204,24 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                 else -> "--save %f %a/%b **.nfo"
             }
             val program = mediathek.daten.DatenProg("save", "custom", switches)
-            val command = DownloadProgramInvocationBuilder.build(
+            (val commandArray, val outputTemplate) = DownloadProgramInvocationBuilder.build(
                 DownloadType.PROGRAM, program,
                 DownloadInvocationRequest(original.downloadUrl, "", original.targetPath, original.targetFileName,
                     movie.toString(), "", ""),
             )
-            original.programInvocationArray = command.commandArray
+            original.programInvocationArray = commandArray
             if (mode == "star") {
                 original.pSet = mediathek.daten.DatenPset("custom").apply { addProg(program) }
                 original.programName = program.name
                 assertTrue(original.outputTemplate.isEmpty())
-            } else original.outputTemplate = command.outputTemplate
+            } else original.outputTemplate = outputTemplate
             val film = checkNotNull(original.film)
             val item = if (restore) {
                 val path = dir.resolve("downloads.json")
                 DownloadStorage.write(path, listOf(original))
                 checkNotNull(original.runtime.runState).markError()
                 DownloadStorage.read(path).single().also {
-                    assertEquals(command.outputTemplate, it.outputTemplate)
+                    assertEquals(outputTemplate, it.outputTemplate)
                     it.film = film
                     DownloadStartActions.start(it)
                 }
@@ -251,13 +251,13 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                     process
                 }
             }.use {
-                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
                 assertEquals(1, it.constructed().size)
             }
             assertEquals(!fail, run.isFinished)
             assertEquals(!fail, Files.exists(movie))
             assertEquals(if (fail) "independent" else "new", Files.readString(companion))
-            assertEquals(command.commandArray, item.programInvocationArray)
+            assertEquals(commandArray, item.programInvocationArray)
             assertTrue(FilmSeenHistoryController.writer.flush())
             assertEquals(!fail, film.isSeenInHistory)
             FilmSeenHistoryController().use { assertEquals(!fail, it.hasBeenSeen(film)) }
@@ -299,12 +299,12 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
         }
         val program = mediathek.daten.DatenProg("save", "custom",
             "--url %f ** $outputArg %a/preset.txt --config=%a/%b.json -i %a/%b.srt")
-        val command = DownloadProgramInvocationBuilder.build(
+        (val commandArray, val outputTemplate) = DownloadProgramInvocationBuilder.build(
             DownloadType.PROGRAM, program,
             DownloadInvocationRequest(item.downloadUrl, "", item.targetPath, item.targetFileName, target.toString(), "", url),
         )
-        item.programInvocationArray = command.commandArray
-        if (mode != "restored" && mode != "config") item.outputTemplate = command.outputTemplate
+        item.programInvocationArray = commandArray
+        if (mode != "restored" && mode != "config") item.outputTemplate = outputTemplate
         val run = checkNotNull(item.runtime.runState)
         run.startTime = LocalDateTime.now()
         Mockito.mockConstruction(RuntimeExec::class.java) { runtime, context ->
@@ -333,13 +333,13 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                 process
             }
         }.use {
-            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             assertEquals(1, it.constructed().size)
         }
         assertEquals(!failed, run.isFinished)
         if (mode in setOf("url", "missing")) assertFalse(Files.exists(companion))
         else assertEquals(if (failed) "original" else "new", Files.readString(companion))
-        assertEquals(command.commandArray, item.programInvocationArray)
+        assertEquals(commandArray, item.programInvocationArray)
     }
 
     @ParameterizedTest
@@ -357,12 +357,12 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
             else -> "--url %f **"
         }
         val program = mediathek.daten.DatenProg("save", "custom", switches)
-        val command = DownloadProgramInvocationBuilder.build(
+        (val commandArray, val outputTemplate) = DownloadProgramInvocationBuilder.build(
             DownloadType.PROGRAM, program,
             DownloadInvocationRequest(item.downloadUrl, "", item.targetPath, item.targetFileName, target.toString(), "", ""),
         )
-        item.programInvocationArray = command.commandArray
-        if (mode != "restored" && mode != "config") item.outputTemplate = command.outputTemplate
+        item.programInvocationArray = commandArray
+        if (mode != "restored" && mode != "config") item.outputTemplate = outputTemplate
         val companion = dir.resolve("my video.avi.vtt")
         val owner = DownloadReservation(companion.toFile(), DownloadRunState())
         if (mode == "reserved") assertTrue(owner.acquire())
@@ -386,12 +386,12 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                     process
                 }
             }.use {
-                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+                ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
                 assertEquals(1, it.constructed().size)
             }
             assertTrue(run.isFinished)
             assertEquals(400000L, Files.size(target))
-            assertEquals(command.commandArray, item.programInvocationArray)
+            assertEquals(commandArray, item.programInvocationArray)
             when (mode) {
                 "reserved" -> assertFalse(Files.exists(companion))
                 "existing" -> assertEquals("original", Files.readString(companion))
@@ -440,7 +440,7 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
                 process
             }
         }.use {
-            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             assertEquals(1, it.constructed().size)
         }
         assertTrue(run.isFinished)
@@ -463,7 +463,7 @@ internal class CustomProgramOutputTest : DownloadFilmFixture() {
         try {
             cli.parseArgs("--download-quit")
             assertTrue(owner.acquire())
-            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).run()
+            ExternalProgramDownload({ error("Unexpected subscription") }, item, {}).runSynchronously()
             assertTrue(run.isError)
             assertNull(run.process)
             assertEquals("original", Files.readString(info))

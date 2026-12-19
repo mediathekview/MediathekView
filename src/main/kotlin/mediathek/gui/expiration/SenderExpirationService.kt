@@ -59,10 +59,10 @@ object SenderExpirationService {
         }
 
         val now = Instant.now()
-        expiryCache[cacheKey]?.let { entry ->
-            val ttl = if (entry.expiryDate != null) positiveTtl else negativeTtl
-            if (entry.fetchedAt.plus(ttl).isAfter(now)) {
-                return entry.expiryDate
+        expiryCache[cacheKey]?.let { (val expiryDate, val fetchedAt) ->
+            val ttl = if (expiryDate != null) positiveTtl else negativeTtl
+            if (fetchedAt.plus(ttl).isAfter(now)) {
+                return expiryDate
             }
         }
 

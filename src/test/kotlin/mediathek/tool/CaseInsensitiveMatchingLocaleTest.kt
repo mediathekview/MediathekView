@@ -69,11 +69,11 @@ internal class CaseInsensitiveMatchingLocaleTest {
             arrayOf("strasse") to "STRASSE",
         )
 
-        val expected = samples.map { (filter, text) -> withDefaultLocale(Locale.ROOT) { Filter.pruefen(filter, text) } }
+        val expected = samples.map { [filter, text] -> withDefaultLocale(Locale.ROOT) { Filter.pruefen(filter, text) } }
 
         for (locale in listOf(Locale.GERMANY, TURKISH, Locale.US)) {
             withDefaultLocale(locale) {
-                samples.forEachIndexed { index, (filter, text) ->
+                samples.forEachIndexed { index, [filter, text] ->
                     assertEquals(
                         expected[index],
                         Filter.pruefen(filter, text),
@@ -96,7 +96,7 @@ internal class CaseInsensitiveMatchingLocaleTest {
             arrayOf("istanbul", "izmir") to "izmir",
         )
 
-        for ((filter, text) in samples) {
+        for ([filter, text] in samples) {
             assertEquals(
                 Filter.checkLowercase(filter, text),
                 Filter.checkContainsIgnoreCase(filter, text),
@@ -107,7 +107,7 @@ internal class CaseInsensitiveMatchingLocaleTest {
 
     @Test
     fun blacklistTokenFoldingIsLocaleIndependent() {
-        val film = film(title = "\u0130STANBUL")
+        val film = istanbulFilm()
         val rule = BlacklistRule(sender = "ARD", titel = "\u0130STANBUL")
 
         val results = LOCALES.associateWith { locale ->
@@ -123,7 +123,7 @@ internal class CaseInsensitiveMatchingLocaleTest {
 
     @Test
     fun blacklistMatcherFoldsWithoutLosingDottedCapitalI() {
-        val film = film(title = "\u0130STANBUL")
+        val film = istanbulFilm()
 
         for (locale in LOCALES) {
             withDefaultLocale(locale) {
@@ -151,11 +151,11 @@ internal class CaseInsensitiveMatchingLocaleTest {
         }
     }
 
-    private fun film(title: String): DatenFilm =
+    private fun istanbulFilm(): DatenFilm =
         DatenFilm().apply {
             sender = "ARD"
             thema = "News"
-            this.title = title
+            title = "\u0130STANBUL"
         }
 
     private inline fun <T> withDefaultLocale(locale: Locale, block: () -> T): T {

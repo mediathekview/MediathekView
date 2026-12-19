@@ -337,6 +337,44 @@ internal class WatchlistServicesTest {
     }
 
     @Test
+    fun cancelledLoadDisablesWritesEvenOnClose() = runBlocking {
+        var writes = 0
+        val guarded = createServices(persistence = object : WatchlistPersistence {
+            override fun read(storagePath: Path): WatchlistSnapshot = throw CancellationException("load")
+            override fun write(storagePath: Path, snapshot: WatchlistSnapshot) {
+                writes++
+            }
+        })
+
+        guarded.load()
+        guarded.addEntryFromFilmAndWait(tagesschau("https://example.org/old.mp4", isNew = false), withTitle = false)
+        guarded.close()
+        assertEquals(0, writes)
+    }
+
+    @Test
+    fun cancelledWriteLeavesTheFullSnapshotForShutdown() = runBlocking {
+        var attempts = 0
+        var saved: WatchlistSnapshot? = null
+        val retrying = createServices(persistence = object : WatchlistPersistence {
+            override fun read(storagePath: Path) = WatchlistSnapshot()
+            override fun write(storagePath: Path, snapshot: WatchlistSnapshot) {
+                if (++attempts == 1) throw CancellationException("write")
+                saved = snapshot
+            }
+        })
+
+        val job = retrying.addEntryFromFilm(tagesschau("https://example.org/old.mp4", isNew = false), withTitle = false)
+        job.join()
+        assertFalse(job.isCancelled)
+        assertEquals(1, attempts)
+        val entry = retrying.entriesSnapshot().single()
+        retrying.close()
+        assertEquals(2, attempts)
+        assertEquals(listOf(entry), saved?.entries)
+    }
+
+    @Test
     fun closeFlushesStateThatCouldNotBeWrittenEarlier() = runBlocking {
         val failingPersistence = FailingWritePersistence()
         val flushingServices = createServices(persistence = failingPersistence)

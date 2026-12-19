@@ -27,6 +27,7 @@ import java.nio.file.Path
 import java.nio.file.NoSuchFileException
 import java.nio.file.attribute.BasicFileAttributes
 import org.apache.logging.log4j.LogManager
+import org.apache.logging.log4j.Logger
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit.SECONDS
 
@@ -195,7 +196,7 @@ internal class DownloadReservation(
 
     private companion object {
         const val RELEASE_TIMEOUT_SECONDS = 5L
-        val logger = LogManager.getLogger(DownloadReservation::class.java)
+        val logger: Logger = LogManager.getLogger(DownloadReservation::class.java)
         val active = mutableSetOf<DownloadReservation>()
     }
 }

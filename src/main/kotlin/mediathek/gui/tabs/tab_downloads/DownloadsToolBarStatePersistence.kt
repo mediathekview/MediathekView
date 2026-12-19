@@ -58,17 +58,17 @@ internal class DownloadsToolBarStatePersistence(
     }
 
     private fun restore() {
-        persistedToolBars.forEach { persistedToolBar ->
-            val snapshot = readSnapshot(persistedToolBar.id)
-            snapshots[persistedToolBar.id] = snapshot
-            val ui = persistedToolBar.toolBar.ui as? BasicToolBarUI ?: return@forEach
+        persistedToolBars.forEach { (val id, val toolBar) ->
+            val snapshot = readSnapshot(id)
+            snapshots[id] = snapshot
+            val ui = toolBar.ui as? BasicToolBarUI ?: return@forEach
             ui.setOrientation(snapshot.orientation)
             if (snapshot.floating) {
                 val location = Point(snapshot.x, snapshot.y)
                 ui.setFloatingLocation(location.x, location.y)
                 ui.setFloating(true, location)
-                persistedToolBar.toolBar.revalidate()
-                persistedToolBar.toolBar.repaint()
+                toolBar.revalidate()
+                toolBar.repaint()
             }
         }
     }
@@ -109,11 +109,11 @@ internal class DownloadsToolBarStatePersistence(
             return
         }
 
-        persistedToolBars.forEach { persistedToolBar ->
-            val snapshot = currentSnapshot(persistedToolBar.toolBar)
-            if (snapshots[persistedToolBar.id] != snapshot) {
-                snapshots[persistedToolBar.id] = snapshot
-                writeSnapshot(persistedToolBar.id, snapshot)
+        persistedToolBars.forEach { (val id, val toolBar) ->
+            val snapshot = currentSnapshot(toolBar)
+            if (snapshots[id] != snapshot) {
+                snapshots[id] = snapshot
+                writeSnapshot(id, snapshot)
             }
         }
     }

@@ -173,6 +173,8 @@ class HlsPlaylistSizeEstimator(
 
         val totalBytes = if (exactVideoBytes != null) {
             val audioBytes = selectedVariant.audioPlaylistUrl?.let { audioPlaylistUrl ->
+                // Audio probing is optional. Keep the known video size if the probe is interrupted.
+                @Suppress("SuppressedCancellationException")
                 runCatching {
                     val audioPlaylist = textLoader(audioPlaylistUrl)
                     val audioReferences = parseMediaPlaylistReferences(audioPlaylistUrl, audioPlaylist)

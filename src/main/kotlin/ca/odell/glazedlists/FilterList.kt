@@ -45,7 +45,10 @@ class FilterList<E> private constructor(
     constructor(source: EventList<E>, matcherEditor: MatcherEditor<in E>?) : this(source, null, matcherEditor)
 
     init {
+        // Registration can throw after attaching a listener. Rollback needs both flags.
+        @Suppress("CanBeVal")
         var matcherListenerInstalled = false
+        @Suppress("CanBeVal")
         var sourceListenerRegistrationAttempted = false
         source.readWriteLock.writeLock().lock()
         val failure = try {

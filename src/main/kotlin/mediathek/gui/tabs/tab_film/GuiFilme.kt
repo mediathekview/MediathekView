@@ -221,7 +221,7 @@ class GuiFilme(
         )
         tableInstaller = viewComponents.tableInstaller
         viewController = viewComponents.viewController
-        val installedUi = installUi(
+        (val dialogFactory = swingFilterDialogFactory, val installedSearchField = searchField) = installUi(
             filmListScrollPane,
             descriptionTabController,
             psetButtonsTab,
@@ -232,11 +232,11 @@ class GuiFilme(
             cbkShowDescription,
             searchFieldHost,
         )
-        swingFilterDialogFactory = installedUi.swingFilterDialogFactory
-        searchField = installedUi.searchField
+        swingFilterDialogFactory = dialogFactory
+        searchField = installedSearchField
 
         tableInstaller.setupTable()
-        tableReloader = createTableReloader(installedUi.searchField, filterComponents.filterController)
+        tableReloader = createTableReloader(installedSearchField, filterComponents.filterController)
         restoreStartupFilterDialogVisibility()
         lifecycleController = createLifecycleController(
             filterConfiguration,
@@ -755,10 +755,10 @@ class GuiFilme(
     }
 
     private fun updateWatchlistBellState() {
-        val state = watchlist.stateSnapshot()
+        (val hasUnseenNotifications, val notifications) = watchlist.stateSnapshot()
         watchlistBellButton.setNotificationState(
-            state.hasUnseenNotifications,
-            state.notifications.size,
+            hasUnseenNotifications,
+            notifications.size,
         )
     }
 

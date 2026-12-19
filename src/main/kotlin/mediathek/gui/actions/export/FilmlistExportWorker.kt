@@ -21,6 +21,8 @@ class FilmlistExportWorker(
     private val onCompletion: (Boolean) -> Unit = {}
 ) {
     fun execute(): Job = uiScope.launch {
+        // Report cancellation as a failed export to the completion callback.
+        @Suppress("SuppressedCancellationException")
         val success = runCatching {
             withContext(Dispatchers.IO) {
                 exportFilmlist()

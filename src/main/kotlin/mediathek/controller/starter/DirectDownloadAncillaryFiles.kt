@@ -159,7 +159,7 @@ internal class DirectDownloadAncillaryFiles private constructor(
                     }
                 }
                 try {
-                    select<Unit> {
+                    select {
                         done.onAwait {}
                         run.stopSignal.onAwait {}
                     }

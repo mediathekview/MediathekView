@@ -101,11 +101,11 @@ internal class MemoryUsageHistory(
         val toleranceMicros = CLOCK_TOLERANCE_MICROS + (awakeAfter - awakeBefore)
         var minimumOffsetMicros = TimeUnit.MILLISECONDS.toMicros(wallMillis - awakeAfter) - toleranceMicros
         var maximumOffsetMicros = TimeUnit.MILLISECONDS.toMicros(wallMillis - awakeBefore) + toleranceMicros
-        fallbackOffsetBounds?.let { previous ->
+        fallbackOffsetBounds?.let { (val observedAtMillis, val previousMin = minimumOffsetMicros, val previousMax = maximumOffsetMicros) ->
             // Intersect with earlier observations so a delayed read cannot erase their precision.
-            val driftMicros = awakeAfter - previous.observedAtMillis
-            val lowerBound = maxOf(minimumOffsetMicros, previous.minimumOffsetMicros - driftMicros)
-            val upperBound = minOf(maximumOffsetMicros, previous.maximumOffsetMicros + driftMicros)
+            val driftMicros = awakeAfter - observedAtMillis
+            val lowerBound = maxOf(minimumOffsetMicros, previousMin - driftMicros)
+            val upperBound = minOf(maximumOffsetMicros, previousMax + driftMicros)
             if (lowerBound <= upperBound) {
                 minimumOffsetMicros = lowerBound
                 maximumOffsetMicros = upperBound

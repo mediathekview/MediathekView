@@ -33,6 +33,8 @@ private class AboListStorage {
     val readOnly: EventList<DatenAbo> = sorted.asReadOnly()
 }
 
+// Keep interface defaults on this facade so they use the same read-only list operations.
+@Suppress("JavaDefaultMethodsNotOverriddenByDelegation")
 class ListeAbo private constructor(
     private val onChanged: (() -> Unit)?,
     private val storage: AboListStorage,

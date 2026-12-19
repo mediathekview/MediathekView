@@ -121,7 +121,7 @@ class FilmTableReloader(
             }
 
             result.fold(
-                onSuccess = { (revision, films) ->
+                onSuccess = { [revision, films] ->
                     if (requestedGeneration == generation) {
                         if (revision != FilmSeenHistoryController.revision) {
                             // A history write overtook this query. Preserve its search/blacklist obligations.

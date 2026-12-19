@@ -7,7 +7,7 @@ import mediathek.controller.starter.DownloadRunState
 import mediathek.daten.DatenFilm
 import mediathek.daten.FilmResolution
 import org.apache.logging.log4j.LogManager
-import java.util.WeakHashMap
+import java.util.*
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -159,7 +159,8 @@ internal class FilmHistoryWriter(
         val _ = submitFilms(urls) {
             writeFilms(urls, seen, targets = targets) {
                 if (expectedSeen != null) {
-                    val current = checkNotNull(lookup(urls.single())) { "Could not verify film history" }
+                    val current = lookup(urls.single())
+                    check(current != null) { "Could not verify film history" }
                     // A superseded click must not clear an older unresolved failure.
                     if (current != expectedSeen) return@submitFilms
                 }
@@ -197,7 +198,7 @@ internal class FilmHistoryWriter(
         if (retryTargets.isEmpty()) return
         val keys = urls.toHashSet()
         val alternateUrls by lazy { mutableMapOf<String, MutableSet<String>>().apply(collectAliases) }
-        for ((run, target) in retryTargets) {
+        for ([run, target] in retryTargets) {
             if (run.historySequence > through || target.suppressed) continue
             if (target.url in keys) {
                 target.suppressed = true
@@ -216,7 +217,7 @@ internal class FilmHistoryWriter(
         runs: List<Pair<DownloadRunState, DatenFilm?>>,
         retryOf: DownloadRunState? = null,
     ): Boolean {
-        val tickets = runs.map { (run, film) ->
+        val tickets = runs.map { [run, film] ->
             val entry = film?.takeIf { !it.isLivestream && it.urlNormalQuality.isNotBlank() }?.historyEntry()
             Ticket(run, film, entry)
         }
