@@ -176,6 +176,7 @@ internal fun File.state(): FileState? = try {
 internal class DirectDownloadOutput(
     private val target: DirectDownloadTarget.Ready,
     private val run: DownloadRunState,
+    private val tryLock: (FileChannel) -> Boolean = { it.tryLock() != null },
 ) : AutoCloseable {
     private val reservation = target.reservation ?: DownloadReservation(target.finalFile, run)
     private var held: FileChannel? = null
@@ -184,7 +185,7 @@ internal class DirectDownloadOutput(
     private var preserved: FileChannel? = null
     private var preservedState: FileState? = null
 
-    // A 416 does not authorize destroying the existing partial. Keep its lock
+    // A 416 does not authorize destroying the existing partial. Keep its reservation
     // while a full response (including any transient retries) is validated.
     fun stageRestart() {
         if (restart != null) return
@@ -209,6 +210,20 @@ internal class DirectDownloadOutput(
         if (!condition) conflict()
     }
 
+    private fun lockPartIfSupported(channel: FileChannel) {
+        val locked = try {
+            tryLock(channel)
+        } catch (_: OverlappingFileLockException) {
+            conflict()
+        } catch (ex: IOException) {
+            // UnixFileDispatcherImpl.lock0 exposes ENOTSUP only through the exception text.
+            if (ex.message != "Operation not supported") throw ex
+            logger.warn("Native locking unsupported for {}. Only this JVM's reservation applies.", target.partFile)
+            return
+        }
+        verify(locked)
+    }
+
     private fun acquire(): FileChannel {
         try {
             verify(reservation.acquire())
@@ -229,12 +244,7 @@ internal class DirectDownloadOutput(
             conflict()
         }
         try {
-            val lock = try {
-                channel.tryLock()
-            } catch (_: OverlappingFileLockException) {
-                null
-            }
-            verify(lock != null)
+            lockPartIfSupported(channel)
             val current = target.partFile.state() ?: conflict()
             verify(if (previous == null) current.size == 0L else current == previous)
             opened = current
@@ -246,7 +256,7 @@ internal class DirectDownloadOutput(
         }
     }
 
-    // Keep the lock across chunk boundaries, transient retries and the final rename.
+    // Keep the channel and any native lock across chunk boundaries, transient retries and the final rename.
     fun open(offset: Long): OutputStream {
         verify(target.finalFile.state() == target.originalFinal)
         val channel = held ?: acquire()
